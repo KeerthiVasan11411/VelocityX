@@ -1,4 +1,4 @@
-﻿export const VEHICLE_SPECS = {
+export const VEHICLE_SPECS = {
 
     "executive-sedan": {
         mass: 1750, speed: 240, force: 8500

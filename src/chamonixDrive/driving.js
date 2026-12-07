@@ -1,6 +1,8 @@
+﻿import { createBodyCollider } from "../vehicles/bodyCollision.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "./cockpit.js";
 import * as THREE from "three";
+
 
 import {
     VEHICLES,
@@ -84,66 +86,605 @@ export function createDrivingSystem({
 
     }
 
-    // CHAMONIX_STABLE_CHASE_V1
-    const chase = { ready: false, y: 0, heading: 0 };
+    // VX_CHASE_CAMERA_V5_CONFIG
+    // Road-relative adaptive chase camera.
+
+    const CHASE_CONFIG = {
+
+        roofOffset: 1.65,
+
+        rearDistance: 4.40,
+
+        targetHeight: 0.85,
+
+        lookAhead: 5.00,
+
+        pitchResponse: 3.0,
+
+        maximumPitch: THREE.MathUtils.degToRad(30),
+
+        slopeInfluence: 0.85,
+
+        minimumRoadClearance: 1.50,
+
+        obstacleMargin: 0.35,
+
+        obstacleRecovery: 3.0
+
+    };
+    const chase = {
+
+        ready: false,
+
+        y: 0,
+
+        heading: 0,
+
+        pitch: 0,
+
+        clearance: 1
+
+    };
+
     const chaseForward = new THREE.Vector3();
+
+    const chaseRawForward = new THREE.Vector3();
+
+    const chaseRawUp = new THREE.Vector3();
+
+    const chaseRoadNormal = new THREE.Vector3();
+
     const chaseRayDirection = new THREE.Vector3();
+
     const chaseAnchor = new THREE.Vector3();
+
     const chasePosition = new THREE.Vector3();
+
     const chaseTarget = new THREE.Vector3();
 
     function getThirdPersonPose(dt = 0, snap = true) {
+
         const p = vehicle.root.position;
-        chaseForward.set(0, 0, 1).applyQuaternion(vehicle.root.quaternion);
-        const heading = Math.hypot(chaseForward.x, chaseForward.z) > 0.1
-            ? Math.atan2(chaseForward.x, chaseForward.z) : chase.heading;
-        if (snap || !chase.ready || Math.abs(p.y - chase.y) > 8) {
-            chase.y = p.y;
-            chase.heading = heading;
-            chase.ready = true;
-        } else {
-            const delta = Math.atan2(Math.sin(heading - chase.heading), Math.cos(heading - chase.heading));
-            // VX_NATURAL_TURN_V3
 
-            // Smooth cinematic heading response.
-            const headingError = Math.abs(delta);
+        const size = vehicle.size;
 
-// Adaptive natural camera tracking.
-const cameraVelocity = body?.linvel();
-            const cameraSpeed = cameraVelocity ? Math.hypot(cameraVelocity.x,cameraVelocity.z)*3.6 : 0;
-            const speedBlend = THREE.MathUtils.smoothstep(cameraSpeed, 35, 150);
-            const errorBlend = THREE.MathUtils.smoothstep(Math.abs(delta), 0.035, 0.35);
-            const turnRate = 4 + 5*speedBlend + 5*errorBlend;
+        const rotation = vehicle.root.quaternion;
 
-            const blend = 1 - Math.exp(
-                -turnRate * dt
-            );
+        const frameTime = THREE.MathUtils.clamp(
+            dt, 0, 0.1
+        );
 
-            chase.heading += delta * blend;
-            const error = p.y - chase.y;
-            const rate = 5 + Math.min(Math.abs(error) * 3, 12);
-            chase.y += error * (1 - Math.exp(-rate * dt));
-            chase.y = THREE.MathUtils.clamp(chase.y, p.y - 0.7, p.y + 0.7);
-        }
-        chaseForward.set(Math.sin(chase.heading), 0, Math.cos(chase.heading));
-        chasePosition.set(p.x, chase.y + vehicle.size.y + 1.65, p.z)
-            .addScaledVector(chaseForward, -vehicle.size.z / 2 - 4);
-        chaseTarget.set(p.x, chase.y + vehicle.size.y * 0.6, p.z)
-            .addScaledVector(chaseForward, 2);
-        // Use actual map colliders, excluding the vehicle itself.
-        if (physics && body) {
-            chaseAnchor.set(p.x, p.y + vehicle.size.y * 0.85, p.z);
-            chaseRayDirection.subVectors(chasePosition, chaseAnchor);
-            const length = chaseRayDirection.length();
-            if (length > 0.01) {
-                chaseRayDirection.divideScalar(length);
-                const ray = new physics.RAPIER.Ray(chaseAnchor, chaseRayDirection);
-                const hit = physics.world.castRay(ray, length, true, undefined, undefined, undefined, body);
-                if (hit) chasePosition.copy(chaseAnchor).addScaledVector(chaseRayDirection, Math.max(0.05, hit.timeOfImpact - 0.35));
+        // ====================================================
+        // VEHICLE HEADING
+        // ====================================================
+
+        chaseRawForward
+            .set(0, 0, 1)
+            .applyQuaternion(rotation);
+
+        chaseRawUp
+            .set(0, 1, 0)
+            .applyQuaternion(rotation);
+
+        const horizontal = Math.hypot(
+            chaseRawForward.x,
+            chaseRawForward.z
+        );
+
+        const heading = horizontal > 0.1
+            ? Math.atan2(
+                chaseRawForward.x,
+                chaseRawForward.z
+            )
+            : chase.heading;
+
+        // ====================================================
+        // ROAD INCLINATION
+        // ====================================================
+
+        let desiredPitch = chase.pitch;
+
+        let contacts = 0;
+
+        chaseRoadNormal.set(0, 0, 0);
+
+        if (controller) {
+
+            for (let i = 0; i < 4; i++) {
+
+                if (!controller.wheelIsInContact(i)) {
+                    continue;
+                }
+
+                const normal =
+                    controller.wheelContactNormal(i);
+
+                if (
+                    !normal ||
+                    !Number.isFinite(normal.x) ||
+                    !Number.isFinite(normal.y) ||
+                    !Number.isFinite(normal.z) ||
+                    normal.y < 0.35
+                ) {
+                    continue;
+                }
+
+                chaseRoadNormal.x += normal.x;
+
+                chaseRoadNormal.y += normal.y;
+
+                chaseRoadNormal.z += normal.z;
+
+                contacts++;
             }
         }
-        return { position: chasePosition.clone(), target: chaseTarget.clone() };
+
+        if (
+            contacts >= 2 &&
+            chaseRoadNormal.lengthSq() > 0.001 &&
+            chaseRawUp.y > 0.35
+        ) {
+
+            chaseRoadNormal.normalize();
+
+            // Calculate road slope along vehicle heading.
+
+            const slope = -(
+                chaseRoadNormal.x * Math.sin(heading) +
+                chaseRoadNormal.z * Math.cos(heading)
+            ) / Math.max(0.15, chaseRoadNormal.y);
+
+            const roadPitch = Math.atan(slope);
+
+            const bodyPitch = Math.atan2(
+                chaseRawForward.y,
+                horizontal
+            );
+
+            // Prefer road inclination over suspension movement.
+
+            desiredPitch =
+                roadPitch * 0.85 +
+                bodyPitch * 0.15;
+
+        } else if (
+            chaseRawUp.y > 0.5 &&
+            horizontal > 0.2
+        ) {
+
+            // Limited body-pitch fallback.
+
+            desiredPitch = THREE.MathUtils.clamp(
+                Math.atan2(
+                    chaseRawForward.y,
+                    horizontal
+                ),
+                -0.20,
+                 0.20
+            );
+
+        } else {
+
+            // Stabilize the camera during rollovers.
+
+            desiredPitch = 0;
+        }
+
+        desiredPitch = THREE.MathUtils.clamp(
+
+            desiredPitch,
+
+            -CHASE_CONFIG.maximumPitch,
+
+             CHASE_CONFIG.maximumPitch
+
+        );
+
+        // ====================================================
+        // SMOOTH CAMERA TRACKING
+        // ====================================================
+
+        const reset =
+            snap ||
+            !chase.ready ||
+            Math.abs(p.y - chase.y) > 8;
+
+        if (reset) {
+
+            chase.y = p.y;
+
+            chase.heading = heading;
+
+            chase.pitch = desiredPitch;
+
+            chase.clearance = 1;
+
+            chase.ready = true;
+
+        } else {
+
+            const delta = Math.atan2(
+
+                Math.sin(heading - chase.heading),
+
+                Math.cos(heading - chase.heading)
+
+            );
+
+            const velocity = body?.linvel();
+
+            const speed = velocity
+
+                ? Math.hypot(
+                    velocity.x,
+                    velocity.z
+                ) * 3.6
+
+                : 0;
+
+            const speedBlend =
+                THREE.MathUtils.smoothstep(
+                    speed, 35, 150
+                );
+
+            const errorBlend =
+                THREE.MathUtils.smoothstep(
+                    Math.abs(delta),
+                    0.035,
+                    0.35
+                );
+
+            const turnRate = 2.8 + 2.2 * speedBlend + 4.0 * errorBlend;
+
+            chase.heading += delta * (
+                1 - Math.exp(
+                    -turnRate * frameTime
+                )
+            );
+
+            const heightError = p.y - chase.y;
+
+            const heightRate = 4 + Math.min(Math.abs(heightError) * 2, 8);
+
+            chase.y += heightError * (
+                1 - Math.exp(
+                    -heightRate * frameTime
+                )
+            );
+
+            chase.y = THREE.MathUtils.clamp(
+
+                chase.y,
+
+                p.y - 0.45,
+
+                p.y + 0.45
+
+            );
+
+            chase.pitch += (
+                desiredPitch - chase.pitch
+            ) * (
+                1 - Math.exp(
+                    -CHASE_CONFIG.pitchResponse *
+                    frameTime
+                )
+            );
+        }
+
+        // ====================================================
+        // VX_CHASE_CAMERA_V5
+        // ROAD-RELATIVE ADAPTIVE CAMERA
+        // ====================================================
+
+        chaseForward.set(
+            Math.sin(chase.heading),
+            0,
+            Math.cos(chase.heading)
+        );
+
+        const distance =
+            size.z / 2 +
+            CHASE_CONFIG.rearDistance;
+
+        const cameraHeight =
+            size.y +
+            CHASE_CONFIG.roofOffset;
+
+        const targetHeight =
+            size.y * CHASE_CONFIG.targetHeight;
+
+        const roadPitch =
+            chase.pitch *
+            CHASE_CONFIG.slopeInfluence;
+
+        const sinPitch = Math.sin(roadPitch);
+
+        const cosPitch = Math.cos(roadPitch);
+
+        // Rotate the camera offset relative to the road.
+        // Uphill and downhill use the same geometry.
+
+        const rearOffset =
+            distance * cosPitch +
+            cameraHeight * sinPitch;
+
+        const verticalOffset =
+            cameraHeight * cosPitch -
+            distance * sinPitch;
+
+        // Keep the camera attached to the interpolated
+        // vehicle position without excessive vertical lag.
+
+        const stableHeight = THREE.MathUtils.clamp(
+            chase.y,
+            p.y - 0.35,
+            p.y + 0.35
+        );
+
+        chasePosition.set(
+            p.x,
+            stableHeight + verticalOffset,
+            p.z
+        );
+
+        chasePosition.addScaledVector(
+            chaseForward,
+            -rearOffset
+        );
+
+        // ====================================================
+        // REAR ROAD CLEARANCE
+        // ====================================================
+
+        const rearRoadHeight = roadHeight(
+            chasePosition.x,
+            chasePosition.z,
+            chasePosition.y
+        );
+
+        if (rearRoadHeight !== null) {
+
+            chasePosition.y = Math.max(
+
+                chasePosition.y,
+
+                rearRoadHeight +
+                CHASE_CONFIG.minimumRoadClearance
+
+            );
+
+        }
+
+        // Initial road-relative viewing target.
+
+        const targetForward =
+            CHASE_CONFIG.lookAhead * cosPitch -
+            targetHeight * sinPitch;
+
+        const targetVertical =
+            targetHeight * cosPitch +
+            CHASE_CONFIG.lookAhead * sinPitch;
+
+        chaseTarget.set(
+            p.x,
+            stableHeight + targetVertical,
+            p.z
+        );
+
+        chaseTarget.addScaledVector(
+            chaseForward,
+            targetForward
+        );
+        // ====================================================
+        // ENVIRONMENT CAMERA COLLISION
+        // ====================================================
+
+        if (physics && body) {
+
+            chaseAnchor.set(
+
+                p.x,
+
+                p.y + size.y * 0.85,
+
+                p.z
+
+            );
+
+            chaseRayDirection.subVectors(
+
+                chasePosition,
+
+                chaseAnchor
+
+            );
+
+            const length =
+                chaseRayDirection.length();
+
+            if (length > 0.01) {
+
+                chaseRayDirection.divideScalar(
+                    length
+                );
+
+                const ray = new physics.RAPIER.Ray(
+
+                    chaseAnchor,
+
+                    chaseRayDirection
+
+                );
+
+                const hit = physics.world.castRay(
+
+                    ray,
+
+                    length,
+
+                    true,
+
+                    undefined,
+
+                    undefined,
+
+                    undefined,
+
+                    body
+
+                );
+
+                let allowed = 1;
+
+                if (
+                    hit &&
+                    Number.isFinite(hit.timeOfImpact)
+                ) {
+
+                    allowed = THREE.MathUtils.clamp(
+
+                        (
+                            hit.timeOfImpact -
+                            CHASE_CONFIG.obstacleMargin
+                        ) / length,
+
+                        0.01,
+
+                        1
+
+                    );
+                }
+
+                // Retract immediately when blocked.
+                // Return smoothly when the obstacle clears.
+
+                if (
+                    reset ||
+                    allowed < chase.clearance
+                ) {
+
+                    chase.clearance = allowed;
+
+                } else {
+
+                    chase.clearance += (
+                        allowed - chase.clearance
+                    ) * (
+                        1 - Math.exp(
+                            -CHASE_CONFIG.obstacleRecovery *
+                            frameTime
+                        )
+                    );
+                }
+
+                chasePosition
+                    .copy(chaseAnchor)
+                    .addScaledVector(
+
+                        chaseRayDirection,
+
+                        length * chase.clearance
+
+                    );
+            }
+        }
+
+        // ====================================================
+        // VX_V4_CONSISTENT_SCREEN_FRAMING
+        // ====================================================
+
+        // Use a stable reference point on the vehicle.
+
+        const focusHeight =
+            size.y * 0.55;
+
+        const focusY =
+            p.y + focusHeight;
+
+        // Determine the approved flat-road framing angle.
+
+        const baseFocusAngle = Math.atan2(
+
+            focusHeight - cameraHeight,
+
+            distance
+
+        );
+
+        const baseViewAngle = Math.atan2(
+
+            targetHeight - cameraHeight,
+
+            distance + CHASE_CONFIG.lookAhead
+
+        );
+
+        const framingAngle =
+            baseViewAngle - baseFocusAngle;
+
+        // Recalculate framing using the final camera
+        // position after environment collision handling.
+
+        const horizontalDistance = Math.max(
+
+            0.10,
+
+            Math.hypot(
+
+                p.x - chasePosition.x,
+
+                p.z - chasePosition.z
+
+            )
+
+        );
+
+        const actualFocusAngle = Math.atan2(
+
+            focusY - chasePosition.y,
+
+            horizontalDistance
+
+        );
+
+        const viewAngle = THREE.MathUtils.clamp(
+
+            actualFocusAngle + framingAngle,
+
+            THREE.MathUtils.degToRad(-65),
+
+            THREE.MathUtils.degToRad(35)
+
+        );
+
+        const viewDistance =
+            horizontalDistance +
+            CHASE_CONFIG.lookAhead;
+
+        chaseTarget.copy(chasePosition);
+
+        chaseTarget.addScaledVector(
+
+            chaseForward,
+
+            viewDistance
+
+        );
+
+        chaseTarget.y =
+            chasePosition.y +
+            Math.tan(viewAngle) * viewDistance;
+
+        return {
+
+            position: chasePosition.clone(),
+
+            target: chaseTarget.clone()
+
+        };
     }
+
 
     function clearOrbitMomentum() {
 
@@ -1171,23 +1712,10 @@ function captureCurrentPhysicsState() {
                     .setCcdEnabled(true)
             );
 
-            // Approximate chassis collider.
+            // VX_BODY_COLLISION_V4: Model-fitted chassis collider.
             // Wheels use raycast suspension.
 
-            const chassis = RAPIER.ColliderDesc
-                .roundCuboid(
-                    size.x * 0.38,
-                    size.y * 0.19,
-                    size.z * 0.40,
-                    0.08
-                )
-                .setTranslation(
-                    0,
-                    size.y * 0.58,
-                    0
-                )
-                .setMass(0)
-                .setFriction(0.18);
+            const chassis = createBodyCollider(RAPIER, vehicle);
 
             audioQueue ??= new RAPIER.EventQueue(true);
             audioCollider = world.createCollider(chassis
@@ -1313,7 +1841,7 @@ function captureCurrentPhysicsState() {
         }
 
         camera.near = 0.5;
-        camera.fov = 65;
+        camera.fov = 60;
         camera.far = 70000;
 
         camera.updateProjectionMatrix();
@@ -1732,6 +2260,7 @@ const visualSteering = THREE.MathUtils.lerp(
             handbrake: pressed("Space")
         });
 
+
         updateCamera(dt);
 
     }
@@ -1790,3 +2319,4 @@ const visualSteering = THREE.MathUtils.lerp(
     };
 
 }
+
