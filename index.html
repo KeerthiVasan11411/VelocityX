@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VelocityX - Chamonix Alps</title><style>body{margin:0;overflow:hidden;background:#91b9d6;font:14px Arial;color:white}canvas{display:block}#lab{position:fixed;top:12px;left:12px;background:#14212de8;padding:12px;border-radius:8px;z-index:8;max-width:300px}#lab button{padding:8px;margin-top:6px}#lab p{margin:5px 0}</style><style id="vx-fullscreen-fix">
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+#vass-startup {
+    position: fixed !important;
+    inset: 0 !important;
+    background-size: cover !important;
+    background-position: center !important;
+}
+
+body > canvas {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: block !important;
+}
+</style>
+
+<style id="vx-mobile-viewport-v3">
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#101318}
+body{position:fixed;inset:0;width:var(--vx-w,100vw);height:var(--vx-h,100dvh)}
+body > canvas{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!important;touch-action:none}
+@media (any-pointer:coarse){
+#vx-multiplayer,#vx-loading,#vx-final-results,#vx-motorsport,#vass-startup{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!important;box-sizing:border-box;right:auto!important;bottom:auto!important}
+#drive-touch{left:max(10px,env(safe-area-inset-left))!important;right:max(10px,env(safe-area-inset-right))!important;bottom:max(10px,env(safe-area-inset-bottom))!important;z-index:90!important}
+#vx-motorsport .vx-quick{right:max(10px,env(safe-area-inset-right))!important}
+#vx-final-results{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important}
+#vx-multiplayer input{font-size:16px!important}
+}
+@media (any-pointer:coarse) and (orientation:landscape){
+#vx-multiplayer:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important;grid-template-rows:44px minmax(0,1fr)!important;gap:8px!important;padding:max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;overflow:hidden!important}
+#vx-multiplayer header{grid-column:1/-1;grid-row:1;min-height:0!important;flex-wrap:nowrap!important;padding:0!important;gap:8px!important}
+#vx-showroom{grid-column:1;grid-row:2;min-height:0!important;padding:8px!important;overflow:auto!important}
+#vx-showroom [data-view]{flex:1 0 70px!important;min-height:70px!important;height:auto!important}
+#vx-showroom [data-name]{font-size:16px!important;margin:2px 0!important}
+#vx-showroom [data-spec]{padding:2px 0!important;gap:5px!important}
+#vx-showroom [data-stat] i{margin-top:3px!important}
+#vx-showroom [data-actions]{padding-top:3px!important;gap:4px!important}
+#vx-showroom [data-actions] button{min-height:36px!important;padding:5px 8px!important}
+#vx-free{grid-column:2;grid-row:2;height:36px!important;min-height:36px!important;margin:0!important;font-size:14px!important}
+#vx-console{grid-column:2;grid-row:2;margin:42px 0 0!important;width:auto!important;min-height:0!important;padding:8px!important;overflow:auto!important;gap:4px!important}
+#vx-entry,#vx-room{gap:4px!important}
+#vx-console h2{font-size:17px!important;margin:2px 0!important}
+#vx-console label{margin:2px 0!important}
+#vx-console input,#vx-console button{min-height:34px!important;margin:2px 0!important;padding:5px!important}
+#vx-console::after,#vx-footer{display:none!important}
+}
+
+@media(any-pointer:coarse){
+#vx-motorsport .vx-instrument{--dial:clamp(100px,36dvh,160px);width:var(--dial)!important;height:var(--dial)!important;left:50%!important;right:auto!important;bottom:max(4px,env(safe-area-inset-bottom))!important;transform:translateX(-50%);background:radial-gradient(ellipse,#101820aa,transparent 72%)!important;border-radius:50%}
+#vx-motorsport .vx-instrument>svg{display:block!important}
+#vx-motorsport .vx-reading{inset:24% 0 0!important;gap:1px!important}
+#vx-motorsport .vx-reading b{font-size:calc(var(--dial)*.24)!important}
+#vx-motorsport .vx-reading strong{font-size:calc(var(--dial)*.135)!important}
+#vx-motorsport .vx-reading small{font-size:calc(var(--dial)*.05)!important;letter-spacing:1px}
+#vx-motorsport .vx-reading small:last-child{display:block!important}
+#vx-loading{padding:max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))!important}
+#vass-startup .vass-progress{min-width:0!important;width:min(80vw,650px)!important}
+}
+@media(any-pointer:coarse) and (orientation:portrait){#vx-motorsport .vx-instrument{bottom:135px!important}}
+@media(any-pointer:coarse) and (orientation:landscape) and (max-width:700px){#drive-touch button{width:clamp(40px,10vw,64px)!important;height:clamp(40px,10vw,64px)!important}#drive-touch button[data-key=Space]{width:38px!important;height:38px!important}#drive-touch button[data-key=KeyS]{width:42px!important;height:64px!important}#drive-touch button[data-key=KeyW]{width:44px!important;height:88px!important}#drive-touch>div{gap:4px!important}}
+@media(any-pointer:coarse){html:not(:fullscreen) #vass-startup .vass-progress::after{content:"TAP SCREEN FOR FULLSCREEN";display:block;margin-top:12px;font-size:12px;letter-spacing:1px}}
+</style>
+<script>
+(()=>{
+ const root=document.documentElement;
+ function fit(){const v=window.visualViewport;root.style.setProperty('--vx-w',Math.round(v?.width||innerWidth)+'px');root.style.setProperty('--vx-h',Math.round(v?.height||innerHeight)+'px');}
+ fit();window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
+ let pending=false;
+ document.addEventListener('click',e=>{
+ if(!matchMedia('(any-pointer:coarse)').matches||document.fullscreenElement)return;
+ if(e.target.closest?.('input,textarea,select'))return;
+ const request=root.requestFullscreen||root.webkitRequestFullscreen;
+ if(!request||pending)return;pending=true;
+ try{Promise.resolve(request.call(root)).then(()=>{fit();if(document.fullscreenElement&&screen.orientation?.lock)return screen.orientation.lock('landscape');}).catch(()=>{}).finally(()=>{pending=false;});}catch{pending=false;}
+ },true);
+})();
+</script>
+<style id="vx-mobile-hud-refinement">
+@media (any-pointer: coarse) {
+
+    /* Compact circular speedometer */
+    #vx-motorsport .vx-instrument {
+        --dial: clamp(75px, 27dvh, 120px);
+        width: var(--dial) !important;
+        height: var(--dial) !important;
+        aspect-ratio: 1 / 1;
+    }
+
+    /* Perfectly circular handbrake */
+    #drive-touch button[data-key="Space"] {
+        --brake-size: clamp(44px, 13dvh, 56px);
+
+        width: var(--brake-size) !important;
+        height: var(--brake-size) !important;
+
+        min-width: var(--brake-size) !important;
+        min-height: var(--brake-size) !important;
+
+        max-width: var(--brake-size) !important;
+        max-height: var(--brake-size) !important;
+
+        flex: 0 0 var(--brake-size) !important;
+        aspect-ratio: 1 / 1 !important;
+        border-radius: 50% !important;
+        box-sizing: border-box !important;
+
+        padding: 8px !important;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+    }
+
+    #drive-touch button[data-key="Space"] svg {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: 1 / 1;
+        display: block;
+    }
+}
+</style>
+</head><body>
+<style>
+#vass-startup{position:fixed;inset:0;z-index:2147483647;background:#090e14 url('/assets/velocityx/vass-startup.webp') center/contain no-repeat;color:#fff;font:15px system-ui;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
+#vass-startup .vass-progress{width:min(48vw,650px);min-width:230px;text-align:center}
+#vass-startup .vass-track{height:8px;background:#ffffff26;border:1px solid #ffffff50;transform:skewX(-18deg);overflow:hidden;margin-top:16px}
+#vass-startup .vass-fill{height:100%;width:0;background:linear-gradient(90deg,#b90016,#ff3347);transition:width .35s ease}
+#vass-startup button{margin-top:16px;padding:8px 18px;color:white;background:#b90016;border:0;cursor:pointer}
+@media(prefers-reduced-motion:reduce){#vass-startup,#vass-startup .vass-fill{transition:none}}
+</style>
+<section id="vass-startup" role="status" aria-label="VASS Racing Games loading"><div class="vass-progress"><div id="vass-status">LOADING VELOCITYX...</div><div class="vass-track"><div class="vass-fill"></div></div><button id="vass-retry" hidden>RETRY</button></div></section>
+<script>
+(()=>{
+ const root=document.getElementById("vass-startup"),status=document.getElementById("vass-status"),fill=root.querySelector(".vass-fill"),retry=document.getElementById("vass-retry");
+ let world=false,preview=false,finished=false;
+ const update=()=>{if(finished)return;fill.style.width=((Number(world)+Number(preview))*50)+"%";status.textContent=world?(preview?"READY":"LOADING VEHICLE..."):"LOADING CHAMONIX ALPS...";
+ if(world&&preview){finished=true;clearTimeout(watchdog);requestAnimationFrame(()=>requestAnimationFrame(()=>{root.style.opacity="0";setTimeout(()=>root.remove(),450);}));}};
+ window.addEventListener("vx:world-ready",()=>{world=true;update();},{once:true});
+ window.addEventListener("vx:preview-ready",()=>{preview=true;update();},{once:true});
+ retry.onclick=()=>location.reload();
+ const watchdog=setTimeout(()=>{if(!finished){status.textContent="LOADING IS TAKING LONGER THAN EXPECTED";retry.hidden=false;}},90000);
+ update();
+})();
+</script>
+<div id="lab"><b>VELOCITYX | CHAMONIX ALPS</b><p id="status">Loading...</p><p id="perf"></p><button id="overview">MAP OVERVIEW</button><p>WASD / arrows · C camera · R reset</p></div><script type="module" src="/src/chamonixDrive/main.js"></script></body></html>
+

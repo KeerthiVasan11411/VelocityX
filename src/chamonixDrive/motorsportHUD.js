@@ -1,0 +1,258 @@
+import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
+export function installMotorsportHUD({driving,race,track,renderer,audio}) {
+ const $=id=>document.getElementById(id);
+ const root=document.createElement("section");root.id="vx-motorsport";root.hidden=true;
+ root.innerHTML=`<div class="vx-location"><small>CHAMONIX ALPS</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
+ 
+ <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
+ <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from({length:21},(_,i)=>{const a=(140+i*13)*Math.PI/180;return `<line x1="${100+70*Math.cos(a)}" y1="${100+70*Math.sin(a)}" x2="${100+76*Math.cos(a)}" y2="${100+76*Math.sin(a)}" stroke="#ffffff90"/>`}).join("")}</svg><div class="vx-reading"><b id="vx-speed">0</b><small>KM/H</small><strong id="vx-gear">N</strong><small id="vx-distance">0.00 KM</small></div></div>
+ <div class="vx-quick" aria-label="Driving controls">${[
+ ["camera","Camera",'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>'],
+ ["map","World Map",'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
+ ["recover","Recover",'<path d="M3 16v-5l3-6h12l3 6v5M3 11h18M5 16v3M19 16v3"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/>'],
+ ["engine-toggle","Engine",'<path d="M12 2v10M6 5a9 9 0 1 0 12 0"/>'],
+ ["reset","Reset",'<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>'],
+ ["pause","Pause",'<path d="M9 5v14M15 5v14"/>']
+ ].map(([a,t,d])=>`<button type="button" ${a==="pause"?'id="vx-pause"':""} data-action="${a}" title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg><span class="vx-icon-label">${t}</span></button>`).join("")}</div>
+ <div id="vx-pause-overlay" hidden><article><header>VELOCITY<i>X</i><small id="vx-pause-mode"></small></header><div id="vx-menu-content"></div></article></div>`;
+ document.body.append(root);
+ const style=document.createElement("style");style.textContent=`
+ body.vx-hud-active #driving-panel,body.vx-hud-active #driving-hud,body.vx-hud-active #vx-toggle,body.vx-hud-active #overview,body.vx-hud-active #status,body.vx-hud-active #perf{display:none!important}
+ body.vx-hud-active #status-parent-placeholder{display:none}
+ body.vx-hud-active .vx-old-debug{display:none!important}
+ body.vx-hud-active .vx-old-race label{display:none!important} body.vx-hud-active .vx-old-race{top:75px!important;background:#101820aa!important}
+ body.vx-hud-free .vx-old-race{display:none!important}
+ body.vx-menu-open #drive-touch{visibility:hidden!important}
+ #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px system-ui;text-shadow:0 2px 8px #000}
+ #vx-motorsport[hidden],#vx-motorsport [hidden]{display:none!important}
+ #vx-motorsport button,#vx-motorsport select{pointer-events:auto;font:inherit;color:white;background:#18212de8;border:1px solid #ffffff30;border-radius:4px;padding:12px;cursor:pointer}
+ #vx-motorsport button:hover{background:#ff713a;color:#111}
+ .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
+ .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:italic 900 22px system-ui}
+ #vx-pause{position:absolute;right:22px;top:20px;font-size:20px!important;line-height:1}
+ .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
+ .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
+ .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
+ .vx-instrument svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #0008)}
+ .vx-reading{position:absolute;inset:48px 0 0;display:flex;align-items:center;flex-direction:column;gap:1px}
+ .vx-reading b{font:italic 900 48px/1 system-ui;font-variant-numeric:tabular-nums}.vx-reading small{font-size:10px;letter-spacing:2px}.vx-reading strong{font-size:27px;color:#ff713a}
+ .vx-quick{position:absolute;right:22px;top:76px;display:grid;grid-template-columns:repeat(2,38px);gap:8px;pointer-events:auto}
+ #vx-motorsport .vx-quick button{width:38px;height:38px;padding:9px;border-radius:50%;display:grid;place-items:center;background:#101820d9;transition:background .15s,transform .15s}
+ #vx-motorsport .vx-quick button:hover{background:#ff713a;transform:scale(1.06)}
+ #vx-motorsport .vx-quick button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+ .vx-quick svg{width:100%;height:100%;display:block}
+ body.vx-menu-open .vx-quick{visibility:hidden}
+ @media(pointer:coarse),(max-height:450px){.vx-quick{right:12px;top:65px;grid-template-columns:repeat(3,32px);gap:5px}#vx-motorsport .vx-quick button{width:32px;height:32px;padding:7px}}
+ #vx-pause-overlay{position:absolute;inset:0;background:linear-gradient(100deg,#090e16f5,#101820b8);pointer-events:auto;display:grid;place-items:center;animation:vx-menu-in .25s ease}
+ #vx-pause-overlay article{width:min(440px,90vw);max-height:90vh;overflow:auto;padding:24px;box-sizing:border-box}
+ #vx-pause-overlay header{font:italic 950 28px system-ui;border-bottom:1px solid #ffffff30;padding-bottom:16px}
+ #vx-pause-overlay header i{color:#ff713a}#vx-pause-overlay header small{float:right;font:11px system-ui;letter-spacing:2px}
+ #vx-menu-content{display:grid;gap:8px;animation:vx-menu-in .2s ease}#vx-menu-content h1{font:italic 900 30px system-ui;margin:16px 0 4px}
+ #vx-menu-content button{text-align:left;letter-spacing:1px;font-weight:700}#vx-menu-content label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+ #vx-menu-content canvas{width:100%;max-height:40vh;object-fit:contain;background:#0a1018}
+ @keyframes vx-menu-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+ @media(pointer:coarse){.vx-minimap{width:95px;height:95px;bottom:125px;left:12px}.vx-instrument{width:140px;height:140px;bottom:125px;right:8px}.vx-reading{inset:32px 0 0}.vx-reading b{font-size:32px}.vx-reading strong{font-size:18px}.vx-mobile{display:flex;position:absolute;top:65px;right:10px;gap:4px}.vx-mobile button{font-size:10px!important;padding:7px!important}}
+ @media(max-height:450px){.vx-instrument{width:130px;height:130px}.vx-reading{inset:30px 0 0}.vx-reading b{font-size:30px}.vx-reading strong{font-size:17px}.vx-minimap{width:90px;height:90px}}
+ @media(prefers-reduced-motion:reduce){#vx-motorsport *{animation:none!important}}
+ 
+ /* VX_HORIZONTAL_HUD */
+ #vx-motorsport .vx-quick {
+     position:absolute;
+     top:18px;
+     right:20px;
+     display:flex;
+     flex-direction:row;
+     flex-wrap:nowrap;
+     align-items:flex-start;
+     gap:18px;
+     padding:0 12px 26px;
+ }
+
+ #vx-motorsport .vx-quick button {
+     position:relative;
+     inset:auto;
+     width:44px;
+     height:44px;
+     min-width:44px;
+     padding:11px;
+     border-radius:50%;
+     border:1.5px solid #ffffffb0;
+     background:#10151ddd;
+     color:#fff;
+     box-sizing:border-box;
+     overflow:visible;
+     transition:background .15s,border-color .15s;
+ }
+
+ #vx-motorsport .vx-quick button svg {
+     width:100%;
+     height:100%;
+     display:block;
+ }
+
+ #vx-motorsport .vx-icon-label {
+     position:absolute;
+     top:calc(100% + 6px);
+     left:50%;
+     transform:translateX(-50%);
+     font:600 10px/1.2 system-ui;
+     white-space:nowrap;
+     color:#fff;
+     background:#10151dcc;
+     padding:4px 6px;
+     border-radius:4px;
+     pointer-events:none;
+ }
+
+ #vx-motorsport .vx-quick button:hover {
+     background:#303944;
+     color:white;
+     transform:none;
+     border-color:white;
+ }
+
+ #vx-motorsport .vx-quick #vx-pause {
+     border:2px solid #ef4444;
+     background:#15181f;
+ }
+
+ #vx-motorsport .vx-quick #vx-pause:hover {
+     background:#a82020;
+ }
+
+ @media(max-width:700px) {
+     #vx-motorsport .vx-quick {
+         top:12px;
+         right:10px;
+         gap:12px;
+         padding:0 5px 22px;
+     }
+
+     #vx-motorsport .vx-quick button {
+         width:34px;
+         height:34px;
+         min-width:34px;
+         padding:8px;
+     }
+
+     #vx-motorsport .vx-icon-label {
+         font-size:8px;
+         padding:3px;
+     }
+ }
+
+ @media(max-width:540px) {
+     #vx-motorsport .vx-quick {
+         top:72px;
+     }
+ }
+
+`;document.head.append(style);
+ // Preserve original DOM as the source of speed, gear and distance.
+ const debug=$("status")?.parentElement;if(debug&&debug!==document.body&&debug.contains($("overview")))debug.classList.add("vx-old-debug");
+ const mode=[...document.querySelectorAll("select")].find(s=>[...s.options].some(o=>o.value==="free")&&[...s.options].some(o=>o.value==="race"));
+ mode?.parentElement?.parentElement?.classList.add("vx-old-race");
+ const overlay=$("vx-pause-overlay"),content=$("vx-menu-content"),quickButtons=[...root.querySelectorAll(".vx-quick button")];
+ let opened=false,shown=false,displaySpeed=0,mapTime=0,fps=false,mini=true,quality="High";
+ const baseRatio=renderer.getPixelRatio();
+ const tris=track.roadTriangles;let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
+ for(const tri of tris)for(const p of tri){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
+ const map=document.createElement("canvas");map.width=map.height=1024;const ctx=map.getContext("2d"),scale=1000/Math.max(maxX-minX,maxZ-minZ,1),ox=(1024-(maxX-minX)*scale)/2,oz=(1024-(maxZ-minZ)*scale)/2;
+ const px=p=>ox+(p.x-minX)*scale,pz=p=>oz+(p.z-minZ)*scale;
+ ctx.fillStyle="#b5c4cd";ctx.beginPath();for(const tri of tris){ctx.moveTo(px(tri[0]),pz(tri[0]));ctx.lineTo(px(tri[1]),pz(tri[1]));ctx.lineTo(px(tri[2]),pz(tri[2]));ctx.closePath();}ctx.fill();
+ let mapHeading = 0;
+
+ function drawMap(canvas, full = false) {
+    const c = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const p = driving.position;
+
+    if (!p) return;
+
+    const q = driving.snapshot?.q;
+
+    if (q && q.length === 4) {
+        const [qx, qy, qz, qw] = q;
+
+        const fx = 2 * (qx*qz + qw*qy);
+        const fz = 1 - 2 * (qx*qx + qy*qy);
+
+        if (Math.hypot(fx, fz) > 0.001) {
+            mapHeading = Math.atan2(fx, fz);
+        }
+    }
+
+    c.clearRect(0, 0, w, h);
+
+    let x = w / 2;
+    let y = h / 2;
+
+    if (full) {
+        c.drawImage(map, 0, 0, w, h);
+        x = px(p) / 1024 * w;
+        y = pz(p) / 1024 * h;
+    } else {
+        const span = 350 * scale;
+
+        c.save();
+        c.translate(x, y);
+        c.rotate(Math.PI + mapHeading);
+        c.scale(w / span, h / span);
+        c.drawImage(map, -px(p), -pz(p));
+        c.restore();
+    }
+
+    // Vehicle direction arrow
+    c.save();
+    c.translate(x, y);
+
+    if (full) {
+        c.rotate(Math.PI - mapHeading);
+    }
+
+    c.beginPath();
+    c.moveTo(0, -13);
+    c.lineTo(9, 10);
+    c.lineTo(0, 5);
+    c.lineTo(-9, 10);
+    c.closePath();
+
+    c.fillStyle = "#ff713a";
+    c.fill();
+
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 2;
+    c.lineJoin = "round";
+    c.stroke();
+    c.restore();
+
+    // Rotate north indicator with minimap
+    if (!full) {
+        const north = root.querySelector(".vx-minimap span");
+        const radius = 42;
+
+        north.style.left =
+            `${50 + radius * Math.sin(mapHeading + Math.PI)}%`;
+
+        north.style.top =
+            `${50 - radius * Math.cos(mapHeading + Math.PI)}%`;
+
+        north.style.transform = "translate(-50%, -50%)";
+    }
+ }
+ function close(){opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");window.dispatchEvent(new Event("blur"));}
+ function page(name="main"){const online=!!race.online;const buttons=(items)=>items.map(([a,t])=>`<button data-action="${a}">${t}</button>`).join("");
+ if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":"CHAMONIX ALPS"}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],...(!online?[["exit","RETURN TO LOBBY"]]:[])]);
+ if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;renderer.setPixelRatio(baseRatio*({Low:.6,Medium:.8,High:1}[quality]));};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>fps=e.target.checked;$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>mini=e.target.checked;}
+ if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows â€” Drive<br>Space â€” Handbrake<br>C â€” Camera<br>T â€” Recover<br>R â€” Reset (Free Ride)<br>ESC â€” Menu</p>"+buttons([["main","BACK"]]);
+ if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}
+ if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",$("drive-engine")?.textContent||"ENGINE"],["main","BACK"]]);
+ if(name==="exit")content.innerHTML="<h1>RETURN TO LOBBY?</h1><p>Your current Free Ride session will end.</p>"+buttons([["confirm-exit","CONFIRM"],["main","CANCEL"]]);
+ }
+ function open(){if(!shown)return;opened=true;overlay.hidden=false;document.body.classList.add("vx-menu-open");$("vx-pause-mode").textContent=race.online?"MULTIPLAYER":"FREE RIDE";window.dispatchEvent(new Event("blur"));page();}
+ root.addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(!a||a==="pause")return;if(a==="resume")close();else if(a==="confirm-exit"){if(race.online)return;close();$("vx-toggle")?.click();}else if(["camera","recover","reset","engine-toggle"].includes(a)){close();$(({camera:"drive-camera",recover:"drive-recover",reset:"drive-reset","engine-toggle":"drive-engine"})[a])?.click();}else if(a==="map"||a==="controls"){open();page(a);}else page(a);});
+ $("vx-pause").onclick=()=>opened?close():open();
+ window.addEventListener("keydown",e=>{if(!shown)return;if(e.code==="Escape"){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)opened?close():open();}else if(opened&&["KeyW","KeyA","KeyS","KeyD","KeyC","KeyR","KeyT","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)&&!["INPUT","SELECT"].includes(e.target?.tagName)){e.preventDefault();e.stopImmediatePropagation();}},true);
+ return {get paused(){return opened&&!race.online;},update(dt){const active=driving.active&&!!$("vx-multiplayer")?.hidden&&!!$("vx-loading")?.hidden; if(active!==shown){shown=active;root.hidden=!active;document.body.classList.toggle("vx-hud-active",active);if(!active)close();}document.body.classList.toggle("vx-hud-free",active&&!race.online);if(!active)return;for(const b of root.querySelectorAll(".vx-quick button")){const id=({camera:"drive-camera",recover:"drive-recover",reset:"drive-reset","engine-toggle":"drive-engine"})[b.dataset.action];if(!id)continue;const original=$(id);const disabled=!original||original.disabled||(race.online&&["reset","engine-toggle"].includes(b.dataset.action));if(b.disabled!==disabled)b.disabled=disabled;if(b.dataset.action==="engine-toggle"){const title=original?.textContent||"Engine";if(b.title!==title){b.title=title;b.setAttribute("aria-label",title);}}}$("vx-session").textContent=race.online?"MULTIPLAYER":mode?.value==="race"?"GRAND CIRCUIT":"FREE RIDE";$("vx-fps").textContent=fps?($("perf")?.textContent||""):"";root.querySelector(".vx-minimap").hidden=!mini;const speed=Number($("drive-speed")?.textContent)||0;displaySpeed+=(speed-displaySpeed)*(1-Math.exp(-12*dt));$("vx-speed").textContent=Math.round(displaySpeed);$("vx-gear").textContent=$("drive-gear")?.textContent||"N";$("vx-distance").textContent=$("drive-distance")?.textContent||"";const max=VEHICLE_SPECS[driving.selectedCar]?.speed||320;$("vx-speed-arc").setAttribute("stroke-dasharray",`${Math.min(100,Math.max(0,displaySpeed/max*100))} 100`);mapTime+=dt;if(mapTime>.1){mapTime=0;if(mini)drawMap($("vx-mini"));if($("vx-full-map"))drawMap($("vx-full-map"),true);}}};
+}

@@ -1,0 +1,54 @@
+import {createAudioEngine} from "../audio/audioEngine.js";
+import {installMotorsportHUD} from "./motorsportHUD.js";
+import { installLobby } from "../multiplayer/lobby.js";
+import { installNetworkRace } from "../multiplayer/networkRace.js";
+installLobby();
+import {createRace} from "../racing/raceManager.js";
+import {installRoadSafety} from "./roadSafety.js";
+import * as T from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+import {createDrivingSystem} from "./driving.js";
+const status=document.getElementById('status');
+try {
+const scene=new T.Scene();scene.background=new T.Color(0x91b9d6);
+const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,70000);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.toneMapping=T.NeutralToneMapping;document.body.appendChild(renderer.domElement);
+const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room).texture;room.dispose();pmrem.dispose();
+scene.add(new T.HemisphereLight(0xffffff,0x777777,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3000,6000,2000);scene.add(sun);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=30000;
+const root=(await new GLTFLoader().loadAsync('/assets/chamonix/map.glb')).scene;root.scale.setScalar(.01);scene.add(root);scene.updateMatrixWorld(true);
+const roads=[];const terrain=[];const bounds=new T.Box3();
+root.traverse(m=>{if(!m.isMesh)return;const n=m.name;
+if(/customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(n)){m.visible=false;return;}
+if(/^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(n)){roads.push(m);bounds.union(new T.Box3().setFromObject(m));m.userData.chamonixCollider=true;}
+else if(/cliff|grasss|snow|sidewalk/i.test(n)){terrain.push(m);m.userData.chamonixCollider=true;}
+});
+// Complete visible solid map collision selection.
+let extraColliders=0;
+root.traverse(m=>{
+ if(!m.isMesh || !m.visible || m.userData.chamonixCollider)return;
+ if(/water|GODRASY|customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(m.name))return;
+ m.userData.chamonixCollider=true;extraColliders++;
+});
+if(!roads.length)throw Error('Road meshes not found');
+const center=bounds.getCenter(new T.Vector3());root.position.set(-center.x,-bounds.min.y,-center.z);scene.updateMatrixWorld(true);bounds.makeEmpty();for(const m of roads)bounds.union(new T.Box3().setFromObject(m));
+const ray=new T.Raycaster();const down=new T.Vector3(0,-1,0);const samples=[];const roadTriangles=[];
+for(const m of roads){const g=m.geometry,p=g.attributes.position,idx=g.index;const count=idx?idx.count:p.count;
+for(let i=0;i+2<count;i+=3){const tri=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,idx?idx.getX(i+k):i+k).applyMatrix4(m.matrixWorld));roadTriangles.push(tri);
+const [a,b,c]=tri;const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(Math.abs(n.y)<.94)continue;
+const edges=[b.clone().sub(a),c.clone().sub(b),a.clone().sub(c)].sort((a,b)=>b.lengthSq()-a.lengthSq());const tangent=edges[0].normalize();tangent.y=0;tangent.normalize();if(tangent.lengthSq()<.5)continue;
+const point=a.clone().add(b).add(c).multiplyScalar(1/3);const normal=new T.Vector3(-tangent.z,0,tangent.x);
+let safe=true;for(const x of [-1.25,0,1.25])for(const z of [-3,0,3]){const q=point.clone().addScaledVector(normal,x).addScaledVector(tangent,z);ray.set(q.clone().add(new T.Vector3(0,2,0)),down);ray.far=4;const hit=ray.intersectObjects(roads,false)[0];if(!hit||Math.abs(hit.point.y-point.y)>.6)safe=false;}
+if(safe)samples.push({p:point,tangent,normal});
+}}
+if(!samples.length)throw Error('No sufficiently wide, level road spawn found at scale 0.01');
+const spawn=samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
+let driving;function overview(){driving?.stop();controls.enabled=true;const c=bounds.getCenter(new T.Vector3());const s=bounds.getSize(new T.Vector3());const d=Math.max(s.x,s.z);controls.target.copy(c);camera.position.copy(c).add(new T.Vector3(d*.6,d*.9,d*.6));controls.update();}
+installRoadSafety(scene);
+const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{status.textContent='Driving active Ã‚Â· environment collisions enabled';}});overview();const net=installNetworkRace({scene,driving,race});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,done}=e.detail;try{if(race.online)throw Error('Race active');const select=document.getElementById('drive-car');if(!select||![...select.options].some(o=>o.value===car))throw Error('Car unavailable');const mode=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='free')&&[...s.options].some(o=>o.value==='race'));if(!mode)throw Error('Mode unavailable');mode.value='free';select.value=car;await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));document.getElementById('overview').onclick=()=>{if(!race.online)overview();};
+status.textContent=`Ready Â· ${roads.length} road meshes Â· ${terrain.length} terrain meshes Â· ${samples.length} spawn candidates`;
+let last=performance.now(),elapsed=0,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,motorsportHUD.paused?null:driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()});motorsportHUD.update(dt);renderer.render(scene,camera);elapsed+=dt;frames++;if(elapsed>=.5){document.getElementById('perf').textContent=`${Math.round(frames/elapsed)} FPS Â· ${renderer.info.render.calls} calls`;elapsed=0;frames=0;}});
+let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
+}catch(e){status.textContent=e.message;console.error(e);}

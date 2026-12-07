@@ -1,0 +1,76 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as T from 'three';
+export async function createPhysicsWorld(scene){
+ await RAPIER.init();
+ const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/120;
+ const masks=new Map(); const report=[]; let colliderCount=0;
+ function mask(mat){
+  const tex=mat.map;if(!tex || !mat.transparent)return null;
+  if(masks.has(tex))return masks.get(tex);
+  const image=tex.image;const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+  const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const uv=new T.Vector2();
+  const sample=(u,v)=>{uv.set(u,v);tex.transformUv(uv);const x=Math.min(canvas.width-1,Math.max(0,Math.floor(uv.x*canvas.width)));const y=Math.min(canvas.height-1,Math.max(0,Math.floor(uv.y*canvas.height)));return data[(y*canvas.width+x)*4+3]>=128;};
+  masks.set(tex,sample);return sample;
+ }
+ scene.updateMatrixWorld(true);
+ try {
+ scene.traverse(m=>{
+  if(!m.isMesh||!m.userData.chamonixCollider)return;
+  const g=m.geometry,p=g.attributes.position,uv=g.attributes.uv,idx=g.index;
+  const mat=m.material;const alpha=!Array.isArray(mat)&&uv?mask(mat):null;
+  let vertices=[],indices=[];
+  if(!alpha){
+   const v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);vertices.push(v.x,v.y,v.z);}
+   indices=idx?Array.from(idx.array):Array.from({length:p.count},(_,i)=>i);
+  }else{
+   const mid=(a,b)=>a.map((v,i)=>(v+b[i])/2);
+   const emit=(a,b,c)=>{const i=vertices.length/3;vertices.push(...a.slice(0,3),...b.slice(0,3),...c.slice(0,3));indices.push(i,i+1,i+2);};
+   const solid=a=>alpha(a[3],a[4]);
+   function split(a,b,c,depth){
+    const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a),center=mid(ab,c);const hits=[a,b,c,ab,bc,ca,center].filter(solid).length;
+    if(depth>=1&&hits===7){emit(a,b,c);return;}
+    if(depth>=4){if(hits>=2)emit(a,b,c);return;}
+    if(depth>=2&&hits===0)return;
+    split(a,ab,ca,depth+1);split(ab,b,bc,depth+1);split(ca,bc,c,depth+1);split(ab,bc,ca,depth+1);
+   }
+   const v=new T.Vector3();const read=i=>{v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);return [v.x,v.y,v.z,uv.getX(i),uv.getY(i)];};
+   const count=idx?idx.count:p.count;
+   for(let i=0;i+2<count;i+=3)split(...[0,1,2].map(k=>read(idx?idx.getX(i+k):i+k)),0);
+  }
+  if(!indices.length)return;
+  if(!vertices.every(Number.isFinite))throw Error('Invalid collider '+m.name);
+  const isRoad = /^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(m.name);
+
+let flags = 0;
+
+if (isRoad && !alpha) {
+    const F = RAPIER.TriMeshFlags;
+
+    if (F && typeof F.FIX_INTERNAL_EDGES === 'number') {
+        flags = F.FIX_INTERNAL_EDGES
+            | (F.MERGE_DUPLICATE_VERTICES ?? 0)
+            | (F.DELETE_DEGENERATE_TRIANGLES ?? 0);
+
+        console.log("Road edge correction:", m.name);
+    } else {
+        console.warn("Road edge correction unavailable");
+    }
+}
+
+world.createCollider(
+    RAPIER.ColliderDesc.trimesh(
+        Float32Array.from(vertices),
+        Uint32Array.from(indices),
+        flags
+    ).setFriction(1)
+);
+  colliderCount++;report.push({mesh:m.name,triangles:indices.length/3,alphaClipped:!!alpha});
+ });
+ if(!colliderCount)throw Error('No map colliders');
+ console.table(report);console.log('Chamonix collision meshes:',colliderCount);
+ return {RAPIER,world,colliderCount};
+ }catch(e){world.free();throw e;}
+}
+
