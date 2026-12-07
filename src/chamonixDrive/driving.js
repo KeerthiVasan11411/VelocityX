@@ -45,8 +45,8 @@ export function createDrivingSystem({
     function stepOpponents(){
         for(const [id,p] of opponents){
             const age=(performance.now()-p.received)/1000;
-            if(age>.5){physics.world.removeRigidBody(p.body);opponents.delete(id);continue;}
-            const t=Math.min(age,.10),v=p.pose.v;
+            if(age>.75){physics.world.removeRigidBody(p.body);opponents.delete(id);continue;}
+            const t=0,v=p.pose.v;
             const target=new THREE.Vector3(...p.pose.p).addScaledVector(new THREE.Vector3(...v),t);
             const old=p.body.translation();const delta=target.clone().sub(new THREE.Vector3(old.x,old.y,old.z));
             const q=p.pose.q,rot={x:q[0],y:q[1],z:q[2],w:q[3]};
@@ -1758,6 +1758,7 @@ const visualSteering = THREE.MathUtils.lerp(
             if(!active||!body||race?.locked||!race?.online)return;
             if(parked) leaveParking();
             const m=body.mass();body.applyImpulse({x:dv[0]*m,y:0,z:dv[1]*m},true);
+            const strength=Math.hypot(...dv);if(strength>=.35)audioImpact={serial:++audioSerial,strength,peer:true,time:performance.now()};
             const a=body.angvel();body.setAngvel({x:a.x,y:THREE.MathUtils.clamp(a.y+yaw,-2.5,2.5),z:a.z},true);
         },
         get audioState(){
