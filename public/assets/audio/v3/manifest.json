@@ -1,0 +1,121 @@
+﻿{
+    "ignition":  {
+                     "source":  "A_Ignition.mp3",
+                     "url":  "/assets/audio/v3/engines/ignition.mp3",
+                     "bytes":  126381,
+                     "sampleRate":  48000,
+                     "channels":  1
+                 },
+    "idle-shutdown":  {
+                          "source":  "B1_Idle_Shutdown.mp3",
+                          "url":  "/assets/audio/v3/engines/idle-shutdown.mp3",
+                          "bytes":  200877,
+                          "sampleRate":  48000,
+                          "channels":  1
+                      },
+    "petrol-acceleration":  {
+                                "source":  "B2_Engine_Acceleration.mp3",
+                                "url":  "/assets/audio/v3/engines/petrol-acceleration.mp3",
+                                "bytes":  129069,
+                                "sampleRate":  48000,
+                                "channels":  1
+                            },
+    "sports-engine":  {
+                          "source":  "B3_Sports_Engine.mp3",
+                          "url":  "/assets/audio/v3/engines/sports-engine.mp3",
+                          "bytes":  1728813,
+                          "sampleRate":  48000,
+                          "channels":  1
+                      },
+    "gear-shifting":  {
+                          "source":  "B4_Gear_Shifting.mp3",
+                          "url":  "/assets/audio/v3/transmission/gear-shifting.mp3",
+                          "bytes":  864813,
+                          "sampleRate":  48000,
+                          "channels":  1
+                      },
+    "classic-v8":  {
+                       "source":  "B5_Classic_V8.mp3",
+                       "url":  "/assets/audio/v3/engines/classic-v8.mp3",
+                       "bytes":  850221,
+                       "sampleRate":  48000,
+                       "channels":  1
+                   },
+    "engine-rev":  {
+                       "source":  "C1_Engine_Rev.mp3",
+                       "url":  "/assets/audio/v3/engines/engine-rev.mp3",
+                       "bytes":  248493,
+                       "sampleRate":  48000,
+                       "channels":  1
+                   },
+    "hard-braking":  {
+                         "source":  "E1_Hard_Braking.mp3",
+                         "url":  "/assets/audio/v3/tyres/hard-braking.mp3",
+                         "bytes":  31533,
+                         "sampleRate":  48000,
+                         "channels":  1
+                     },
+    "tyre-squeal":  {
+                        "source":  "E2_Tyre_Squeal.mp3",
+                        "url":  "/assets/audio/v3/tyres/tyre-squeal.mp3",
+                        "bytes":  179373,
+                        "sampleRate":  48000,
+                        "channels":  1
+                    },
+    "handbrake":  {
+                      "source":  "E3_Handbrake.mp3",
+                      "url":  "/assets/audio/v3/tyres/handbrake.mp3",
+                      "bytes":  221997,
+                      "sampleRate":  48000,
+                      "channels":  1
+                  },
+    "burnout":  {
+                    "source":  "E4_Burnout.mp3",
+                    "url":  "/assets/audio/v3/tyres/burnout.mp3",
+                    "bytes":  265389,
+                    "sampleRate":  48000,
+                    "channels":  1
+                },
+    "normal-braking":  {
+                           "source":  "E5_Normal_Braking.mp3",
+                           "url":  "/assets/audio/v3/tyres/normal-braking.mp3",
+                           "bytes":  217773,
+                           "sampleRate":  48000,
+                           "channels":  1
+                       },
+    "offroad":  {
+                    "source":  "F3_Offroad.mp3",
+                    "url":  "/assets/audio/v3/surfaces/offroad.mp3",
+                    "bytes":  1673517,
+                    "sampleRate":  48000,
+                    "channels":  1
+                },
+    "asphalt":  {
+                    "source":  "F4_Asphalt.mp3",
+                    "url":  "/assets/audio/v3/surfaces/asphalt.mp3",
+                    "bytes":  1422765,
+                    "sampleRate":  48000,
+                    "channels":  1
+                },
+    "wind":  {
+                 "source":  "F5_Wind.mp3",
+                 "url":  "/assets/audio/v3/environment/wind.mp3",
+                 "bytes":  1925805,
+                 "sampleRate":  48000,
+                 "channels":  1
+             },
+    "acceleration":  {
+                         "source":  "F6_Electric_Acceleration.mp3",
+                         "url":  "/assets/audio/v3/electric/acceleration.mp3",
+                         "bytes":  83373,
+                         "sampleRate":  48000,
+                         "channels":  1
+                     },
+    "minor-impact":  {
+                         "source":  "G1_Minor_Collision.mp3",
+                         "url":  "/assets/audio/v3/collisions/minor-impact.mp3",
+                         "bytes":  25773,
+                         "sampleRate":  48000,
+                         "channels":  1
+                     }
+}

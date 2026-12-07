@@ -5,7 +5,7 @@ import {loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({scene,driving,race}){
  let session=null,offset=0,elapsed=0,finished=false,boardElapsed=0,rows=[],seq=0;
  let ping=null,probeAt=0,probePending=false,lastSend=0;
- const diagnostics=document.createElement("div");diagnostics.style.cssText="position:fixed;left:12px;bottom:45%;z-index:85;color:white;background:#101216bb;padding:4px;font:10px system-ui;pointer-events:none";diagnostics.hidden=true;document.body.append(diagnostics);
+ const diagnostics=document.createElement("div");diagnostics.style.cssText="position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px system-ui;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";diagnostics.hidden=true;document.body.append(diagnostics);
  function sample(p,now){
    const b=p.buffer;if(!b.length)return null;
    const target=now-p.delay;
@@ -90,7 +90,8 @@ export function installNetworkRace({scene,driving,race}){
  socket.on("race:results",d=>{if(session?.id!==d.id)return;showResults(d);if(d.complete){cleanup("");status.hidden=true;}});
  return {get audioStates(){return [...peers].filter(([id,p])=>p.car&&p.seen&&p.state&&performance.now()-p.received<300).map(([key,p])=>({key,id:p.car.config.id,position:p.car.root.position.toArray(),speed:Math.hypot(p.state.v[0],p.state.v[2])*3.6,throttle:p.state.flags[0],running:true}));},update(dt){if(!session)return;const now=performance.now();
  if(now-probeAt>2000&&!probePending){probeAt=now;probePending=true;socket.timeout(3000).emit("race:clock",(err)=>{probePending=false;ping=err?null:Math.round(performance.now()-now);});}
- diagnostics.hidden=false;diagnostics.textContent=`PING ${ping??"--"} ms | JITTER ${Math.round(Math.max(0,...[...peers.values()].map(p=>p.jitter)))} ms | RX ${Math.round(Math.max(0,...[...peers.values()].map(p=>now-p.received<750?(p.hz||0):0)))} Hz`;
+ diagnostics.hidden=false;diagnostics.style.color=ping===null?"#aaaaaa":ping<=60?"#4ade80":ping<=120?"#facc15":"#ff5252";
+diagnostics.textContent=`${ping??"--"} ms`;
  for(const [id,p] of peers){if(!p.car||!p.seen)continue;const root=p.car.root;const age=now-p.received;
  if(age>750){driving.removeOpponent(id);root.visible=false;updateVisual(p,null);p.effects?.reset();continue;}
  const s=sample(p,now);if(!s)continue;
