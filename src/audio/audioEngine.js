@@ -86,14 +86,12 @@ export function createAudioEngine() {
     let ctx, master, engines, effects;
     let ready = false;
     let failed = false;
-    let loading = null;
     let local = null;
     let road, wind, skid, burnout, gravel;
     let elapsed = 0;
     let lastImpact = 0;
     let lastImpactTime = -Infinity;
     let previousBrake = 0;
-    let previousSlip = 0;
     let lastBrakeTime = -Infinity;
 
     const buffers = new Map();
@@ -208,7 +206,7 @@ export function createAudioEngine() {
             master.connect(limiter);
             limiter.connect(ctx.destination);
 
-            loading = loadAssets()
+            loadAssets()
                 .then(() => {
                     ready = true;
 
@@ -640,7 +638,6 @@ export function createAudioEngine() {
         stopOneShots();
 
         previousBrake = 0;
-        previousSlip = 0;
     }
 
     function update(
@@ -675,7 +672,6 @@ export function createAudioEngine() {
             disposeVoice(local);
             local = makeVoice(state.id);
             previousBrake = 0;
-            previousSlip = 0;
         }
 
         driveVoice(local, state, dt);
@@ -776,7 +772,6 @@ export function createAudioEngine() {
         }
 
         previousBrake = brake;
-        previousSlip = slip;
 
         const hit = state.impact;
 

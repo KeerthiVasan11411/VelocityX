@@ -5,7 +5,7 @@ export function createRace(scene, track) {
  panel.innerHTML='<label>MODE <select><option value="free">Free Roam</option><option value="race">Grand Circuit</option></select></label><div data-hud hidden style="white-space:pre-line;margin-top:10px"></div>';
  document.body.append(panel); const mode=panel.querySelector('select'), hud=panel.querySelector('[data-hud]');
  const group=new T.Group();scene.add(group);group.visible=false;
- const material=new T.MeshBasicMaterial({color:0x55e6ff});const finishMat=[new T.MeshBasicMaterial({color:0xffffff}),new T.MeshBasicMaterial({color:0x171717})];
+ const material=new T.MeshBasicMaterial({color:0x55e6ff});
  const vec=a=>new T.Vector3(...a);const gs=gates.map(g=>({...g,p:vec(g.p),f:vec(g.f),n:new T.Vector3(-g.f[2],0,g.f[0])}));
  const start=gs[0];
  // VX_SINGLE_ORIGINAL_FINISH: original GLB checkered strip.

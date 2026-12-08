@@ -17,7 +17,14 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  <div id="vx-pause-overlay" hidden><article><header>VELOCITY<i>X</i><small id="vx-pause-mode"></small></header><div id="vx-menu-content"></div></article></div>`;
  document.body.append(root);
  const style=document.createElement("style");style.textContent=`
- body.vx-hud-active #driving-panel,body.vx-hud-active #driving-hud,body.vx-hud-active #vx-toggle,body.vx-hud-active #overview,body.vx-hud-active #status,body.vx-hud-active #perf{display:none!important}
+ #driving-panel,
+#driving-hud,
+#vx-toggle,
+#overview,
+#status,
+#perf {
+    display: none !important;
+}
  body.vx-hud-active #status-parent-placeholder{display:none}
  body.vx-hud-active .vx-old-debug{display:none!important}
  body.vx-hud-active .vx-old-race label{display:none!important}
@@ -246,7 +253,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  const debug=$("status")?.parentElement;if(debug&&debug!==document.body&&debug.contains($("overview")))debug.classList.add("vx-old-debug");
  const mode=[...document.querySelectorAll("select")].find(s=>[...s.options].some(o=>o.value==="free")&&[...s.options].some(o=>o.value==="race"));
  mode?.parentElement?.parentElement?.classList.add("vx-old-race");
- const overlay=$("vx-pause-overlay"),content=$("vx-menu-content"),quickButtons=[...root.querySelectorAll(".vx-quick button")];
+ const overlay=$("vx-pause-overlay"),content=$("vx-menu-content");
  let opened=false,shown=false,displaySpeed=0,mapTime=0,fps=false,mini=true,quality="High";
 
  const tris=track.roadTriangles;let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;

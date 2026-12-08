@@ -863,6 +863,41 @@ function clearOrbitMomentum() {
 
     let accumulator = 0;
     let steering = 0;
+
+    // VX_ARCADE_DRIFT_V5
+    const DRIFT_CONFIG = Object.freeze({
+
+        entrySpeed: 35 / 3.6,
+        exitSpeed: 18 / 3.6,
+
+        entryResponse: 12,
+        recoveryResponse: 18,
+        directionResponse: 16,
+
+        minimumAngle: 16 * Math.PI / 180,
+        maximumAngle: 28 * Math.PI / 180,
+
+        maximumLateralAcceleration: 17,
+        headingResponse: 9,
+        yawResponse: 12,
+
+        frontGrip: 1.8,
+        rearGrip: 1.15,
+
+        frontStiffness: 1.0,
+        rearStiffness: 0.65,
+
+        driftBrake: 8,
+        poweredDriftForce: 0.80
+    });
+
+    let driftBlend = 0;
+    let driftDirection = 0;
+    let driftActive = false;
+
+    // VX_DRIFT_STATE_V5
+    let driftConsumed = false;
+    let driftNeutralTime = 0;
     let travelled = 0;
 
     const step = 1 / 120;
@@ -919,36 +954,6 @@ function clearOrbitMomentum() {
         }
         return best;
     }
-    let lastRoadPose=null, offRoadTime=0;
-    function roadRecoveryStep() {
-        const p=body.translation(), q=body.rotation(), v=body.linvel();
-        const h=roadHeight(p.x,p.z,p.y);
-        let contacts=0;
-        for(let i=0;i<4;i++) if(controller.wheelIsInContact(i)) contacts++;
-        mobilityRotation.set(q.x,q.y,q.z,q.w);
-        mobilityUp.set(0,1,0).applyQuaternion(mobilityRotation);
-        mobilityForward.set(0,0,1).applyQuaternion(mobilityRotation);
-        const onRoad=h!==null && Math.abs(p.y-h)<1.5;
-        if(onRoad) {
-            offRoadTime=0;
-            if(contacts===4 && mobilityUp.y>0.85 && Math.abs(v.y)<2) {
-                const yawAngle=Math.atan2(mobilityForward.x,mobilityForward.z);
-                const sideX=Math.cos(yawAngle), sideZ=-Math.sin(yawAngle);
-                const margin=vehicle.size.x*0.55;
-                if([ -1,1 ].every(s=>{const edge=roadHeight(p.x+s*margin*sideX,p.z+s*margin*sideZ,h);return edge!==null && Math.abs(edge-h)<0.7;}))
-                    lastRoadPose={position:new THREE.Vector3(p.x,p.y+0.15,p.z),rotation:new THREE.Quaternion(q.x,q.y,q.z,q.w)};
-            }
-        } else if(lastRoadPose) {
-            offRoadTime+=step;
-            if(offRoadTime>1.25 || p.y<track.minY-30) {
-                recoverMobility(lastRoadPose);
-                offRoadTime=0;
-                chase.ready=false; headReady=false;
-                return true;
-            }
-        }
-        return false;
-    }
     // VX_MANUAL_RECOVERY_V1
     let recoveryPose = null, recoveryTimer = 0;
     function rememberRecovery() {
@@ -1000,8 +1005,6 @@ function clearOrbitMomentum() {
         stuckTime = trying && speed < 0.65 ? stuckTime+step : 0;
         if (!trying || speed > 1.5) assistTime = 0;
         if (stuckTime > 1.25 && assistTime === 0 && mobilityUp.y > 0.5 && contacts > 0) {
-            // Small upward impulse to unload a caught chassis; no forward push through walls.
-            const mass = VEHICLE_SPECS[vehicle.config.id].mass;
             // Automatic upward impulse disabled.
             assistTime = step;
         } else if (assistTime > 0) assistTime += step;
@@ -1014,8 +1017,6 @@ function clearOrbitMomentum() {
                     if(d<best){best=d;nearest=sample;}
                 }
                 if (!nearest) return;
-                const index = track.samples.indexOf(nearest);
-                const next = track.samples[(index+1)%track.samples.length].p;
                 pose = {position:nearest.p.clone().add(new THREE.Vector3(0,0.8,0)),rotation:mobilityYaw.setFromAxisAngle(yAxis,Math.atan2(nearest.tangent.x,nearest.tangent.z)).clone()};
             }
             const target=recoveryPose || pose;
@@ -1054,6 +1055,13 @@ let previousPhysicsSteering = 0;
 let currentPhysicsSteering = 0;
 
 function synchronizePhysicsState() {
+
+        driftConsumed = false;
+        driftNeutralTime = 0;
+
+    driftBlend = 0;
+    driftDirection = 0;
+    driftActive = false;
 
     const p = body.translation();
     const q = body.rotation();
@@ -1633,6 +1641,11 @@ const heldPointers = new Map();
         keyboardHeld.clear();
         releaseTouch();
         keys.clear();
+        driftActive = false;
+        driftBlend = 0;
+        driftDirection = 0;
+        driftConsumed = false;
+        driftNeutralTime = 0;
     }
 
     for (const button of touchButtons) {
@@ -1776,7 +1789,6 @@ function removeCurrentVehicle() {
         if(race?.online && initial!==true)return;
         if (!body || !vehicle || parked) return;
         clearMobility();
-        lastRoadPose=null; offRoadTime=0;
 
         recoveryPose=null; recoveryTimer=0;
         race?.reset();
@@ -2163,42 +2175,445 @@ function removeCurrentVehicle() {
 
         }
 
-        // VX_ARCADE_V8: one unified ground-relative handling loop.
-        const planarSpeed = Math.hypot(velocity.x,velocity.z);
-        const wheelbase = Math.max(1.5, Math.abs(vehicle.wheels[0].position.z-vehicle.wheels[2].position.z));
-        const maxSteer = Math.min(0.48, Math.atan(wheelbase*13.5/Math.max(1,planarSpeed**2)));
-        const target = (Number(left)-Number(right))*maxSteer;
-        steering += (target-steering)*(1-Math.exp(-10*step));
+        // VX_ARCADE_V8 + trajectory-based arcade drift V5
+
+        const planarSpeed = Math.hypot(
+            velocity.x,
+            velocity.z
+        );
+
+        const clamp = THREE.MathUtils.clamp;
+        const lerp = THREE.MathUtils.lerp;
+
+        const wheelbase = Math.max(
+            1.5,
+            Math.abs(
+                vehicle.wheels[0].position.z -
+                vehicle.wheels[2].position.z
+            )
+        );
+
+        const steerInput =
+            Number(left) - Number(right);
+
+        const maxSteer = Math.min(
+            0.48,
+            Math.atan(
+                wheelbase * 13.5 /
+                Math.max(1, planarSpeed ** 2)
+            )
+        );
+
         const roadUp = new THREE.Vector3();
-        let grounded=0;
-        for(let i=0;i<4;i++) {
-            if(!controller.wheelIsInContact(i)) continue;
-            const n=controller.wheelContactNormal(i);
-            if(n && n.y>0.65) {roadUp.add(new THREE.Vector3(n.x,n.y,n.z).normalize()); grounded++;}
+        let grounded = 0;
+
+        for (let i = 0; i < 4; i++) {
+
+            if (!controller.wheelIsInContact(i)) {
+                continue;
+            }
+
+            const n = controller.wheelContactNormal(i);
+
+            if (n && n.y > 0.65) {
+
+                roadUp.add(
+                    new THREE.Vector3(
+                        n.x, n.y, n.z
+                    ).normalize()
+                );
+
+                grounded++;
+            }
         }
-        if(grounded>=2 && roadUp.lengthSq()>0.01) {
+
+        const supported =
+            grounded >= 2 &&
+            roadUp.lengthSq() > 0.01;
+
+        // VX_DRIFT_SESSION_V5: one session per intentional brake hold.
+        const driftButton = brake || handbrake;
+        if (!driftButton) driftConsumed = false;
+
+        const canEnter = supported && signedSpeed > 2 &&
+            planarSpeed >= DRIFT_CONFIG.entrySpeed && steerInput !== 0;
+        const canContinue = supported && signedSpeed > 0.8 &&
+            planarSpeed >= DRIFT_CONFIG.exitSpeed;
+
+        if (!driftActive && driftButton && !driftConsumed && canEnter) {
+            driftActive = true;
+            driftConsumed = true;
+            driftNeutralTime = 0;
+            driftDirection = steerInput;
+        }
+
+        if (driftActive) {
+            driftNeutralTime = steerInput === 0 ? driftNeutralTime + step : 0;
+            if (!canContinue || driftNeutralTime >= 0.20) {
+                driftActive = false;
+                driftNeutralTime = 0;
+                if (driftButton) driftConsumed = true;
+            }
+        }
+
+        const response = driftActive ? DRIFT_CONFIG.entryResponse : DRIFT_CONFIG.recoveryResponse;
+        driftBlend += ((driftActive ? 1 : 0) - driftBlend) * (1 - Math.exp(-response * step));
+        driftDirection += ((driftActive ? steerInput : 0) - driftDirection) *
+            (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
+        if (!canContinue || (!driftActive && driftBlend < 0.01)) {
+            driftBlend = 0;
+            driftDirection = 0;
+        }
+
+        const drifting = driftActive;
+
+        const driftSteer = clamp(
+            0.28 - planarSpeed * 0.0025,
+            0.10,
+            0.26
+        );
+
+        const target = lerp(
+            steerInput * maxSteer,
+            steerInput * driftSteer,
+            driftBlend
+        );
+
+        steering +=
+            (target - steering) *
+            (1 - Math.exp(-12 * step));
+
+        if (supported) {
+
             roadUp.normalize();
-            const tangent=forward.clone().projectOnPlane(roadUp).normalize();
-            const side=new THREE.Vector3().crossVectors(roadUp,tangent).normalize();
-            const v=new THREE.Vector3(velocity.x,velocity.y,velocity.z);
-            const lateral=v.dot(side);
-            const grip=handbrake?0.35:2.6;
-            const dv=THREE.MathUtils.clamp(-lateral*(1-Math.exp(-grip*step)),-4*step,4*step)*grounded/4;
-            body.applyImpulse(side.multiplyScalar(spec.mass*dv),true);
-            // Limited downforce, only while supported by wheels.
-            const aero=spec.mass*9.81*0.35*THREE.MathUtils.smoothstep(planarSpeed,12,55)*grounded/4;
-            body.applyImpulse(roadUp.clone().multiplyScalar(-aero*step),true);
-            if(!handbrake) force*=THREE.MathUtils.clamp(1-Math.abs(lateral)/Math.max(planarSpeed,3),0.45,1);
+
+            const tangent = forward.clone()
+                .projectOnPlane(roadUp)
+                .normalize();
+
+            const side = new THREE.Vector3()
+                .crossVectors(roadUp, tangent)
+                .normalize();
+
+            const v = new THREE.Vector3(
+                velocity.x,
+                velocity.y,
+                velocity.z
+            );
+
+            const lateral = v.dot(side);
+
+            // Retain normal lateral grip outside drift.
+            // Avoid fighting the trajectory controller.
+
+            const normalGrip = handbrake
+                ? 0.35
+                : 2.6;
+
+            const dv = clamp(
+                -lateral *
+                (1 - Math.exp(-normalGrip * step)),
+                -4 * step,
+                 4 * step
+            ) * grounded / 4 * (1 - driftBlend);
+
+            body.applyImpulse(
+                side.multiplyScalar(spec.mass * dv),
+                true
+            );
+
+            // Preserve existing ground-relative downforce.
+
+            const aero =
+                spec.mass *
+                9.81 *
+                0.35 *
+                THREE.MathUtils.smoothstep(
+                    planarSpeed, 12, 55
+                ) *
+                grounded / 4;
+
+            body.applyImpulse(
+                roadUp.clone().multiplyScalar(
+                    -aero * step
+                ),
+                true
+            );
+
+            if (!handbrake) {
+
+                const traction = clamp(
+                    1 - Math.abs(lateral) /
+                    Math.max(planarSpeed, 3),
+                    0.45,
+                    1
+                );
+
+                force *= lerp(
+                    traction,
+                    1,
+                    driftBlend
+                );
+            }
         }
-        for(let i=0;i<4;i++) {
-            controller.setWheelSteering(i,i<2?steering:0);
-            controller.setWheelEngineForce(i,handbrake?0:force/4);
-            controller.setWheelBrake(i,handbrake&&i>=2?220:braking);
-            controller.setWheelFrictionSlip(i,handbrake&&i>=2?0.9:2.2);
+
+        if (driftActive) {
+
+            // Brake initiates drift rather than
+            // continuously slowing the vehicle.
+
+            braking = 0;
+
+            force = accelerate && speed < spec.speed
+                ? spec.force *
+                  DRIFT_CONFIG.poweredDriftForce
+                : 0;
         }
+
+        for (let i = 0; i < 4; i++) {
+
+            const rear = i >= 2;
+
+            const normalBrake =
+                handbrake && rear
+                    ? 220
+                    : braking;
+
+            const wheelBrake = driftActive
+                ? DRIFT_CONFIG.driftBrake
+                : lerp(
+                    normalBrake,
+                    DRIFT_CONFIG.driftBrake,
+                    driftBlend
+                );
+
+            const normalFriction =
+                handbrake && rear ? 0.9 : 2.2;
+
+            const wheelGrip = lerp(
+                normalFriction,
+                rear
+                    ? DRIFT_CONFIG.rearGrip
+                    : DRIFT_CONFIG.frontGrip,
+                driftBlend
+            );
+
+            const stiffness = lerp(
+                1.15,
+                rear
+                    ? DRIFT_CONFIG.rearStiffness
+                    : DRIFT_CONFIG.frontStiffness,
+                driftBlend
+            );
+
+            controller.setWheelSteering(
+                i,
+                rear ? 0 : steering
+            );
+
+            controller.setWheelEngineForce(
+                i,
+                handbrake && !driftActive
+                    ? 0
+                    : force / 4
+            );
+
+            controller.setWheelBrake(
+                i,
+                wheelBrake
+            );
+
+            controller.setWheelFrictionSlip(
+                i,
+                wheelGrip
+            );
+
+            controller.setWheelSideFrictionStiffness(
+                i,
+                stiffness
+            );
+        }
+
         stepOpponents();
         controller.updateVehicle(step, undefined, 0x00010001);
-        audioBrake = handbrake ? 1 : braking >= 120 ? .65 : 0;
+
+        // VX_DRIFT_TRAJECTORY_CONTROL_V5
+
+        if (drifting && supported) {
+
+            const normal = new THREE.Vector3();
+            let contacts = 0;
+
+            for (let i = 0; i < 4; i++) {
+
+                if (!controller.wheelIsInContact(i)) {
+                    continue;
+                }
+
+                const n = controller.wheelContactNormal(i);
+
+                if (n && n.y > 0.65) {
+
+                    normal.add(
+                        new THREE.Vector3(
+                            n.x, n.y, n.z
+                        ).normalize()
+                    );
+
+                    contacts++;
+                }
+            }
+
+            if (contacts >= 2 && normal.lengthSq() > 0.01) {
+
+                normal.normalize();
+
+                const current = body.linvel();
+
+                const worldVelocity = new THREE.Vector3(
+                    current.x,
+                    current.y,
+                    current.z
+                );
+
+                const surfaceVelocity = worldVelocity
+                    .clone()
+                    .projectOnPlane(normal);
+
+                const surfaceSpeed =
+                    surfaceVelocity.length();
+
+                if (surfaceSpeed > 3) {
+
+                    const direction = surfaceVelocity
+                        .clone()
+                        .normalize();
+
+                    // Player input controls the actual
+                    // trajectory, not only chassis yaw.
+
+                    const turnRate = clamp(
+                        DRIFT_CONFIG.maximumLateralAcceleration /
+                        surfaceSpeed,
+                        0,
+                        1.35
+                    );
+
+                    const turn =
+                        steerInput *
+                        turnRate *
+                        driftBlend *
+                        step;
+
+                    const nextDirection = direction
+                        .clone()
+                        .applyAxisAngle(normal, turn);
+
+                    const targetVelocity = nextDirection
+                        .clone()
+                        .multiplyScalar(surfaceSpeed);
+
+                    // Preserve velocity perpendicular
+                    // to the road surface.
+
+                    const correctedVelocity = worldVelocity
+                        .clone()
+                        .sub(surfaceVelocity)
+                        .add(targetVelocity);
+
+                    body.setLinvel(
+                        correctedVelocity,
+                        true
+                    );
+
+                    // Coordinate body heading with the
+                    // newly steered movement trajectory.
+
+                    const q = body.rotation();
+
+                    const chassisForward =
+                        new THREE.Vector3(0, 0, 1)
+                        .applyQuaternion(
+                            new THREE.Quaternion(
+                                q.x, q.y, q.z, q.w
+                            )
+                        )
+                        .projectOnPlane(normal)
+                        .normalize();
+
+                    const angle = lerp(
+                        DRIFT_CONFIG.minimumAngle,
+                        DRIFT_CONFIG.maximumAngle,
+                        clamp(
+                            (surfaceSpeed - 10) / 35,
+                            0,
+                            1
+                        )
+                    );
+
+                    const desiredHeading = nextDirection
+                        .clone()
+                        .applyAxisAngle(
+                            normal,
+                            driftDirection *
+                            angle *
+                            driftBlend
+                        );
+
+                    const cross = new THREE.Vector3()
+                        .crossVectors(
+                            chassisForward,
+                            desiredHeading
+                        );
+
+                    const headingError = Math.atan2(
+                        cross.dot(normal),
+                        clamp(
+                            chassisForward.dot(
+                                desiredHeading
+                            ),
+                            -1,
+                            1
+                        )
+                    );
+
+                    const desiredYaw = clamp(
+                        steerInput * turnRate +
+                        headingError *
+                        DRIFT_CONFIG.headingResponse,
+                        -2.2,
+                        2.2
+                    );
+
+                    const angular = body.angvel();
+
+                    const omega = new THREE.Vector3(
+                        angular.x,
+                        angular.y,
+                        angular.z
+                    );
+
+                    const currentYaw = omega.dot(normal);
+
+                    const correction = clamp(
+                        (desiredYaw - currentYaw) *
+                        (1 - Math.exp(
+                            -DRIFT_CONFIG.yawResponse * step
+                        )),
+                        -14 * step,
+                         14 * step
+                    ) * driftBlend;
+
+                    omega.addScaledVector(
+                        normal,
+                        correction
+                    );
+
+                    body.setAngvel(omega, true);
+                }
+            }
+        }
+        audioBrake = driftActive ? .45 : handbrake ? 1 : braking >= 120 ? .65 : 0;
         physics.world.step(audioQueue);
         audioQueue.drainContactForceEvents(event => {
             if (!audioCollider) return;
@@ -2296,7 +2711,6 @@ function removeCurrentVehicle() {
         }
 
         const position = body.translation();
-        const rotation = body.rotation();
 
 const alpha = THREE.MathUtils.clamp(
     accumulator / step,

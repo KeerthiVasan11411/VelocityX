@@ -159,9 +159,6 @@ export function createCockpitSystem(vehicle, track) {
 
     const forward = new THREE.Vector3();
 
-    const samples = track.samples.map(
-        sample => sample.p
-    );
 
     let elapsed = 1;
 
