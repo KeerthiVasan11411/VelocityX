@@ -5,14 +5,13 @@
 #vx-multiplayer[data-screen] #vx-showroom { position:absolute; inset:0; display:block; padding:0; background:none; border:0; pointer-events:none; }
 #vx-multiplayer[data-screen] #vx-showroom [data-view] { position:absolute; inset:0; width:100%; height:100%; pointer-events:auto; }
 #vx-showroom .vx-night-title { position:absolute; left:4%; top:12%; color:#fff3f7; }
-.vx-night-title small { color:#ff94ac; font:700 11px monospace; letter-spacing:.15em; }
-.vx-night-title h1 { margin:2px 0; font:italic 950 clamp(36px,6vw,88px)/1 system-ui; letter-spacing:-.09em; }
-.vx-night-title em { color:#ff5275; }
+.vx-night-title h1 { margin:2px 0; font:900 clamp(30px,4.6vw,72px)/1.1 Orbitron Variable, sans-serif; letter-spacing:-.035em; white-space:nowrap; }
+.vx-night-title em { color:#ff5275; font-style:normal; }
 #vx-multiplayer[data-screen] #vx-showroom [data-info] { position:absolute; left:4%; top:28%; width:min(250px,23vw); }
 #vx-multiplayer[data-screen] #vx-showroom [data-spec] { display:block; padding:0; }
 #vx-multiplayer[data-screen] #vx-showroom [data-stat] { border-bottom:1px solid #eec7de44; padding:8px 0; }
 #vx-multiplayer[data-screen] #vx-showroom [data-stat] i { display:none; }
-#vx-multiplayer[data-screen] #vx-showroom [data-name] { position:absolute; left:59%; bottom:10%; width:max-content; max-width:70%; transform:translateX(-50%); margin:0; text-align:center; font:italic 900 clamp(20px,3vw,43px)/1.1 system-ui; color:#fff2f7; text-shadow:0 3px 18px #150b19; }
+#vx-multiplayer[data-screen] #vx-showroom [data-name] { position:absolute; left:59%; bottom:10%; width:max-content; max-width:70%; transform:translateX(-50%); margin:0; text-align:center; font:900 clamp(20px,3vw,43px)/1.1 Orbitron Variable, sans-serif; color:#fff2f7; text-shadow:0 3px 18px #150b19; }
 #vx-showroom [data-name]:after { content:""; display:block; width:44px; height:3px; margin:12px auto 0; background:#ff5275; transform:skewX(-25deg); }
 #vx-multiplayer[data-screen] #vx-showroom :is([data-prev],[data-next]) { position:absolute; top:45%; transform:translate(-50%,-50%); width:64px; height:58px; border:0; background:none; display:grid; place-items:center; pointer-events:auto; isolation:isolate; }
 #vx-showroom [data-prev] { left:28%; }
@@ -37,15 +36,6 @@
 #vx-multiplayer[data-screen="multi"] #vx-multi-tab { border-color:#ff5275; color:#ff96ac; }
 
 
-/* Multiplayer panel layout */
-#vx-multiplayer[data-screen="multi"] #vx-console {
-    left: 4%;
-    right: auto;
-}
-
-#vx-multiplayer[data-screen="multi"] #vx-free {
-    display: none;
-}
 
 
 /* Multiplayer left edge fix */
@@ -67,7 +57,6 @@
 #vx-multiplayer[data-screen="multi"] #vx-free {
     display: none;
 }
-
 
 /* VX_MOBILE_LAYOUT_START */
 
@@ -165,19 +154,16 @@
         min-height: 0 !important;
     }
 
-    /* Night Run title */
+    /* Street Racing title */
 
     #vx-multiplayer[data-screen] .vx-night-title {
         left: var(--safe-left) !important;
         top: calc(var(--header-height) + 8px) !important;
     }
 
-    #vx-multiplayer[data-screen] .vx-night-title small {
-        font-size: clamp(7px, 1.2vw, 11px);
-    }
 
     #vx-multiplayer[data-screen] .vx-night-title h1 {
-        font-size: clamp(25px, 5.2vw, 46px);
+        font-size: clamp(18px, 3.8vw, 36px);
     }
 
     /* Bottom-left specifications */

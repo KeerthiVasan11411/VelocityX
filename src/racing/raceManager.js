@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {points, gates} from './raceRoute.js';
 export function createRace(scene, track) {
- const panel=document.createElement('div'); panel.style.cssText='position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px system-ui;max-width:240px';
+ const panel=document.createElement('div'); panel.style.cssText='position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px';
  panel.innerHTML='<label>MODE <select><option value="free">Free Roam</option><option value="race">Grand Circuit</option></select></label><div data-hud hidden style="white-space:pre-line;margin-top:10px"></div>';
  document.body.append(panel); const mode=panel.querySelector('select'), hud=panel.querySelector('[data-hud]');
  const group=new T.Group();scene.add(group);group.visible=false;

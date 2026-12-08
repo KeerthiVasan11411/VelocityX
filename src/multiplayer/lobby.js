@@ -20,11 +20,11 @@ export function installLobby() {
       </aside>`;
     const style=document.createElement("style");
     style.textContent=`
-#vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/velocityx/studio.svg') center/100% 100% no-repeat;font:14px system-ui;isolation:isolate}
+#vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/velocityx/studio.svg') center/100% 100% no-repeat;font:14px Orbitron Variable, sans-serif;isolation:isolate}
 #vx-multiplayer [hidden],#vx-multiplayer[hidden],#vx-toggle[hidden],#vx-loading[hidden]{display:none!important}
 #vx-multiplayer *{box-sizing:border-box}
 #vx-multiplayer header{position:absolute;inset:0 0 auto;height:9%;display:flex;align-items:center;gap:1.2vw;padding:0 3%;background:linear-gradient(110deg,#22272f,#0e1218);border-bottom:1px solid #ffffff26;z-index:5}
-.vx-brand{font:italic 900 clamp(20px,2.8vw,46px)/.9 system-ui;letter-spacing:-.06em;margin-right:3vw}.vx-brand span{color:#ed2638}.vx-brand small{display:block;font:9px system-ui;letter-spacing:.32em;margin-top:6px;text-align:center}
+.vx-brand{font:900 clamp(20px,2.8vw,46px)/.9 Orbitron Variable, sans-serif;letter-spacing:-.06em;margin-right:3vw}.vx-brand span{color:#ed2638}.vx-brand small{display:block;font:9px Orbitron Variable, sans-serif;letter-spacing:.32em;margin-top:6px;text-align:center}
 #vx-multiplayer button,#vx-multiplayer input,#vx-multiplayer select{font:inherit;color:inherit;background:#202630;border:1px solid #ffffff26;padding:10px;border-radius:4px}
 #vx-multiplayer button{cursor:pointer;font-weight:650;transition:background .15s,border-color .15s}#vx-multiplayer button:hover:not(:disabled){border-color:#ff5361;background:#343b46}#vx-multiplayer button:disabled{opacity:.48;cursor:default}
 #vx-garage-tab{background:linear-gradient(#8a1724,#e22236)!important}#vx-connection{margin-left:auto;font-size:11px}
@@ -32,7 +32,7 @@ export function installLobby() {
 #vx-showroom [data-view]{position:absolute;left:27%;top:12%;width:48%;height:49%;pointer-events:auto;touch-action:none;transition:opacity .16s}
 #vx-showroom [data-view].vx-switching{opacity:.3}
 #vx-showroom [data-info]{position:absolute;left:3%;top:17%;width:25%;text-shadow:0 2px 5px #000}
-#vx-showroom [data-name]{display:block;font:italic 800 clamp(19px,2.6vw,43px)/1.05 system-ui;text-transform:uppercase;margin:10px 0 18px}
+#vx-showroom [data-name]{display:block;font:800 clamp(19px,2.6vw,43px)/1.05 Orbitron Variable, sans-serif;text-transform:uppercase;margin:10px 0 18px}
 #vx-showroom [data-spec]{padding:14px;background:#11151cbb;border:1px solid #ffffff20;border-radius:8px}
 #vx-showroom [data-stat]{margin:10px 0 15px}#vx-showroom [data-stat] span{display:flex;justify-content:space-between;font-size:clamp(10px,1vw,15px);gap:5px}#vx-showroom [data-stat] i{display:block;height:6px;background:#555c66;border-radius:8px;margin-top:6px}#vx-showroom [data-stat] b{display:block;height:100%;background:linear-gradient(90deg,#ff6571,#d90c27);border-radius:8px}
 #vx-showroom [data-bottom]{position:absolute;left:3%;right:3%;bottom:9%;height:20%;padding-top:8px}
@@ -47,8 +47,8 @@ export function installLobby() {
 #vx-free{position:absolute;right:2%;top:19vh;width:22vw;min-height:7vh;background:linear-gradient(110deg,#ed3044,#a70c20)!important;font-size:clamp(13px,1.6vw,24px)!important;font-style:italic;z-index:5}
 #vx-footer{position:absolute;bottom:0;left:0;right:0;height:7%;background:#11151c;display:flex;align-items:center;justify-content:space-between;padding:0 3%;border-top:1px solid #ffffff20;color:#d9dde3;font-size:12px}
 #vx-toggle{position:fixed;top:12px;right:12px;z-index:101;padding:10px;background:#101923;color:white;border:1px solid #53677b;cursor:pointer}
-#vx-loading{position:fixed;inset:0;z-index:20000;background:linear-gradient(125deg,#080b10,#313b49);display:flex;flex-direction:column;justify-content:center;padding:8vw;color:white;font:16px system-ui}
-#vx-loading h1{font:italic 900 clamp(40px,9vw,110px)/1 system-ui;margin:12px 0}#vx-loading small{letter-spacing:.3em;color:#ff4657}#vx-loading .vx-line{height:4px;background:#ffffff20;overflow:hidden;width:min(480px,90%);margin:24px 0}#vx-loading .vx-line:after{content:'';display:block;width:35%;height:100%;background:#ed2638;animation:vxload 1.4s infinite ease-in-out alternate}@keyframes vxload{to{transform:translateX(185%)}}
+#vx-loading{position:fixed;inset:0;z-index:20000;background:linear-gradient(125deg,#080b10,#313b49);display:flex;flex-direction:column;justify-content:center;padding:8vw;color:white;font:16px Orbitron Variable, sans-serif}
+#vx-loading h1{font:900 clamp(40px,9vw,110px)/1 Orbitron Variable, sans-serif;margin:12px 0}#vx-loading small{letter-spacing:.3em;color:#ff4657}#vx-loading .vx-line{height:4px;background:#ffffff20;overflow:hidden;width:min(480px,90%);margin:24px 0}#vx-loading .vx-line:after{content:'';display:block;width:35%;height:100%;background:#ed2638;animation:vxload 1.4s infinite ease-in-out alternate}@keyframes vxload{to{transform:translateX(185%)}}
 body.vx-free-active #drive-car,body.vx-free-active #drive-start,body.vx-free-active #overview{display:none!important}
 @media(max-width:760px),(max-height:480px){#vx-multiplayer{overflow:auto;display:flex;flex-direction:column;background-size:cover}#vx-multiplayer header{position:relative;min-height:65px;flex-wrap:wrap;order:-2;padding:10px}#vx-free{position:static;width:auto;order:-1;margin:8px}#vx-showroom{position:relative;min-height:520px}#vx-showroom [data-view]{left:0;top:0;width:100%;height:250px}#vx-showroom [data-info]{top:250px;left:4%;width:92%}#vx-showroom [data-name]{margin:4px 0}#vx-showroom [data-spec]{display:flex;gap:10px;padding:5px}#vx-showroom [data-stat]{flex:1;margin:4px}#vx-showroom [data-bottom]{bottom:0;height:100px}#vx-showroom [data-actions]{left:0;right:0;bottom:100%}#vx-showroom [data-confirm]{position:static}#vx-console{position:relative;inset:auto;width:94%;max-height:none;margin:10px 3%}#vx-footer{position:relative;min-height:40px}}
 @media(prefers-reduced-motion:reduce){#vx-multiplayer *,#vx-loading *{animation:none!important;transition:none!important}}
@@ -61,7 +61,7 @@ body.vx-free-active #drive-car,body.vx-free-active #drive-start,body.vx-free-act
 #vx-showroom [data-view]{position:relative;inset:auto;width:100%;height:auto;flex:1;min-height:100px}
 #vx-showroom [data-ui]{display:flex;flex-direction:column;gap:8px}
 #vx-showroom [data-info],#vx-showroom [data-bottom],#vx-showroom [data-actions]{position:static;width:auto;height:auto;text-shadow:none}
-#vx-showroom [data-name]{font:600 clamp(16px,2vw,26px) system-ui;text-transform:none;margin:4px 0}
+#vx-showroom [data-name]{font:600 clamp(16px,2vw,26px) Orbitron Variable, sans-serif;text-transform:none;margin:4px 0}
 #vx-showroom [data-spec]{display:flex;gap:12px;padding:6px;background:none;border:0}
 #vx-showroom [data-stat]{flex:1;margin:0}
 #vx-showroom [data-stat] span{flex-wrap:wrap}
@@ -70,7 +70,7 @@ body.vx-free-active #drive-car,body.vx-free-active #drive-start,body.vx-free-act
 #vx-showroom [data-confirm]{position:static;margin-left:auto}
 #vx-console{position:relative;inset:auto;grid-column:2;grid-row:2;width:auto;max-height:none;overflow:auto;align-self:start;padding:16px;margin-top:60px;background:#20262e}
 #vx-console input,#vx-console button{padding:10px}
-#vx-free{position:relative;inset:auto;grid-column:2;grid-row:2;width:100%;height:46px;min-height:0;align-self:start;font:700 15px system-ui!important}
+#vx-free{position:relative;inset:auto;grid-column:2;grid-row:2;width:100%;height:46px;min-height:0;align-self:start;font:700 15px Orbitron Variable, sans-serif!important}
 #vx-footer{position:static;grid-column:1/-1;grid-row:3;height:auto;padding:0;background:none}
 @media(max-width:760px){#vx-multiplayer{display:flex;flex-direction:column;overflow:auto;padding:12px;gap:12px}#vx-multiplayer header{min-height:50px;order:0}#vx-showroom{min-height:350px;flex:none}#vx-showroom [data-view]{height:230px;flex:none}#vx-free{order:1;flex:none}#vx-console{margin:0;width:100%;flex:none;order:1}#vx-footer{order:2;min-height:32px}}
 `;

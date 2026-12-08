@@ -1,3 +1,4 @@
+import "@fontsource-variable/orbitron";
 import {createAudioEngine} from "../audio/audioEngine.js";
 import {installMotorsportHUD} from "./motorsportHUD.js";
 import { installLobby } from "../multiplayer/lobby.js";

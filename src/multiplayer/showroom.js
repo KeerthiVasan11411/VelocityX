@@ -5,7 +5,7 @@ import {VEHICLES,loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js"
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
 export function installShowroom(host,onSelect){
  host.innerHTML = `<div data-view></div>
-   <div class="vx-night-title"><small>CHAMONIX ALPS / NIGHT GARAGE</small><h1>NIGHT <em>RUN</em></h1></div>
+   <div class="vx-night-title"><h1>STREET <em>RACING</em></h1></div>
    <div data-info><div data-spec></div><div data-status role="status"></div></div>
    <button data-prev aria-label="Previous vehicle"><span aria-hidden="true"></span></button>
    <button data-next aria-label="Next vehicle"><span aria-hidden="true"></span></button>

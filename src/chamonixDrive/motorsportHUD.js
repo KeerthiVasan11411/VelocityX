@@ -23,19 +23,19 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
  body.vx-hud-active .vx-old-race label{display:none!important} body.vx-hud-active .vx-old-race{top:75px!important;background:#101820aa!important}
  body.vx-hud-free .vx-old-race{display:none!important}
  body.vx-menu-open #drive-touch{visibility:hidden!important}
- #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px system-ui;text-shadow:0 2px 8px #000}
+ #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px Orbitron Variable, sans-serif;text-shadow:0 2px 8px #000}
  #vx-motorsport[hidden],#vx-motorsport [hidden]{display:none!important}
  #vx-motorsport button,#vx-motorsport select{pointer-events:auto;font:inherit;color:white;background:#18212de8;border:1px solid #ffffff30;border-radius:4px;padding:12px;cursor:pointer}
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
- .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:italic 900 22px system-ui}
+ .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
  #vx-pause{position:absolute;right:22px;top:20px;font-size:20px!important;line-height:1}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
  .vx-instrument svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #0008)}
  .vx-reading{position:absolute;inset:48px 0 0;display:flex;align-items:center;flex-direction:column;gap:1px}
- .vx-reading b{font:italic 900 48px/1 system-ui;font-variant-numeric:tabular-nums}.vx-reading small{font-size:10px;letter-spacing:2px}.vx-reading strong{font-size:27px;color:#ff713a}
+ .vx-reading b{font:900 48px/1 Orbitron Variable, sans-serif;font-variant-numeric:tabular-nums}.vx-reading small{font-size:10px;letter-spacing:2px}.vx-reading strong{font-size:27px;color:#ff713a}
  .vx-quick{position:absolute;right:22px;top:76px;display:grid;grid-template-columns:repeat(2,38px);gap:8px;pointer-events:auto}
  #vx-motorsport .vx-quick button{width:38px;height:38px;padding:9px;border-radius:50%;display:grid;place-items:center;background:#101820d9;transition:background .15s,transform .15s}
  #vx-motorsport .vx-quick button:hover{background:#ff713a;transform:scale(1.06)}
@@ -45,9 +45,9 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
  @media(pointer:coarse),(max-height:450px){.vx-quick{right:12px;top:65px;grid-template-columns:repeat(3,32px);gap:5px}#vx-motorsport .vx-quick button{width:32px;height:32px;padding:7px}}
  #vx-pause-overlay{position:absolute;inset:0;background:linear-gradient(100deg,#090e16f5,#101820b8);pointer-events:auto;display:grid;place-items:center;animation:vx-menu-in .25s ease}
  #vx-pause-overlay article{width:min(440px,90vw);max-height:90vh;overflow:auto;padding:24px;box-sizing:border-box}
- #vx-pause-overlay header{font:italic 950 28px system-ui;border-bottom:1px solid #ffffff30;padding-bottom:16px}
- #vx-pause-overlay header i{color:#ff713a}#vx-pause-overlay header small{float:right;font:11px system-ui;letter-spacing:2px}
- #vx-menu-content{display:grid;gap:8px;animation:vx-menu-in .2s ease}#vx-menu-content h1{font:italic 900 30px system-ui;margin:16px 0 4px}
+ #vx-pause-overlay header{font:900 28px Orbitron Variable, sans-serif;border-bottom:1px solid #ffffff30;padding-bottom:16px}
+ #vx-pause-overlay header i{color:#ff713a}#vx-pause-overlay header small{float:right;font:11px Orbitron Variable, sans-serif;letter-spacing:2px}
+ #vx-menu-content{display:grid;gap:8px;animation:vx-menu-in .2s ease}#vx-menu-content h1{font:900 30px Orbitron Variable, sans-serif;margin:16px 0 4px}
  #vx-menu-content button{text-align:left;letter-spacing:1px;font-weight:700}#vx-menu-content label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
  #vx-menu-content canvas{width:100%;max-height:40vh;object-fit:contain;background:#0a1018}
  @keyframes vx-menu-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -95,7 +95,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
      top:calc(100% + 6px);
      left:50%;
      transform:translateX(-50%);
-     font:600 10px/1.2 system-ui;
+     font:600 10px/1.2 Orbitron Variable, sans-serif;
      white-space:nowrap;
      color:#fff;
      background:#10151dcc;

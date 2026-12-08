@@ -1,8 +1,7 @@
-﻿import { createBodyCollider } from "../vehicles/bodyCollision.js";
+import { createBodyCollider } from "../vehicles/bodyCollision.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "./cockpit.js";
 import * as THREE from "three";
-
 
 import {
     VEHICLES,
@@ -685,8 +684,7 @@ export function createDrivingSystem({
         };
     }
 
-
-    function clearOrbitMomentum() {
+function clearOrbitMomentum() {
 
         controls.enabled = false;
 
@@ -976,7 +974,7 @@ export function createDrivingSystem({
     }
     function recoverTrack() {
         if(!active || !body || parked || parkingAnimation || race?.locked || !recoveryPose) return;
-        keys.clear();
+        resetAllInputs();
         recoverMobility(recoveryPose);
         race?.onRecovery(body.translation(),recoveryPose.token);
         accumulator=0;
@@ -1132,8 +1130,7 @@ function captureCurrentPhysicsState() {
 
 }
 
-
-    const panel = document.createElement("div");
+const panel = document.createElement("div");
 
     panel.id = "driving-panel";
 
@@ -1178,7 +1175,7 @@ function captureCurrentPhysicsState() {
         controls.enableRotate = orbitLimits.rotate;
         controls.enableZoom = orbitLimits.zoom;
         cameraMode = previousView;
-        keys.clear();
+        resetAllInputs();
         body?.wakeUp();
         accumulator = 0;
         if (body && controller) synchronizePhysicsState();
@@ -1200,7 +1197,7 @@ function captureCurrentPhysicsState() {
 
             const pose = getThirdPersonPose();
 
-            keys.clear();
+            resetAllInputs();
 
             engineButton.textContent = "STARTING...";
 
@@ -1216,7 +1213,7 @@ function captureCurrentPhysicsState() {
 
                     cameraMode = "chase";
 
-                    keys.clear();
+                    resetAllInputs();
 
                     previousPosition.copy(
                         vehicle.root.position
@@ -1251,7 +1248,7 @@ function captureCurrentPhysicsState() {
 
         const wasCockpit = cameraMode === "cockpit";
 
-        keys.clear();
+        resetAllInputs();
         accumulator = 0;
 
         body.setLinvel(
@@ -1412,8 +1409,7 @@ function captureCurrentPhysicsState() {
     `;
     document.head.appendChild(mobileStyle);
 
-
-    document.body.appendChild(touch);
+document.body.appendChild(touch);
 
     const style = document.createElement("style");
 
@@ -1550,7 +1546,7 @@ function captureCurrentPhysicsState() {
 
         event.preventDefault();
 
-        keys.add(event.code);
+        keyboardHeld.add(event.code); syncInput(event.code);
 
         if (event.repeat) return;
 
@@ -1561,36 +1557,197 @@ function captureCurrentPhysicsState() {
     });
 
     window.addEventListener("keyup", event => {
-        keys.delete(event.code);
+        keyboardHeld.delete(event.code); syncInput(event.code);
     });
 
-    window.addEventListener("blur", () => {
+const heldPointers = new Map();
+    const keyboardHeld = new Set();
+
+    const touchButtons = Array.from(
+        touch.querySelectorAll("button[data-key]")
+    );
+
+    function canUseTouch() {
+        return (
+            active &&
+            !parked &&
+            !race?.locked &&
+            !touch.hidden &&
+            !document.hidden &&
+            !document.body.classList.contains("vx-menu-open")
+        );
+    }
+
+    function syncInput(code) {
+        const touchHeld = Array.from(
+            heldPointers.values()
+        ).some(button => button.dataset.key === code);
+
+        if (touchHeld || keyboardHeld.has(code)) {
+            keys.add(code);
+        } else {
+            keys.delete(code);
+        }
+    }
+
+    function syncButton(button) {
+        const held = Array.from(
+            heldPointers.values()
+        ).includes(button);
+
+        button.classList.toggle("vx-held", held);
+    }
+
+    function releasePointer(pointerId) {
+        const button = heldPointers.get(pointerId);
+
+        if (!button) return;
+
+        heldPointers.delete(pointerId);
+
+        syncButton(button);
+        syncInput(button.dataset.key);
+
+        try {
+            if (button.hasPointerCapture(pointerId)) {
+                button.releasePointerCapture(pointerId);
+            }
+        } catch (error) {
+            // Pointer may already have been released.
+        }
+    }
+
+    function releaseTouch() {
+        const pointers = Array.from(heldPointers.keys());
+
+        for (const pointerId of pointers) {
+            releasePointer(pointerId);
+        }
+
+        for (const button of touchButtons) {
+            button.classList.remove("vx-held");
+        }
+    }
+
+    function resetAllInputs() {
+        keyboardHeld.clear();
+        releaseTouch();
         keys.clear();
-    });
+    }
 
-    document.addEventListener("visibilitychange", () => {
-        keys.clear();
-    });
+    for (const button of touchButtons) {
+        const code = button.dataset.key;
 
-    const heldPointers=new Map();
-    function releaseTouch(){for(const [id,b] of heldPointers){keys.delete(b.dataset.key);b.classList.remove("vx-held");if(b.hasPointerCapture(id))b.releasePointerCapture(id);}heldPointers.clear();}
-    for(const button of touch.querySelectorAll("button")){
-        const code=button.dataset.key;
-        button.addEventListener("pointerdown",event=>{
-            if(!active||parked||race?.locked||document.body.classList.contains("vx-menu-open"))return;
-            event.preventDefault();button.setPointerCapture(event.pointerId);heldPointers.set(event.pointerId,button);keys.add(code);button.classList.add("vx-held");
-        });
-        for(const type of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(type,event=>{
-            if(heldPointers.get(event.pointerId)!==button)return;
-            heldPointers.delete(event.pointerId);if(![...heldPointers.values()].includes(button)){keys.delete(code);button.classList.remove("vx-held");}
+        button.style.touchAction = "none";
+        button.style.userSelect = "none";
+        button.style.webkitUserSelect = "none";
+        button.style.webkitTouchCallout = "none";
+
+        button.addEventListener("pointerdown", event => {
+            if (!canUseTouch()) return;
+
+            if (
+                event.pointerType === "mouse" &&
+                event.button !== 0
+            ) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            releasePointer(event.pointerId);
+
+            heldPointers.set(event.pointerId, button);
+
+            syncInput(code);
+            syncButton(button);
+
+            try {
+                button.setPointerCapture(event.pointerId);
+            } catch (error) {
+                // Global release listeners remain available.
+            }
+
+        }, { passive: false });
+
+        button.addEventListener(
+            "lostpointercapture",
+            event => {
+                if (
+                    heldPointers.get(event.pointerId) === button
+                ) {
+                    releasePointer(event.pointerId);
+                }
+            }
+        );
+
+button.addEventListener("dragstart", event => {
+            event.preventDefault();
         });
     }
-    window.addEventListener("blur",releaseTouch);
-    document.addEventListener("visibilitychange",releaseTouch);
-    new MutationObserver(()=>{if(touch.hidden||!document.body.classList.contains("vx-hud-active")||document.body.classList.contains("vx-menu-open"))releaseTouch();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
-    new MutationObserver(()=>{if(touch.hidden)releaseTouch();}).observe(touch,{attributes:true,attributeFilter:["hidden"]});
 
-    function removeCurrentVehicle() {
+    window.addEventListener("pointerup", event => {
+        releasePointer(event.pointerId);
+    }, true);
+
+    window.addEventListener("pointercancel", event => {
+        releasePointer(event.pointerId);
+    }, true);
+
+    window.addEventListener("pointermove", event => {
+        if (
+            event.pointerType === "mouse" &&
+            event.buttons === 0
+        ) {
+            releasePointer(event.pointerId);
+        }
+    }, true);
+
+    window.addEventListener("blur", resetAllInputs);
+
+    window.addEventListener("pagehide", resetAllInputs);
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) resetAllInputs();
+    });
+
+    document.addEventListener(
+        "fullscreenchange",
+        resetAllInputs
+    );
+
+    document.addEventListener(
+        "webkitfullscreenchange",
+        resetAllInputs
+    );
+
+    window.addEventListener(
+        "orientationchange",
+        resetAllInputs
+    );
+
+    touch.addEventListener("touchmove", event => {
+        if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+
+    touch.addEventListener("contextmenu", event => {
+        event.preventDefault();
+    });
+
+    new MutationObserver(() => {
+        if (!canUseTouch()) releaseTouch();
+    }).observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class"]
+    });
+
+    new MutationObserver(() => {
+        if (touch.hidden) releaseTouch();
+    }).observe(touch, {
+        attributes: true,
+        attributeFilter: ["hidden"]
+    });
+
+function removeCurrentVehicle() {
         clearOpponents();
 
         if (!vehicle) return;
@@ -1777,7 +1934,7 @@ function captureCurrentPhysicsState() {
             engineButton.hidden = false;
             travelled = 0;
 
-            keys.clear();
+            resetAllInputs();
 
             controls.enabled = false;
 
@@ -1831,7 +1988,7 @@ function captureCurrentPhysicsState() {
 
         active = false;
 
-        keys.clear();
+        resetAllInputs();
 
         hud.hidden = true;
         touch.hidden = true;
@@ -1947,7 +2104,7 @@ function captureCurrentPhysicsState() {
     }
 
     function physicsStep() {
-        if (race?.locked) { keys.clear(); race.tick(step,body.translation(),body.linvel()); return; }
+        if (race?.locked) { if (keys.size || heldPointers.size || keyboardHeld.size) resetAllInputs(); race.tick(step,body.translation(),body.linvel()); return; }
         capturePreviousPhysicsState();
 
         const spec = VEHICLE_SPECS[vehicle.config.id];
@@ -2141,7 +2298,6 @@ function captureCurrentPhysicsState() {
         const position = body.translation();
         const rotation = body.rotation();
 
-        
 const alpha = THREE.MathUtils.clamp(
     accumulator / step,
     0,
@@ -2166,8 +2322,7 @@ const visualSteering = THREE.MathUtils.lerp(
     alpha
 );
 
-
-        // Animate wheels using actual suspension
+// Animate wheels using actual suspension
         // rotation and steering values from Rapier.
 
         for (let i = 0; i < 4; i++) {
@@ -2260,8 +2415,7 @@ const visualSteering = THREE.MathUtils.lerp(
             handbrake: pressed("Space")
         });
 
-
-        updateCamera(dt);
+updateCamera(dt);
 
     }
 

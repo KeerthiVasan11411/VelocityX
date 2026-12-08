@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VelocityX - Chamonix Alps</title><style>body{margin:0;overflow:hidden;background:#91b9d6;font:14px Arial;color:white}canvas{display:block}#lab{position:fixed;top:12px;left:12px;background:#14212de8;padding:12px;border-radius:8px;z-index:8;max-width:300px}#lab button{padding:8px;margin-top:6px}#lab p{margin:5px 0}</style><style id="vx-fullscreen-fix">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>VelocityX - Chamonix Alps</title><style>body{margin:0;overflow:hidden;background:#91b9d6;font:14px Orbitron Variable, sans-serif;color:white}canvas{display:block}#lab{position:fixed;top:12px;left:12px;background:#14212de8;padding:12px;border-radius:8px;z-index:8;max-width:300px}#lab button{padding:8px;margin-top:6px}#lab p{margin:5px 0}</style><style id="vx-fullscreen-fix">
 html, body {
     width: 100%;
     height: 100%;
@@ -44,7 +44,6 @@ body > canvas{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!import
 #vx-multiplayer[data-screen] #vx-showroom{padding:0!important;overflow:hidden!important;min-height:0!important}
 #vx-multiplayer[data-screen] #vx-showroom [data-view]{inset:44px 0 0;height:calc(100% - 44px)!important;min-height:0!important}
 #vx-showroom .vx-night-title{left:max(4%,env(safe-area-inset-left));top:18%}
-#vx-showroom .vx-night-title small{font-size:clamp(6px,1.15vw,9px)}
 #vx-showroom .vx-night-title h1{font-size:clamp(24px,5.2vw,48px)}
 #vx-multiplayer[data-screen] #vx-showroom [data-info]{left:max(4%,env(safe-area-inset-left));top:43%;width:21%}
 #vx-multiplayer[data-screen] #vx-showroom [data-stat]{margin:0;padding:5px 0}
@@ -83,10 +82,10 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 #vx-multiplayer[data-screen="garage"] #vx-showroom [data-next]{left:83%}
 #vx-multiplayer[data-screen="garage"] #vx-free{width:23%;height:clamp(36px,15dvh,72px);font-size:clamp(13px,2.4vw,23px)!important}
 }
-#vx-mobile-gate{box-sizing:border-box;width:min(390px,88vw);max-height:88dvh;border:1px solid #94405d;border-top:3px solid #ff5275;border-radius:0;background:linear-gradient(145deg,#301727,#110e1a 70%);color:#fff5f6;padding:clamp(16px,5vh,30px);text-align:center;font:15px system-ui;box-shadow:0 20px 80px #0009}
+#vx-mobile-gate{box-sizing:border-box;width:min(390px,88vw);max-height:88dvh;border:1px solid #94405d;border-top:3px solid #ff5275;border-radius:0;background:linear-gradient(145deg,#301727,#110e1a 70%);color:#fff5f6;padding:clamp(16px,5vh,30px);text-align:center;font:15px Orbitron Variable, sans-serif;box-shadow:0 20px 80px #0009}
 #vx-mobile-gate::backdrop{background:radial-gradient(ellipse at 50% 38%,#432137,#0d0a13 75%)}
-#vx-mobile-gate .vx-gate-brand{color:#ff91ab;font:800 11px system-ui;letter-spacing:.24em}
-#vx-mobile-gate h2{margin:12px 0 6px;font:italic 950 clamp(25px,7vw,38px)/1 system-ui;letter-spacing:-.04em;text-transform:uppercase}
+#vx-mobile-gate .vx-gate-brand{color:#ff91ab;font:800 11px Orbitron Variable, sans-serif;letter-spacing:.24em}
+#vx-mobile-gate h2{margin:12px 0 6px;font:900 clamp(25px,7vw,38px)/1 Orbitron Variable, sans-serif;letter-spacing:-.04em;text-transform:uppercase}
 #vx-mobile-gate p{margin:0;color:#e1cdda}
 #vx-mobile-gate button{margin-top:14px;padding:10px 22px;color:#170810;background:#ff5275;border:0;border-radius:2px;font-weight:850}
 .vx-phone{display:block;width:30px;height:49px;border:2px solid #ff91ab;border-radius:6px;margin:22px auto;box-shadow:0 0 18px #ff527577;transform:rotate(-32deg)}
@@ -170,7 +169,7 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 </style>
 </head><body>
 <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
-    <div class="vx-gate-brand">VELOCITYX / NIGHT RUN</div>
+    <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
 
     <span class="vx-phone" aria-hidden="true"></span>
 
@@ -182,102 +181,54 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 <script>
 (() => {
     const gate = document.getElementById("vx-mobile-gate");
-
     const mobile = matchMedia("(any-pointer: coarse)");
     const landscape = matchMedia("(orientation: landscape)");
 
-    let fullscreenAttempted = false;
     let pending = false;
 
     function updateOrientation() {
-        if (!mobile.matches || landscape.matches) {
+        if (mobile.matches && !landscape.matches) {
+            if (!gate.open) gate.showModal();
+        } else {
             if (gate.open) gate.close();
-            return;
-        }
-
-        if (!gate.open) {
-            gate.showModal();
         }
     }
 
-    async function activateFullscreen(event) {
-        if (!event.isTrusted) return;
-        if (!mobile.matches) return;
-        if (fullscreenAttempted || pending) return;
+    async function enterFullscreen(event) {
+        if (!mobile.matches || pending || !event.isTrusted) return;
+        if (document.fullscreenElement) return;
+        if (document.body.classList.contains("vx-hud-active")) return;
 
-        if (event.target instanceof Element &&
-            event.target.closest("input, textarea, select")) {
-            return;
-        }
+        if (event.target.closest?.("input, textarea, select")) return;
 
         pending = true;
-        fullscreenAttempted = true;
 
         try {
-            const root = document.documentElement;
+            await document.documentElement.requestFullscreen();
 
-            const request =
-                root.requestFullscreen ||
-                root.webkitRequestFullscreen;
-
-            if (
-                request &&
-                !document.fullscreenElement &&
-                !document.webkitFullscreenElement
-            ) {
-                try {
-                    await request.call(root);
-                } catch (error) {
-                    console.warn(
-                        "Fullscreen unavailable:",
-                        error
-                    );
-                }
-            }
-
-            if (screen.orientation?.lock) {
-                try {
-                    await screen.orientation.lock("landscape");
-                } catch (error) {
-                    console.warn(
-                        "Orientation lock unavailable:",
-                        error
-                    );
-                }
-            }
-
+            await screen.orientation?.lock?.("landscape");
+        } catch {
+            // Browser restrictions.
         } finally {
             pending = false;
             updateOrientation();
         }
     }
 
-    gate.addEventListener("cancel", event => {
-        event.preventDefault();
-    });
+    gate.addEventListener("cancel", event => event.preventDefault());
 
-    document.addEventListener(
-        "click",
-        activateFullscreen,
-        { capture: true }
-    );
+    document.addEventListener("click", enterFullscreen, true);
 
-    mobile.addEventListener("change", updateOrientation);
     landscape.addEventListener("change", updateOrientation);
+    mobile.addEventListener("change", updateOrientation);
 
-    window.addEventListener("resize", updateOrientation);
-    window.addEventListener("orientationchange", updateOrientation);
-
-    document.addEventListener(
-        "fullscreenchange",
-        updateOrientation
-    );
+    document.addEventListener("fullscreenchange", updateOrientation);
 
     updateOrientation();
 })();
 </script>
 <style>
-#vass-startup{position:fixed;inset:0;z-index:2147483647;background:#090e14 url('/assets/velocityx/vass-startup.webp') center/contain no-repeat;color:#fff;font:15px system-ui;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
+#vass-startup{position:fixed;inset:0;z-index:2147483647;background:#090e14 url('/assets/velocityx/vass-startup.webp') center/contain no-repeat;color:#fff;font:15px Orbitron Variable, sans-serif;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
 #vass-startup .vass-progress{width:min(48vw,650px);min-width:230px;text-align:center}
 #vass-startup .vass-track{height:8px;background:#ffffff26;border:1px solid #ffffff50;transform:skewX(-18deg);overflow:hidden;margin-top:16px}
 #vass-startup .vass-fill{height:100%;width:0;background:linear-gradient(90deg,#b90016,#ff3347);transition:width .35s ease}
