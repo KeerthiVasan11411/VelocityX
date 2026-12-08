@@ -1,0 +1,69 @@
+#vx-multiplayer[data-screen] { background:#120d19; border-top:3px solid #ff5275; }
+#vx-multiplayer[data-screen] header { background:linear-gradient(#100b16ee,#100b1699); }
+#vx-multiplayer[data-screen] .vx-brand span { color:#ff5275; }
+#vx-multiplayer[data-screen] .vx-brand small { display:none; }
+#vx-multiplayer[data-screen] #vx-showroom { position:absolute; inset:0; display:block; padding:0; background:none; border:0; pointer-events:none; }
+#vx-multiplayer[data-screen] #vx-showroom [data-view] { position:absolute; inset:0; width:100%; height:100%; pointer-events:auto; }
+#vx-showroom .vx-night-title { position:absolute; left:4%; top:12%; color:#fff3f7; }
+.vx-night-title small { color:#ff94ac; font:700 11px monospace; letter-spacing:.15em; }
+.vx-night-title h1 { margin:2px 0; font:italic 950 clamp(36px,6vw,88px)/1 system-ui; letter-spacing:-.09em; }
+.vx-night-title em { color:#ff5275; }
+#vx-multiplayer[data-screen] #vx-showroom [data-info] { position:absolute; left:4%; top:28%; width:min(250px,23vw); }
+#vx-multiplayer[data-screen] #vx-showroom [data-spec] { display:block; padding:0; }
+#vx-multiplayer[data-screen] #vx-showroom [data-stat] { border-bottom:1px solid #eec7de44; padding:8px 0; }
+#vx-multiplayer[data-screen] #vx-showroom [data-stat] i { display:none; }
+#vx-multiplayer[data-screen] #vx-showroom [data-name] { position:absolute; left:59%; bottom:10%; width:max-content; max-width:70%; transform:translateX(-50%); margin:0; text-align:center; font:italic 900 clamp(20px,3vw,43px)/1.1 system-ui; color:#fff2f7; text-shadow:0 3px 18px #150b19; }
+#vx-showroom [data-name]:after { content:""; display:block; width:44px; height:3px; margin:12px auto 0; background:#ff5275; transform:skewX(-25deg); }
+#vx-multiplayer[data-screen] #vx-showroom :is([data-prev],[data-next]) { position:absolute; top:45%; transform:translate(-50%,-50%); width:64px; height:58px; border:0; background:none; display:grid; place-items:center; pointer-events:auto; isolation:isolate; }
+#vx-showroom [data-prev] { left:28%; }
+#vx-showroom [data-next] { left:93%; }
+#vx-showroom :is([data-prev],[data-next])::before,#vx-showroom :is([data-prev],[data-next])::after { content:""; position:absolute; inset:5px 3px; clip-path:polygon(21% 0,100% 0,79% 100%,0 100%); z-index:-1; background:#ff5275; }
+#vx-showroom :is([data-prev],[data-next])::after { inset:7px 5px; background:linear-gradient(120deg,#37192e,#160e20 73%); }
+#vx-showroom :is([data-prev],[data-next]):is(:hover,:focus-visible)::after { background:#852a4b; }
+#vx-showroom :is([data-prev],[data-next]) span { width:29px;height:22px; background:linear-gradient(90deg,#fff1f7 0 63%,#ff5275 63%); clip-path:polygon(evenodd,0 0,22% 0,57% 50%,22% 100%,0 100%,35% 50%,0 0,42% 0,64% 0,100% 50%,64% 100%,42% 100%,77% 50%,42% 0); }
+#vx-showroom [data-prev] span { transform:scaleX(-1); }
+#vx-multiplayer[data-screen] #vx-free { position:absolute; z-index:5; top:auto; right:4%; bottom:4%; width:auto; min-width:135px; }
+#vx-multiplayer[data-screen="multi"] #vx-showroom :is([data-prev],[data-next],[data-name],[data-info],.vx-night-title) { display:none; }
+@media(max-width:850px) {
+ #vx-multiplayer[data-screen] #vx-showroom [data-view] { height:62%; }
+ #vx-multiplayer[data-screen] #vx-showroom [data-info] { top:65%; width:min(270px,87vw); }
+ #vx-multiplayer[data-screen] #vx-showroom [data-name] { left:50%; bottom:38%; }
+ #vx-multiplayer[data-screen] #vx-showroom :is([data-prev],[data-next]) { width:46px; height:48px; top:36%; }
+ #vx-showroom [data-prev] { left:8%; }
+}
+#vx-multiplayer[data-screen] #vx-console { position:absolute; top:13%; right:4%; bottom:15%; width:min(380px,92%); margin:0; max-height:none; overflow:auto; background:#171020ef; }
+#vx-multiplayer[data-screen] #vx-garage-tab { background:#211525!important; }
+#vx-multiplayer[data-screen="garage"] #vx-garage-tab,
+#vx-multiplayer[data-screen="multi"] #vx-multi-tab { border-color:#ff5275; color:#ff96ac; }
+
+
+/* Multiplayer panel layout */
+#vx-multiplayer[data-screen="multi"] #vx-console {
+    left: 4%;
+    right: auto;
+}
+
+#vx-multiplayer[data-screen="multi"] #vx-free {
+    display: none;
+}
+
+
+/* Multiplayer left edge fix */
+#vx-multiplayer[data-screen="multi"] #vx-console {
+    grid-area: auto;
+    left: clamp(12px, 2.5vw, 38px);
+    right: auto;
+    top: max(80px, 13%);
+    bottom: auto;
+    width: min(380px, calc(100% - 24px));
+    max-height: min(calc(87% - 16px), calc(100% - 96px));
+}
+
+#vx-multiplayer[data-screen="multi"] #vx-console::after {
+    content: none;
+}
+
+#vx-multiplayer[data-screen="multi"] #vx-message:empty,
+#vx-multiplayer[data-screen="multi"] #vx-free {
+    display: none;
+}

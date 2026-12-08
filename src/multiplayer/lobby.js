@@ -1,3 +1,4 @@
+import "./nightRun.css";
 import {installLobbyAudio} from "../audio/lobbyAudio.js";
 import { installShowroom } from "./showroom.js";
 import { socket } from "./socket.js";
@@ -11,7 +12,7 @@ export function installLobby() {
 
     panel.innerHTML = `
       <div id="vx-showroom"></div>
-      <header><div class="vx-brand">VELOCITY<span>X</span><small>CHAMONIX ALPS</small></div><button id="vx-garage-tab" hidden>GARAGE</button><button id="vx-multi-tab" hidden>MULTIPLAYER</button><div id="vx-connection">Disconnected</div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer"><span>CHAMONIX ALPS</span><span>Drag to rotate · Scroll to zoom · Select vehicle</span></footer>
+      <header><div class="vx-brand">VELOCITY<span>X</span><small>CHAMONIX ALPS</small></div><button id="vx-garage-tab" hidden>GARAGE</button><button id="vx-multi-tab" hidden>MULTIPLAYER</button><div id="vx-connection">Disconnected</div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
         <div id="vx-entry"><small>01 / DRIVER IDENTITY</small><h2>GET ON GRID</h2><label>CALL SIGN<input id="vx-callsign" placeholder="Your racing alias" maxlength="16" autocomplete="off"></label><button id="vx-create">CREATE ROOM</button><label>ROOM CODE<input id="vx-code" placeholder="Six character code" maxlength="6" autocomplete="off"></label><button id="vx-join">JOIN ROOM</button></div>
         <div id="vx-room" hidden><small>02 / RACE SESSION</small><h2 id="vx-room-code"></h2><p id="vx-count"></p><div id="vx-players"></div><label>LAPS <select id="vx-laps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="vx-ready">READY</button><button id="vx-start">START RACE</button><button id="vx-leave">LEAVE ROOM</button></div>
@@ -55,7 +56,7 @@ body.vx-free-active #drive-car,body.vx-free-active #drive-start,body.vx-free-act
     style.textContent += `
 #vx-multiplayer{background:#14181e;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);grid-template-rows:64px minmax(0,1fr) 36px;gap:16px;padding:0 24px}
 #vx-multiplayer header{position:static;grid-column:1/-1;height:auto;padding:0;background:none}
-#vx-garage-tab,#vx-multi-tab{display:none!important}
+
 #vx-showroom{position:relative;inset:auto;grid-column:1;grid-row:2;display:flex;flex-direction:column;min-height:0;pointer-events:auto;background:#20262e;border-radius:8px;padding:12px}
 #vx-showroom [data-view]{position:relative;inset:auto;width:100%;height:auto;flex:1;min-height:100px}
 #vx-showroom [data-ui]{display:flex;flex-direction:column;gap:8px}
@@ -243,7 +244,7 @@ document.head.appendChild(style);
     const $ = id => document.getElementById(id);
 
     function screen(mode){
-      $("vx-console").hidden=false;
+      $("vx-console").hidden=mode!=="multi";
       panel.dataset.screen=mode;
       for(const id of ["vx-garage-tab","vx-multi-tab"]) $(id).hidden=false;
     }

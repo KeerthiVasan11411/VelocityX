@@ -4,22 +4,70 @@ import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {VEHICLES,loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js";
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
 export function installShowroom(host,onSelect){
- host.innerHTML=`<div data-view></div><div data-ui><div data-info><small>VEHICLE / SPECIFICATIONS</small><strong data-name></strong><div data-spec></div><div data-status></div></div><div data-bottom><small>MY COLLECTION / 09 VEHICLES</small><div data-strip></div><div data-actions><button data-prev> &lt; </button><button data-next> &gt; </button><small>DRAG TO ROTATE / SCROLL TO ZOOM</small><button data-confirm>SELECT VEHICLE</button></div></div></div>`;
- const $=s=>host.querySelector("[data-"+s+"]"),view=$("view");
- let lastFrame=0,orbitResume=0;let pending=false;let index=0,car=null,renderer,scene,camera,controls,frame=0,token=0,loaded=false,visible=false,locked=false,selected=null;
- const name=id=>VEHICLES.find(v=>v.id===id)?.name??"No vehicle";
- const strip=$("strip");VEHICLES.forEach((v,i)=>{const b=document.createElement("button");const img=document.createElement("img");img.hidden=true;img.alt="";b.append(img,document.createTextNode(String(i+1).padStart(2,"0")+" / "+v.name));b.title=v.name;b.setAttribute("aria-label",v.name);b.onclick=()=>{if(!locked&&index!==i){index=i;load();}};strip.append(b);});
- function buttons(){Array.from(strip.children).forEach((b,i)=>{b.disabled=locked||pending;b.classList.toggle("active",i===index);}); $("prev").disabled=$("next").disabled=locked||pending; $("confirm").disabled=locked||!loaded||selected===VEHICLES[index].id; $("confirm").textContent=selected===VEHICLES[index].id?"SELECTED":"SELECT VEHICLE"; }
+ host.innerHTML = `<div data-view></div>
+   <div class="vx-night-title"><small>CHAMONIX ALPS / NIGHT GARAGE</small><h1>NIGHT <em>RUN</em></h1></div>
+   <div data-info><div data-spec></div><div data-status role="status"></div></div>
+   <button data-prev aria-label="Previous vehicle"><span aria-hidden="true"></span></button>
+   <button data-next aria-label="Next vehicle"><span aria-hidden="true"></span></button>
+   <strong data-name aria-live="polite"></strong>`;
+ const $ = key => host.querySelector(`[data-${key}]`);
+ const view = $("view");
+ let lastFrame=0, orbitResume=0, pending=false, index=7, car=null;
+ let renderer, scene, camera, controls, frame=0, token=0, loaded=false, visible=false, locked=false, selected=null;
+ const name = id => VEHICLES.find(v => v.id === id)?.name ?? "No vehicle";
+ function buttons() {
+  $("prev").disabled = $("next").disabled = locked || pending;
+ }
+ function frameCar() {
+  const {size} = car;
+  const distance = Math.max(size.x,size.y,size.z) * Math.max(1,1.12/camera.aspect);
+  controls.target.set(0,size.y*.52,0);
+  const offset = new T.Vector3(distance*1.06,distance*.27,distance*1.01);
+  controls.minPolarAngle = Math.acos(Math.min(1,(5.15-controls.target.y)/offset.length()));
+  camera.position.copy(controls.target).add(offset);
+  controls.update();
+ }
  function init(){
-  renderer=new T.WebGLRenderer({antialias:false,alpha:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.toneMapping=T.NeutralToneMapping;renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);renderer.domElement.style.cssText="position:static;width:100%;height:100%;display:block;touch-action:none";
-  scene=new T.Scene();scene.background=null;camera=new T.PerspectiveCamera(40,1,.05,100);
+  renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);renderer.domElement.style.cssText="position:static;width:100%;height:100%;display:block;touch-action:none";
+  scene=new T.Scene();scene.background=new T.Color(0x120d19);camera=new T.PerspectiveCamera(36,1,.05,100);
   const pm=new T.PMREMGenerator(renderer),env=new RoomEnvironment();scene.environment=pm.fromScene(env).texture;env.dispose();pm.dispose();
   scene.add(new T.HemisphereLight(0xffffff,0x8899aa,2));const sun=new T.DirectionalLight(0xffffff,3);sun.position.set(5,8,4);sun.castShadow=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;sun.shadow.normalBias=.025;scene.add(sun);
   const shadowCanvas=document.createElement("canvas");shadowCanvas.width=shadowCanvas.height=64;
   const ctx=shadowCanvas.getContext("2d"),g=ctx.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,"rgba(0,0,0,.65)");g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
   const shadow=new T.Mesh(new T.PlaneGeometry(7,7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.02;scene.add(shadow);
-  const rim=new T.DirectionalLight(0xb8dfff,1.2);rim.position.set(-4,3,-5);scene.add(rim);
-  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.autoRotate=true;controls.autoRotateSpeed=1.2;controls.maxPolarAngle=Math.PI*.49;controls.minPolarAngle=.65;
+  const rim=new T.DirectionalLight(0xff315a,2.55);rim.position.set(-4,3,-5);scene.add(rim);
+  const floor = new T.MeshStandardMaterial({color:0x302739,roughness:.58,metalness:.24});
+  const concrete = new T.MeshStandardMaterial({color:0x252434,roughness:.83});
+  const steel = new T.MeshStandardMaterial({color:0x272039,roughness:.62});
+  const door = new T.MeshStandardMaterial({color:0x181b29,roughness:.5,metalness:.37});
+  const pink = new T.MeshBasicMaterial({color:0xff426c,toneMapped:false});
+  const blue = new T.MeshBasicMaterial({color:0x8e8bff,toneMapped:false});
+  const white = new T.MeshBasicMaterial({color:0xe1dfff,toneMapped:false});
+  function box(w,h,d,x,y,z,material) {
+    const mesh = new T.Mesh(new T.BoxGeometry(w,h,d),material);
+    mesh.position.set(x,y,z);
+    scene.add(mesh);
+  }
+  box(42,.1,52,0,-.09,0,floor);
+  box(35,.4,40,0,6.1,0,concrete);
+  for (const side of [-1,1]) {
+    box(.48,6,38,side*15,3,0,concrete);
+    box(30,6,.48,0,3,side*19,concrete);
+    for (let z=-14; z<=14; z+=7) {
+      box(.75,6,.9,side*13.4,3,z,steel);
+      box(.08,3,.16,side*12.97,2.2,z,side<0?pink:blue);
+    }
+    for (const x of [-8,0,8]) {
+      box(6.4,4.3,.19,x,2.15,side*18.62,door);
+      box(6.5,.09,.18,x,4.45,side*18.48,side<0?blue:pink);
+      for (let y=.45; y<4.2; y+=.5) box(6.23,.037,.08,x,y,side*18.45,steel);
+    }
+  }
+  for (let z=-14; z<=14; z+=7) {
+    box(28,.24,.32,0,5.65,z,steel);
+    box(10,.045,.085,0,5.48,z,white);
+  }
+  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.enableZoom=false;controls.autoRotate=true;controls.autoRotateSpeed=1.2;controls.maxPolarAngle=Math.PI*.49;controls.minPolarAngle=.65;
   controls.addEventListener("start",()=>{controls.autoRotate=false;orbitResume=Infinity;});
   controls.addEventListener("end",()=>{orbitResume=performance.now()+3500;});
  }
@@ -29,18 +77,18 @@ export function installShowroom(host,onSelect){
   frame=requestAnimationFrame(tick);
   if(document.hidden)return;
   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-  const ratio=Math.min(1,Math.sqrt(350000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
+  const ratio=Math.min(devicePixelRatio,2,Math.sqrt(4100000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
   const size=renderer.getSize(renderSize);
-  if(size.x!==w||size.y!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  if(size.x!==w||size.y!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.filmOffset=w>850?-3.8:0;camera.updateProjectionMatrix();if(car)frameCar();}
   const dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;
   if(now>orbitResume)controls.autoRotate=true;
   controls.update(dt);renderer.render(scene,camera);
  }
  async function load(){
-  const id=VEHICLES[index].id,t=++token;loaded=false;pending=true;view.classList.add("vx-switching");buttons();$("name").textContent=name(id)+" · "+(index+1)+"/"+VEHICLES.length;const spec=VEHICLE_SPECS[id];$("spec").replaceChildren();for(const [label,value,max,unit] of [["TOP SPEED",spec.speed,320,"km/h"],["DRIVE FORCE",spec.force,15000,"N"],["WEIGHT",spec.mass,2450,"kg"]]){const el=document.createElement("div");el.dataset.stat="";el.innerHTML=`<span>${label}<strong>${value} ${unit}</strong></span><i><b style="width:${Math.min(100,value/max*100)}%"></b></i>`;$("spec").append(el);}$("status").textContent="Loading vehicle...";
-  try{if(!renderer)init();if(visible&&!frame)tick();const next=await loadVehicle(id);if(t!==token){disposeVehicle(next);return;}if(car)disposeVehicle(car);car=next;scene.add(car.root);const d=Math.max(car.size.x,car.size.y,car.size.z);controls.target.set(0,car.size.y*.5,0);camera.position.copy(controls.target).add(new T.Vector3(d*.72,d*.24,d*.88));controls.minDistance=d*.85;controls.maxDistance=d*3;controls.update();loaded=true;$("status").textContent="";window.dispatchEvent(new Event("vx:preview-ready"));}catch(e){if(t===token)$("status").textContent="Vehicle preview failed: "+e.message;}finally{if(t===token){pending=false;view.classList.remove("vx-switching");}buttons();}
+  const id=VEHICLES[index].id,t=++token;loaded=false;pending=true;view.classList.add("vx-switching");buttons();const spec=VEHICLE_SPECS[id];$("spec").replaceChildren();for(const [label,value,max,unit] of [["TOP SPEED",spec.speed,320,"km/h"],["DRIVE FORCE",spec.force,15000,"N"],["WEIGHT",spec.mass,2450,"kg"]]){const el=document.createElement("div");el.dataset.stat="";el.innerHTML=`<span>${label}<strong>${value} ${unit}</strong></span><i><b style="width:${Math.min(100,value/max*100)}%"></b></i>`;$("spec").append(el);}$("status").textContent="Loading vehicle...";
+  try{if(!renderer)init();if(visible&&!frame)tick();const next=await loadVehicle(id);if(t!==token){disposeVehicle(next);return;}if(car)disposeVehicle(car);car=next;scene.add(car.root);frameCar();loaded=true;$("name").textContent=name(id);$("status").textContent="";if(!locked&&selected!==id)onSelect(id);window.dispatchEvent(new Event("vx:preview-ready"));}catch(e){if(t===token)$("status").textContent="Vehicle preview failed: "+e.message;}finally{if(t===token){pending=false;view.classList.remove("vx-switching");}buttons();}
  }
  function move(n){if(locked||pending)return;index=(index+n+VEHICLES.length)%VEHICLES.length;load();}
- $("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);$("confirm").onclick=()=>{if(loaded&&!locked)onSelect(VEHICLES[index].id);};
+ $("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);
  return {name,setState(s){selected=s.selected;locked=s.locked;const was=visible;visible=s.visible;if(visible&&!was){if((!renderer||!loaded)&&!pending)load();if(!frame)tick();}if(!visible&&frame){cancelAnimationFrame(frame);frame=0;}buttons();}};
 }
