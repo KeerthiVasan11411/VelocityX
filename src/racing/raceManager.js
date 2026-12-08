@@ -2,8 +2,8 @@ import * as T from 'three';
 import {points, gates} from './raceRoute.js';
 export function createRace(scene, track) {
  const panel=document.createElement('div'); panel.style.cssText='position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px';
- panel.innerHTML='<label>MODE <select><option value="free">Free Roam</option><option value="race">Grand Circuit</option></select></label><div data-hud hidden style="white-space:pre-line;margin-top:10px"></div>';
- document.body.append(panel); const mode=panel.querySelector('select'), hud=panel.querySelector('[data-hud]');
+ panel.className='vx-old-race'; panel.hidden=true; panel.innerHTML='<div data-hud hidden></div>';
+ document.body.append(panel); let mode='free'; const hud=panel.querySelector('[data-hud]');
  const group=new T.Group();scene.add(group);group.visible=false;
  const material=new T.MeshBasicMaterial({color:0x55e6ff});
  const vec=a=>new T.Vector3(...a);const gs=gates.map(g=>({...g,p:vec(g.p),f:vec(g.f),n:new T.Vector3(-g.f[2],0,g.f[0])}));
@@ -101,12 +101,12 @@ export function createRace(scene, track) {
  const length=arc.at(-1);const boundaries=gs.map((g,j)=>j===0?0:arc[(points.reduce((best,p,i)=>g.p.distanceToSquared(vec(p))<g.p.distanceToSquared(vec(points[best]))?i:best,0)-origin+points.length)%points.length]);
  let lastLap=null,progress=0,attempt=0;
  function measure(near){if(!started){progress=0;return;}if(near.index<0||near.distance>28)return;const lo=boundaries[next===0?gs.length-1:next-1],hi=next===0?length:boundaries[next];let x=arc[(near.index-origin+points.length)%points.length];if(next===1&&x>length-50)x=0;if(next===0&&x<50)x=length;progress=Math.max(lo,Math.min(hi-.01,x))/length;}
- let audioCount=null; function reset(){audioCount=null;lastLap=null;progress=0;attempt=0;if(mode.value!=='race'){stop();return;}state='countdown';mode.disabled=true;group.visible=true;next=1;lap=1;clock=0;count=3;previous=null;lapStart=0;best=Infinity;wrong=off=0;invalid=false;started=false;refresh=0;showGate();display();}
- function stop(){state='idle';mode.disabled=false;group.visible=false;hud.hidden=true;previous=null;}
- track.getFrame=(...args)=>online?online.frame:mode.value==='race'?spawn:originalFrame(...args);
- function prepare(slot,laps){const frame={...grid[slot],p:grid[slot].p.clone(),normal:start.n.clone()};let best=Infinity;for(const [a,b,c] of track.roadTriangles){const den=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Math.abs(den)<1e-9)continue;const u=((b.z-c.z)*(frame.p.x-c.x)+(c.x-b.x)*(frame.p.z-c.z))/den;const v=((c.z-a.z)*(frame.p.x-c.x)+(a.x-c.x)*(frame.p.z-c.z))/den;if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){const y=u*a.y+v*b.y+(1-u-v)*c.y;const d=Math.abs(y-start.p.y);if(d<best){best=d;frame.p.y=y;}}}if(!Number.isFinite(best))throw Error('Grid road missing');online={frame,laps,startAt:Infinity};mode.value='race';reset();}
+ let audioCount=null; function reset(){audioCount=null;lastLap=null;progress=0;attempt=0;if(mode!=='race'){stop();return;}state='countdown';panel.hidden=false;group.visible=true;next=1;lap=1;clock=0;count=3;previous=null;lapStart=0;best=Infinity;wrong=off=0;invalid=false;started=false;refresh=0;showGate();display();}
+ function stop(){state='idle';panel.hidden=true;group.visible=false;hud.hidden=true;previous=null;}
+ track.getFrame=(...args)=>online?online.frame:mode==='race'?spawn:originalFrame(...args);
+ function prepare(slot,laps){const frame={...grid[slot],p:grid[slot].p.clone(),normal:start.n.clone()};let best=Infinity;for(const [a,b,c] of track.roadTriangles){const den=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Math.abs(den)<1e-9)continue;const u=((b.z-c.z)*(frame.p.x-c.x)+(c.x-b.x)*(frame.p.z-c.z))/den;const v=((c.z-a.z)*(frame.p.x-c.x)+(a.x-c.x)*(frame.p.z-c.z))/den;if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){const y=u*a.y+v*b.y+(1-u-v)*c.y;const d=Math.abs(y-start.p.y);if(d<best){best=d;frame.p.y=y;}}}if(!Number.isFinite(best))throw Error('Grid road missing');online={frame,laps,startAt:Infinity};mode='race';reset();}
  function launch(at){if(online)online.startAt=at;}
- function endOnline(){online=null;stop();mode.value='free';}
+ function endOnline(){online=null;stop();mode='free';}
 
  // Spatial index for the smoothed centerline. No forced vehicle motion.
  const cells=new Map(),cell=40;for(let i=0;i<points.length;i++){const p=points[i],key=Math.floor(p[0]/cell)+','+Math.floor(p[2]/cell);if(!cells.has(key))cells.set(key,[]);cells.get(key).push(i);}
@@ -119,5 +119,5 @@ export function createRace(scene, track) {
  measure(near);previous=p;refresh+=dt;if(refresh>.1||state==='finished'){refresh=0;display(p);}}
  function recoveryToken(p){if(state==='idle')return null;if(state==='finished')return false;if(state==='running'&&(invalid||nearest(p).distance>20))return false;return {lap,next,started,invalid};}
  function onRecovery(pos,token){if(state!=='running')return;previous=new T.Vector3(pos.x,pos.y,pos.z);off=0;wrong=0;display(previous);}
- return {get circuitLength(){return length;},get standings(){return {lap,next,progress,attempt,started,invalid,wrong:wrong>1,lastLap,best:Number.isFinite(best)?best:null,clock,finished:state==='finished'};},reset,stop,tick,grid,recoveryToken,onRecovery,prepare,launch,endOnline,get online(){return !!online;},get finished(){return state==='finished';},get locked(){return state==='countdown';},get racing(){return state!=='idle';}};
+ return {setFreeMode(){mode="free";},get mode(){return mode;},get circuitLength(){return length;},get standings(){return {lap,next,progress,attempt,started,invalid,wrong:wrong>1,lastLap,best:Number.isFinite(best)?best:null,clock,finished:state==='finished'};},reset,stop,tick,grid,recoveryToken,onRecovery,prepare,launch,endOnline,get online(){return !!online;},get finished(){return state==='finished';},get locked(){return state==='countdown';},get racing(){return state!=='idle';}};
 }

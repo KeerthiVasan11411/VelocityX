@@ -1,5 +1,5 @@
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
-export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality}) {
+export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,getPerformanceText}) {
  const $=id=>document.getElementById(id);
  const root=document.createElement("section");root.id="vx-motorsport";root.hidden=true;
  root.innerHTML=`<div class="vx-location"><small>CHAMONIX ALPS</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
@@ -17,18 +17,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  <div id="vx-pause-overlay" hidden><article><header>VELOCITY<i>X</i><small id="vx-pause-mode"></small></header><div id="vx-menu-content"></div></article></div>`;
  document.body.append(root);
  const style=document.createElement("style");style.textContent=`
- #driving-panel,
-#driving-hud,
-#vx-toggle,
-#overview,
-#status,
-#perf {
-    display: none !important;
-}
- body.vx-hud-active #status-parent-placeholder{display:none}
- body.vx-hud-active .vx-old-debug{display:none!important}
- body.vx-hud-active .vx-old-race label{display:none!important}
- body.vx-hud-free .vx-old-race{display:none!important}
+ body:not(.vx-hud-active) .vx-old-race,body.vx-hud-free .vx-old-race{display:none!important}
  body.vx-menu-open #drive-touch{visibility:hidden!important}
  #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px Orbitron Variable, sans-serif;text-shadow:0 2px 8px #000}
  #vx-motorsport[hidden],#vx-motorsport [hidden]{display:none!important}
@@ -249,10 +238,6 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
      }
  }
 `;document.head.append(style);
- // Preserve original DOM as the source of speed, gear and distance.
- const debug=$("status")?.parentElement;if(debug&&debug!==document.body&&debug.contains($("overview")))debug.classList.add("vx-old-debug");
- const mode=[...document.querySelectorAll("select")].find(s=>[...s.options].some(o=>o.value==="free")&&[...s.options].some(o=>o.value==="race"));
- mode?.parentElement?.parentElement?.classList.add("vx-old-race");
  const overlay=$("vx-pause-overlay"),content=$("vx-menu-content");
  let opened=false,shown=false,displaySpeed=0,mapTime=0,fps=false,mini=true,quality="High";
 
@@ -348,12 +333,12 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>fps=e.target.checked;$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>mini=e.target.checked;}
  if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows â€” Drive<br>Space â€” Handbrake<br>C â€” Camera<br>T â€” Recover<br>R â€” Reset (Free Ride)<br>ESC â€” Menu</p>"+buttons([["main","BACK"]]);
  if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}
- if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",$("drive-engine")?.textContent||"ENGINE"],["main","BACK"]]);
+ if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",driving.engineLabel],["main","BACK"]]);
  if(name==="exit")content.innerHTML="<h1>RETURN TO LOBBY?</h1><p>Your current Free Ride session will end.</p>"+buttons([["confirm-exit","CONFIRM"],["main","CANCEL"]]);
  }
  function open(){if(!shown)return;opened=true;overlay.hidden=false;document.body.classList.add("vx-menu-open");$("vx-pause-mode").textContent=race.online?"MULTIPLAYER":"FREE RIDE";window.dispatchEvent(new Event("blur"));page();}
- root.addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(!a||a==="pause")return;if(a==="resume")close();else if(a==="confirm-exit"){if(race.online)return;close();$("vx-toggle")?.click();}else if(["camera","recover","reset","engine-toggle"].includes(a)){close();$(({camera:"drive-camera",recover:"drive-recover",reset:"drive-reset","engine-toggle":"drive-engine"})[a])?.click();}else if(a==="map"||a==="controls"){open();page(a);}else page(a);});
+ root.addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(!a||a==="pause")return;if(a==="resume")close();else if(a==="confirm-exit"){if(race.online)return;close();window.dispatchEvent(new Event("vx:return-lobby"));}else if(["camera","recover","reset","engine-toggle"].includes(a)){close();driving.performAction(a);}else if(a==="map"||a==="controls"){open();page(a);}else page(a);});
  $("vx-pause").onclick=()=>opened?close():open();
  window.addEventListener("keydown",e=>{if(!shown)return;if(e.code==="Escape"){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)opened?close():open();}else if(opened&&["KeyW","KeyA","KeyS","KeyD","KeyC","KeyR","KeyT","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)&&!["INPUT","SELECT"].includes(e.target?.tagName)){e.preventDefault();e.stopImmediatePropagation();}},true);
- return {get paused(){return opened&&!race.online;},update(dt){const active=driving.active&&!!$("vx-multiplayer")?.hidden&&!!$("vx-loading")?.hidden; if(active!==shown){shown=active;root.hidden=!active;document.body.classList.toggle("vx-hud-active",active);if(!active)close();}document.body.classList.toggle("vx-hud-free",active&&!race.online);if(!active)return;for(const b of root.querySelectorAll(".vx-quick button")){const id=({camera:"drive-camera",recover:"drive-recover",reset:"drive-reset","engine-toggle":"drive-engine"})[b.dataset.action];if(!id)continue;const original=$(id);const disabled=!original||original.disabled||(race.online&&["reset","engine-toggle"].includes(b.dataset.action));if(b.disabled!==disabled)b.disabled=disabled;if(b.dataset.action==="engine-toggle"){const title=original?.textContent||"Engine";if(b.title!==title){b.title=title;b.setAttribute("aria-label",title);}}}$("vx-session").textContent=race.online?"MULTIPLAYER":mode?.value==="race"?"GRAND CIRCUIT":"FREE RIDE";$("vx-fps").textContent=fps?($("perf")?.textContent||""):"";root.querySelector(".vx-minimap").hidden=!mini;const speed=Number($("drive-speed")?.textContent)||0;displaySpeed+=(speed-displaySpeed)*(1-Math.exp(-12*dt));$("vx-speed").textContent=Math.round(displaySpeed);$("vx-gear").textContent=$("drive-gear")?.textContent||"N";$("vx-distance").textContent=$("drive-distance")?.textContent||"";const max=VEHICLE_SPECS[driving.selectedCar]?.speed||320;$("vx-speed-arc").setAttribute("stroke-dasharray",`${Math.min(100,Math.max(0,displaySpeed/max*100))} 100`);mapTime+=dt;if(mapTime>.1){mapTime=0;if(mini)drawMap($("vx-mini"));if($("vx-full-map"))drawMap($("vx-full-map"),true);}}};
+ return {get paused(){return opened&&!race.online;},update(dt){const active=driving.active&&!!$("vx-multiplayer")?.hidden&&!!$("vx-loading")?.hidden; if(active!==shown){shown=active;root.hidden=!active;document.body.classList.toggle("vx-hud-active",active);if(!active)close();}document.body.classList.toggle("vx-hud-free",active&&!race.online);if(!active)return;for(const b of root.querySelectorAll(".vx-quick button")){if(!["camera","recover","reset","engine-toggle"].includes(b.dataset.action))continue;const disabled=driving.actionDisabled(b.dataset.action);if(b.disabled!==disabled)b.disabled=disabled;if(b.dataset.action==="engine-toggle"){const title=driving.engineLabel;if(b.title!==title){b.title=title;b.setAttribute("aria-label",title);}}}$("vx-session").textContent=race.online?"MULTIPLAYER":race.mode==="race"?"GRAND CIRCUIT":"FREE RIDE";$("vx-fps").textContent=fps?getPerformanceText():"";root.querySelector(".vx-minimap").hidden=!mini;const speed=driving.telemetry.speed;displaySpeed+=(speed-displaySpeed)*(1-Math.exp(-12*dt));$("vx-speed").textContent=Math.round(displaySpeed);$("vx-gear").textContent=driving.telemetry.gear;$("vx-distance").textContent=driving.telemetry.distance;const max=VEHICLE_SPECS[driving.selectedCar]?.speed||320;$("vx-speed-arc").setAttribute("stroke-dasharray",`${Math.min(100,Math.max(0,displaySpeed/max*100))} 100`);mapTime+=dt;if(mapTime>.1){mapTime=0;if(mini)drawMap($("vx-mini"));if($("vx-full-map"))drawMap($("vx-full-map"),true);}}};
 }

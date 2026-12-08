@@ -21,7 +21,7 @@ export function installLobby() {
     const style=document.createElement("style");
     style.textContent=`
 #vx-multiplayer{position:fixed;inset:0;z-index:10000;overflow:hidden;color:#f4f5f7;background:#151b23 url('/assets/velocityx/studio.svg') center/100% 100% no-repeat;font:14px Orbitron Variable, sans-serif;isolation:isolate}
-#vx-multiplayer [hidden],#vx-multiplayer[hidden],#vx-toggle[hidden],#vx-loading[hidden]{display:none!important}
+#vx-multiplayer [hidden],#vx-multiplayer[hidden],#vx-loading[hidden]{display:none!important}
 #vx-multiplayer *{box-sizing:border-box}
 #vx-multiplayer header{position:absolute;inset:0 0 auto;height:9%;display:flex;align-items:center;gap:1.2vw;padding:0 3%;background:linear-gradient(110deg,#22272f,#0e1218);border-bottom:1px solid #ffffff26;z-index:5}
 .vx-brand{font:900 clamp(20px,2.8vw,46px)/.9 Orbitron Variable, sans-serif;letter-spacing:-.06em;margin-right:3vw}.vx-brand span{color:#ed2638}.vx-brand small{display:block;font:9px Orbitron Variable, sans-serif;letter-spacing:.32em;margin-top:6px;text-align:center}
@@ -46,10 +46,8 @@ export function installLobby() {
 #vx-console h2{font-size:17px;margin:4px 0}#vx-console label{display:block;font-size:11px;margin:5px 0}#vx-console input,#vx-console button{width:100%;margin:3px 0;padding:7px}#vx-console .player{font-size:11px;padding:5px 0;border-bottom:1px solid #ffffff20}#vx-message{color:#ffb7b7;font-size:11px}
 #vx-free{position:absolute;right:2%;top:19vh;width:22vw;min-height:7vh;background:linear-gradient(110deg,#ed3044,#a70c20)!important;font-size:clamp(13px,1.6vw,24px)!important;font-style:italic;z-index:5}
 #vx-footer{position:absolute;bottom:0;left:0;right:0;height:7%;background:#11151c;display:flex;align-items:center;justify-content:space-between;padding:0 3%;border-top:1px solid #ffffff20;color:#d9dde3;font-size:12px}
-#vx-toggle{position:fixed;top:12px;right:12px;z-index:101;padding:10px;background:#101923;color:white;border:1px solid #53677b;cursor:pointer}
 #vx-loading{position:fixed;inset:0;z-index:20000;background:linear-gradient(125deg,#080b10,#313b49);display:flex;flex-direction:column;justify-content:center;padding:8vw;color:white;font:16px Orbitron Variable, sans-serif}
 #vx-loading h1{font:900 clamp(40px,9vw,110px)/1 Orbitron Variable, sans-serif;margin:12px 0}#vx-loading small{letter-spacing:.3em;color:#ff4657}#vx-loading .vx-line{height:4px;background:#ffffff20;overflow:hidden;width:min(480px,90%);margin:24px 0}#vx-loading .vx-line:after{content:'';display:block;width:35%;height:100%;background:#ed2638;animation:vxload 1.4s infinite ease-in-out alternate}@keyframes vxload{to{transform:translateX(185%)}}
-body.vx-free-active #drive-car,body.vx-free-active #drive-start,body.vx-free-active #overview{display:none!important}
 @media(max-width:760px),(max-height:480px){#vx-multiplayer{overflow:auto;display:flex;flex-direction:column;background-size:cover}#vx-multiplayer header{position:relative;min-height:65px;flex-wrap:wrap;order:-2;padding:10px}#vx-free{position:static;width:auto;order:-1;margin:8px}#vx-showroom{position:relative;min-height:520px}#vx-showroom [data-view]{left:0;top:0;width:100%;height:250px}#vx-showroom [data-info]{top:250px;left:4%;width:92%}#vx-showroom [data-name]{margin:4px 0}#vx-showroom [data-spec]{display:flex;gap:10px;padding:5px}#vx-showroom [data-stat]{flex:1;margin:4px}#vx-showroom [data-bottom]{bottom:0;height:100px}#vx-showroom [data-actions]{left:0;right:0;bottom:100%}#vx-showroom [data-confirm]{position:static}#vx-console{position:relative;inset:auto;width:94%;max-height:none;margin:10px 3%}#vx-footer{position:relative;min-height:40px}}
 @media(prefers-reduced-motion:reduce){#vx-multiplayer *,#vx-loading *{animation:none!important;transition:none!important}}
 `;
@@ -233,13 +231,10 @@ document.head.appendChild(style);
     function revealWorld(){const t=++revealToken;loadingId=null;const anim=loading.animate([{opacity:1},{opacity:0}],{duration:450,easing:"ease-out"});anim.finished.then(()=>{if(t===revealToken)loading.hidden=true;}).catch(()=>{});}
 
 
-    const toggle = document.createElement("button");
-    toggle.id = "vx-toggle";
-    toggle.textContent = "GARAGE";
-    document.body.appendChild(toggle);
+
 
     panel.hidden = false;
-    toggle.hidden = true;
+
 
     const $ = id => document.getElementById(id);
 
@@ -339,25 +334,25 @@ document.head.appendChild(style);
         }
     }
 
-    toggle.onclick = () => {
+    window.addEventListener("vx:return-lobby", () => {
         panel.hidden = false;
         screen(room?"multi":"garage");
         document.body.classList.remove("vx-free-active");
-        toggle.hidden = true;
+
         window.dispatchEvent(new Event("vx:lobby-open"));
         render();
 
         if (!panel.hidden && !socket.connected) {
             socket.connect();
         }
-    };
+    });
 
     $("vx-free").onclick=()=>{if(room){message("Leave the room before entering free roam.");return;}if(!selected||departing)return;
         departing=true;render();
         ++revealToken;loading.hidden=false;
         loading.querySelector("[data-race-info]").textContent="FREE RIDE / "+showroom.name(selected);
         loading.querySelector("[data-loading-text]").textContent="Preparing your vehicle...";
-        window.dispatchEvent(new CustomEvent("vx:free-drive",{detail:{car:selected,done(ok){departing=false;if(ok){panel.hidden=true;toggle.hidden=false;document.body.classList.add("vx-free-active");}else message("Unable to start vehicle. Please retry.");render();requestAnimationFrame(()=>requestAnimationFrame(()=>revealWorld()));}}}));
+        window.dispatchEvent(new CustomEvent("vx:free-drive",{detail:{car:selected,done(ok){departing=false;if(ok){panel.hidden=true;document.body.classList.add("vx-free-active");}else message("Unable to start vehicle. Please retry.");render();requestAnimationFrame(()=>requestAnimationFrame(()=>revealWorld()));}}}));
     };
     socket.on("connect", () => {
         $("vx-connection").textContent = "Server connected";
@@ -414,11 +409,11 @@ document.head.appendChild(style);
     };
 
     $("vx-start").onclick=()=>request("race:start",undefined);
-    socket.on("race:prepare",d=>{loadingId=d.id;++revealToken;loading.hidden=false;loading.querySelector("[data-race-info]").textContent=d.laps+" LAPS / "+d.players.length+" DRIVERS";panel.hidden=true;toggle.hidden=true;render();});
+    socket.on("race:prepare",d=>{loadingId=d.id;++revealToken;loading.hidden=false;loading.querySelector("[data-race-info]").textContent=d.laps+" LAPS / "+d.players.length+" DRIVERS";panel.hidden=true;render();});
     socket.on("race:go",d=>{if(loadingId!==d.id)return;loading.querySelector("[data-loading-text]").textContent="Grid ready";requestAnimationFrame(()=>requestAnimationFrame(()=>{if(loadingId===d.id)revealWorld();}));});
-    socket.on("race:abort",reason=>{hideLoading();toggle.hidden=true;panel.hidden=false;message(reason);render();});
-    socket.on("race:results",d=>{if(d.complete){hideLoading();toggle.hidden=true;panel.hidden=false;message("Race completed. Ready up for a rematch.");render();}});
-    socket.on("disconnect",()=>{if(loadingId){hideLoading();panel.hidden=false;render();}toggle.hidden=!panel.hidden;});
+    socket.on("race:abort",reason=>{hideLoading();panel.hidden=false;message(reason);render();});
+    socket.on("race:results",d=>{if(d.complete){hideLoading();panel.hidden=false;message("Race completed. Ready up for a rematch.");render();}});
+    socket.on("disconnect",()=>{if(loadingId){hideLoading();panel.hidden=false;render();}});
     $("vx-leave").onclick = () => {
         request("room:leave", undefined, () => {
             room = null;

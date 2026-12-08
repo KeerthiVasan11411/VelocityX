@@ -760,7 +760,6 @@ function clearOrbitMomentum() {
 
         };
 
-        engineButton.disabled = true;
 
     }
 
@@ -870,16 +869,16 @@ function clearOrbitMomentum() {
         entrySpeed: 35 / 3.6,
         exitSpeed: 18 / 3.6,
 
-        entryResponse: 12,
-        recoveryResponse: 18,
-        directionResponse: 16,
+        entryResponse: 5,
+        recoveryResponse: 7,
+        directionResponse: 6,
 
         minimumAngle: 16 * Math.PI / 180,
         maximumAngle: 28 * Math.PI / 180,
 
         maximumLateralAcceleration: 17,
-        headingResponse: 9,
-        yawResponse: 12,
+        headingResponse: 5,
+        yawResponse: 6,
 
         frontGrip: 1.8,
         rearGrip: 1.15,
@@ -1138,23 +1137,8 @@ function captureCurrentPhysicsState() {
 
 }
 
-const panel = document.createElement("div");
-
-    panel.id = "driving-panel";
-
-    panel.innerHTML = `
-        <select id="drive-car"></select>
-        <button id="drive-start">START DRIVING</button>
-        <button id="drive-camera">CAMERA</button>
-        <button id="drive-reset">RESET CAR</button>
-        <button id="drive-recover">RECOVER (T)</button>
-        <button id="drive-engine" hidden disabled>STOP ENGINE</button>
-    `;
-
-    document.body.appendChild(panel);
-
-    const select = panel.querySelector("#drive-car");
-    const engineButton = panel.querySelector("#drive-engine");
+let selectedCar = VEHICLES[0].id;
+    let telemetry = {speed:0, gear:"N", distance:"0.00 km"};
     function stationary() {
 
         // ENGINE_PARKING_V2
@@ -1187,11 +1171,8 @@ const panel = document.createElement("div");
         body?.wakeUp();
         accumulator = 0;
         if (body && controller) synchronizePhysicsState();
-        engineButton.textContent = "STOP ENGINE";
-        panel.querySelector("#drive-camera").disabled = false;
-        panel.querySelector("#drive-reset").disabled = false;
     }
-    engineButton.onclick = () => {
+    function toggleEngine() {
         if (race?.locked || race?.online) return;
 
         if (
@@ -1207,7 +1188,6 @@ const panel = document.createElement("div");
 
             resetAllInputs();
 
-            engineButton.textContent = "STARTING...";
 
             animateParkingCamera(
 
@@ -1233,8 +1213,6 @@ const panel = document.createElement("div");
 
                     updateCamera(0, true);
 
-                    engineButton.disabled = false;
-                    engineButton.textContent = "STOP ENGINE";
 
                 }
 
@@ -1282,11 +1260,7 @@ const panel = document.createElement("div");
 
         cameraMode = "chase";
 
-        panel.querySelector("#drive-camera")
-            .disabled = true;
 
-        panel.querySelector("#drive-reset")
-            .disabled = true;
 
         touch.hidden = true;
 
@@ -1298,7 +1272,6 @@ const panel = document.createElement("div");
 
         const inspectionTarget = getParkingTarget();
 
-        engineButton.textContent = "PARKING...";
 
         animateParkingCamera(
 
@@ -1338,37 +1311,14 @@ const panel = document.createElement("div");
                 controls.enabled = true;
                 controls.update();
 
-                engineButton.disabled = false;
-                engineButton.textContent = "START ENGINE";
 
-                document.getElementById("drive-view")
-                    .textContent = "PARKED / 360 VIEW";
 
             }
 
         );
 
-    };
-
-    for (const item of VEHICLES) {
-        select.add(new Option(item.name, item.id));
     }
 
-    const hud = document.createElement("div");
-
-    hud.id = "driving-hud";
-    hud.hidden = true;
-
-    hud.innerHTML = `
-        <div id="drive-name">VELOCITY X</div>
-        <div id="drive-speed">0</div>
-        <div class="drive-unit">KM/H</div>
-        <div id="drive-gear">N</div>
-        <div id="drive-distance">0.00 km</div>
-        <div id="drive-view">THIRD PERSON</div>
-    `;
-
-    document.body.appendChild(hud);
 
     const touch = document.createElement("div");
 
@@ -1422,71 +1372,6 @@ document.body.appendChild(touch);
     const style = document.createElement("style");
 
     style.textContent = `
-        #driving-panel {
-            position: fixed;
-            bottom: 76px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 6px;
-            z-index: 25;
-            max-width: 95vw;
-        }
-
-        #drive-car {
-            background: #101923;
-            color: white;
-            border: 1px solid #ffffff40;
-            border-radius: 7px;
-            padding: 10px;
-        }
-
-        #driving-hud {
-            position: fixed;
-            bottom: 140px;
-            right: 22px;
-            color: white;
-            background: #080e17e8;
-            border: 1px solid #526477;
-            border-radius: 18px;
-            padding: 20px 30px;
-            text-align: center;
-            min-width: 180px;
-            z-index: 20;
-            pointer-events: none;
-        }
-
-        #drive-name {
-            font-size: 12px;
-            letter-spacing: 2px;
-            color: #92b8dd;
-        }
-
-        #drive-speed {
-            font-size: 64px;
-            font-weight: bold;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .drive-unit {
-            color: #9aaec4;
-            font-size: 12px;
-            letter-spacing: 3px;
-        }
-
-        #drive-gear {
-            font-size: 28px;
-            color: #66dca5;
-            margin: 10px;
-        }
-
-        #drive-distance, #drive-view {
-            font-size: 11px;
-            margin-top: 8px;
-        }
-
         #drive-touch {
             position: fixed;
             bottom: 8px;
@@ -1507,26 +1392,7 @@ document.body.appendChild(touch);
             user-select: none;
         }
 
-        @media (pointer: coarse) {
-            #driving-hud {
-                bottom: 155px;
-                right: 8px;
-                padding: 12px;
-                min-width: 110px;
-            }
 
-            #drive-speed {
-                font-size: 40px;
-            }
-
-            #driving-panel {
-                bottom: 130px;
-            }
-
-            #world-controls {
-                bottom: 75px;
-            }
-        }
     `;
 
     document.head.appendChild(style);
@@ -1837,12 +1703,6 @@ function removeCurrentVehicle() {
 
         loading = true;
 
-        const button = panel.querySelector("#drive-start");
-
-        button.disabled = true;
-        select.disabled = true;
-        button.textContent = "LOADING...";
-
         let next = null;
 
         try {
@@ -1851,7 +1711,7 @@ function removeCurrentVehicle() {
                 physics = await createPhysicsWorld(scene);
             }
 
-            next = await loadVehicle(select.value);
+            next = await loadVehicle(selectedCar);
 
             const { RAPIER, world } = physics;
 
@@ -1943,14 +1803,12 @@ function removeCurrentVehicle() {
             scene.add(vehicle.root);
 
             active = true;
-            engineButton.hidden = false;
             travelled = 0;
 
             resetAllInputs();
 
             controls.enabled = false;
 
-            hud.hidden = false;
 
             touch.hidden = !matchMedia(
                 "(pointer: coarse)"
@@ -1960,10 +1818,7 @@ function removeCurrentVehicle() {
 
             reset(true);
 
-            document.getElementById("drive-name")
-                .textContent = vehicle.config.name;
 
-            button.textContent = "CHANGE / RESTART";
 
 
 
@@ -1975,15 +1830,12 @@ function removeCurrentVehicle() {
 
             stop();
 
-            button.textContent = "RETRY DRIVING";
 
             alert("Vehicle setup failed: " + error.message);
 
         } finally {
 
             loading = false;
-            button.disabled = false;
-            select.disabled = false;
 
         }
 
@@ -1995,14 +1847,12 @@ function removeCurrentVehicle() {
 
         parkingAnimation = null;
         leaveParking();
-        engineButton.hidden = true;
         effects?.hide();
 
         active = false;
 
         resetAllInputs();
 
-        hud.hidden = true;
         touch.hidden = true;
 
         if (vehicle) {
@@ -2108,10 +1958,6 @@ function removeCurrentVehicle() {
 
         if (projection[0] !== camera.near || projection[1] !== camera.fov || projection[2] !== camera.far) camera.updateProjectionMatrix();
 
-        document.getElementById("drive-view")
-            .textContent = cameraMode === "cockpit"
-                ? "FIRST PERSON"
-                : "THIRD PERSON";
 
     }
 
@@ -2244,7 +2090,6 @@ function removeCurrentVehicle() {
             driftActive = true;
             driftConsumed = true;
             driftNeutralTime = 0;
-            driftDirection = steerInput;
         }
 
         if (driftActive) {
@@ -2265,7 +2110,8 @@ function removeCurrentVehicle() {
             driftDirection = 0;
         }
 
-        const drifting = driftActive;
+        const driftWeight = driftBlend * driftBlend * (3 - 2 * driftBlend);
+        const drifting = canContinue && driftWeight > 0.001;
 
         const driftSteer = clamp(
             0.28 - planarSpeed * 0.0025,
@@ -2275,8 +2121,8 @@ function removeCurrentVehicle() {
 
         const target = lerp(
             steerInput * maxSteer,
-            steerInput * driftSteer,
-            driftBlend
+            driftDirection * driftSteer,
+            driftWeight
         );
 
         steering +=
@@ -2306,7 +2152,9 @@ function removeCurrentVehicle() {
             // Retain normal lateral grip outside drift.
             // Avoid fighting the trajectory controller.
 
-            const normalGrip = handbrake
+            const driftTransition = driftActive || driftBlend > 0.01;
+
+            const normalGrip = handbrake && !driftTransition
                 ? 0.35
                 : 2.6;
 
@@ -2315,7 +2163,7 @@ function removeCurrentVehicle() {
                 (1 - Math.exp(-normalGrip * step)),
                 -4 * step,
                  4 * step
-            ) * grounded / 4 * (1 - driftBlend);
+            ) * grounded / 4 * (1 - driftWeight);
 
             body.applyImpulse(
                 side.multiplyScalar(spec.mass * dv),
@@ -2357,45 +2205,47 @@ function removeCurrentVehicle() {
             }
         }
 
-        if (driftActive) {
+        const driftTransition = driftActive || driftBlend > 0.01;
 
-            // Brake initiates drift rather than
-            // continuously slowing the vehicle.
+        const normalForce = handbrake ? 0 : force;
 
-            braking = 0;
+        const driftForce = accelerate && speed < spec.speed
+            ? spec.force * DRIFT_CONFIG.poweredDriftForce
+            : 0;
 
-            force = accelerate && speed < spec.speed
-                ? spec.force *
-                  DRIFT_CONFIG.poweredDriftForce
-                : 0;
-        }
+        force = lerp(
+            driftTransition && accelerate && speed < spec.speed
+                ? spec.force
+                : normalForce,
+            driftForce,
+            driftWeight
+        );
 
         for (let i = 0; i < 4; i++) {
 
             const rear = i >= 2;
 
-            const normalBrake =
-                handbrake && rear
+            const normalBrake = driftTransition
+                ? (accelerate ? 0 : 2)
+                : handbrake && rear
                     ? 220
                     : braking;
 
-            const wheelBrake = driftActive
-                ? DRIFT_CONFIG.driftBrake
-                : lerp(
-                    normalBrake,
-                    DRIFT_CONFIG.driftBrake,
-                    driftBlend
-                );
+            const wheelBrake = lerp(
+                normalBrake,
+                DRIFT_CONFIG.driftBrake,
+                driftWeight
+            );
 
             const normalFriction =
-                handbrake && rear ? 0.9 : 2.2;
+                handbrake && rear && !driftTransition ? 0.9 : 2.2;
 
             const wheelGrip = lerp(
                 normalFriction,
                 rear
                     ? DRIFT_CONFIG.rearGrip
                     : DRIFT_CONFIG.frontGrip,
-                driftBlend
+                driftWeight
             );
 
             const stiffness = lerp(
@@ -2403,7 +2253,7 @@ function removeCurrentVehicle() {
                 rear
                     ? DRIFT_CONFIG.rearStiffness
                     : DRIFT_CONFIG.frontStiffness,
-                driftBlend
+                driftWeight
             );
 
             controller.setWheelSteering(
@@ -2413,9 +2263,7 @@ function removeCurrentVehicle() {
 
             controller.setWheelEngineForce(
                 i,
-                handbrake && !driftActive
-                    ? 0
-                    : force / 4
+                force / 4
             );
 
             controller.setWheelBrake(
@@ -2500,10 +2348,7 @@ function removeCurrentVehicle() {
                     );
 
                     const turn =
-                        steerInput *
-                        turnRate *
-                        driftBlend *
-                        step;
+                        driftDirection * turnRate * driftWeight * step;
 
                     const nextDirection = direction
                         .clone()
@@ -2555,9 +2400,7 @@ function removeCurrentVehicle() {
                         .clone()
                         .applyAxisAngle(
                             normal,
-                            driftDirection *
-                            angle *
-                            driftBlend
+                            driftDirection * angle * driftWeight
                         );
 
                     const cross = new THREE.Vector3()
@@ -2578,7 +2421,7 @@ function removeCurrentVehicle() {
                     );
 
                     const desiredYaw = clamp(
-                        steerInput * turnRate +
+                        driftDirection * turnRate * driftWeight +
                         headingError *
                         DRIFT_CONFIG.headingResponse,
                         -2.2,
@@ -2600,9 +2443,9 @@ function removeCurrentVehicle() {
                         (1 - Math.exp(
                             -DRIFT_CONFIG.yawResponse * step
                         )),
-                        -14 * step,
-                         14 * step
-                    ) * driftBlend;
+                        -4.5 * step,
+                         4.5 * step
+                    ) * driftWeight;
 
                     omega.addScaledVector(
                         normal,
@@ -2665,29 +2508,14 @@ function removeCurrentVehicle() {
         if (!active || !vehicle || !body) return;
         if (updateParkingAnimation(dt)) return;
 
-        engineButton.disabled = loading;
 
-        engineButton.textContent = parked
-            ? "START ENGINE"
-            : "STOP ENGINE";
 
-        engineButton.style.background = parked
-            ? "#14643c"
-            : stationary()
-                ? "#a52323"
-                : "#303944";
 
-        engineButton.title = parked
-            ? "Start engine and resume driving"
-            : stationary()
-                ? "Stop engine and inspect vehicle"
-                : "Stop the vehicle before switching off";
         if (parked) {
 
             controls.enabled = true;
             controls.update();
-            document.getElementById("drive-speed").textContent = "0";
-            document.getElementById("drive-gear").textContent = "P";
+            telemetry = {speed:0, gear:"P", distance:(travelled/1000).toFixed(2)+" km"};
             cockpit?.update(dt,{speed:0,gear:"P",travelled,cockpit:false});
             effects?.update(dt,{
                 controller, velocity:{x:0,y:0,z:0}, speed:0,
@@ -2798,17 +2626,7 @@ const visualSteering = THREE.MathUtils.lerp(
         const signedSpeed = v.x * forward.x +
             v.z * forward.z;
 
-        document.getElementById("drive-speed")
-            .textContent = Math.round(speed);
-
-        document.getElementById("drive-gear")
-            .textContent = speed < 1
-                ? "N"
-                : signedSpeed < 0 ? "R" : "D";
-
-        document.getElementById("drive-distance")
-            .textContent = (travelled / 1000)
-                .toFixed(2) + " km";
+        telemetry = {speed:Math.round(speed), gear:speed<1?"N":signedSpeed<0?"R":"D", distance:(travelled/1000).toFixed(2)+" km"};
 
         cockpit?.update(dt, {
             speed,
@@ -2833,13 +2651,7 @@ updateCamera(dt);
 
     }
 
-    panel.querySelector("#drive-recover").onclick = recoverTrack;
-    panel.querySelector("#drive-start").onclick = start;
 
-    panel.querySelector("#drive-camera").onclick =
-        toggleCamera;
-
-    panel.querySelector("#drive-reset").onclick = reset;
 
     return {
 
@@ -2850,7 +2662,12 @@ updateCamera(dt);
         syncOpponent, clearOpponents,
         removeOpponent(id){const p=opponents.get(id);if(p){physics.world.removeRigidBody(p.body);opponents.delete(id);}},
         opponentPose(id){const p=opponents.get(id);return p?{p:p.body.translation(),q:p.body.rotation()}:null;},
-        get selectedCar(){return select.value;},
+        get selectedCar(){return selectedCar;},
+        selectCar(id){if(!VEHICLES.some(v=>v.id===id))throw Error("Selected vehicle unavailable");selectedCar=id;},
+        get telemetry(){return telemetry;},
+        get engineLabel(){return parkingAnimation?(parked?"PARKING...":"STARTING..."):parked?"START ENGINE":"STOP ENGINE";},
+        actionDisabled(action){return !active || (action==="engine-toggle"&&(loading||!!parkingAnimation||!!race?.online)) || (["camera","reset"].includes(action)&&parked) || (action==="reset"&&!!race?.online);},
+        performAction(action){if(this.actionDisabled(action))return;({camera:toggleCamera,recover:recoverTrack,reset,"engine-toggle":toggleEngine})[action]?.();},
         applyNetworkImpact(dv, yaw){
             if(!active||!body||race?.locked||!race?.online)return;
             if(parked) leaveParking();
