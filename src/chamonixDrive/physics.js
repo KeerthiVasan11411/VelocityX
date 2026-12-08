@@ -3,7 +3,7 @@ import * as T from 'three';
 export async function createPhysicsWorld(scene){
  await RAPIER.init();
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/120;
- const masks=new Map(); const report=[]; let colliderCount=0;
+ const masks=new Map();  let colliderCount=0;
  function mask(mat){
   const tex=mat.map;if(!tex || !mat.transparent)return null;
   if(masks.has(tex))return masks.get(tex);
@@ -53,7 +53,7 @@ if (isRoad && !alpha) {
             | (F.MERGE_DUPLICATE_VERTICES ?? 0)
             | (F.DELETE_DEGENERATE_TRIANGLES ?? 0);
 
-        console.log("Road edge correction:", m.name);
+
     } else {
         console.warn("Road edge correction unavailable");
     }
@@ -66,10 +66,10 @@ world.createCollider(
         flags
     ).setFriction(1)
 );
-  colliderCount++;report.push({mesh:m.name,triangles:indices.length/3,alphaClipped:!!alpha});
+  colliderCount++;
  });
  if(!colliderCount)throw Error('No map colliders');
- console.table(report);console.log('Chamonix collision meshes:',colliderCount);
+
  return {RAPIER,world,colliderCount};
  }catch(e){world.free();throw e;}
 }

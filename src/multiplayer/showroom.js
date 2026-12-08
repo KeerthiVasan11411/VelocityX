@@ -77,7 +77,7 @@ export function installShowroom(host,onSelect){
   frame=requestAnimationFrame(tick);
   if(document.hidden)return;
   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-  const ratio=Math.min(devicePixelRatio,2,Math.sqrt(4100000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
+  const ratio=Math.min(devicePixelRatio,3,Math.sqrt(4100000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
   const size=renderer.getSize(renderSize);
   if(size.x!==w||size.y!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.filmOffset=w>850?-3.8:0;camera.updateProjectionMatrix();if(car)frameCar();}
   const dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;

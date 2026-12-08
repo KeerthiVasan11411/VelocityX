@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 // Common structure verified in the selected GLB files.
@@ -108,6 +108,7 @@ export async function loadVehicle(id) {
     let meshes = 0;
 
     const materials = new Set();
+    const optimizedTextures = new Set();
 
     model.traverse(object => {
 
@@ -134,6 +135,20 @@ export async function loadVehicle(id) {
             if (materials.has(material)) return;
 
             materials.add(material);
+            // VX_HD_VEHICLE_TEXTURES
+            for (const texture of Object.values(material)) {
+
+                if (!texture?.isTexture) continue;
+
+                if (optimizedTextures.has(texture)) continue;
+
+                texture.anisotropy = 16;
+                texture.needsUpdate = true;
+
+                optimizedTextures.add(texture);
+
+            }
+
 
             // Clear automotive window glass.
 

@@ -211,11 +211,7 @@ export function createAudioEngine() {
             loading = loadAssets()
                 .then(() => {
                     ready = true;
-                    console.info(
-                        "VelocityX Audio V3 ready:",
-                        buffers.size,
-                        "decoded assets"
-                    );
+
                 })
                 .catch(error => {
                     failed = true;

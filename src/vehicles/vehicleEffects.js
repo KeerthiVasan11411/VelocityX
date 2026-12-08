@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 
 export function createVehicleEffects(scene, vehicle) {
 
@@ -452,12 +452,7 @@ export function createVehicleEffects(scene, vehicle) {
 
     }
 
-    console.log(
-        "VEHICLE EFFECTS READY",
-        vehicle.config.name,
-        "Brake materials:",
-        brakeLights.map(entry => entry.material.name)
-    );
+
 
     // ========================================
     // EFFECTS CONTROLLER

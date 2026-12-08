@@ -1953,7 +1953,7 @@ function removeCurrentVehicle() {
 
             button.textContent = "CHANGE / RESTART";
 
-            console.log("VEHICLE READY", vehicle.config.id);
+
 
         } catch (error) {
 

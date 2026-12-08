@@ -15,11 +15,100 @@ const status=document.getElementById('status');
 try {
 const scene=new T.Scene();scene.background=new T.Color(0x91b9d6);
 const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,70000);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.toneMapping=T.NeutralToneMapping;document.body.appendChild(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);
+const GRAPHICS_CONFIG = {
+    maximumPixelRatio: 3,
+    maximumRenderPixels: 4100000,
+    qualityScales: {
+        Low: 0.6,
+        Medium: 0.8,
+        High: 1
+    }
+};
+
+let renderQuality = "High";
+
+function applyRenderQuality(
+    width = innerWidth,
+    height = innerHeight
+) {
+    const baseRatio = Math.min(
+        window.devicePixelRatio || 1,
+        GRAPHICS_CONFIG.maximumPixelRatio,
+        Math.sqrt(
+            GRAPHICS_CONFIG.maximumRenderPixels /
+            Math.max(1, width * height)
+        )
+    );
+
+    const ratio =
+        baseRatio *
+        GRAPHICS_CONFIG.qualityScales[renderQuality];
+
+    if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) {
+        renderer.setPixelRatio(ratio);
+    }
+}
+
+function setRenderQuality(quality) {
+    if (!(quality in GRAPHICS_CONFIG.qualityScales)) return;
+
+    renderQuality = quality;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    applyRenderQuality(
+        rect.width || innerWidth,
+        rect.height || innerHeight
+    );
+}
+
+applyRenderQuality();
+renderer.toneMapping=T.NeutralToneMapping;document.body.appendChild(renderer.domElement);
 const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room).texture;room.dispose();pmrem.dispose();
 scene.add(new T.HemisphereLight(0xffffff,0x777777,2));const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3000,6000,2000);scene.add(sun);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=30000;
 const root=(await new GLTFLoader().loadAsync('/assets/chamonix/map.glb')).scene;root.scale.setScalar(.01);scene.add(root);scene.updateMatrixWorld(true);
+
+// High-quality environment texture filtering.
+const maxAnisotropy = Math.min(
+    16,
+    renderer.capabilities.getMaxAnisotropy()
+);
+
+const optimizedTextures = new Set();
+
+root.traverse(object => {
+    if (!object.isMesh || !object.material) return;
+
+    const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material];
+
+    for (const material of materials) {
+        for (const key of [
+            "map",
+            "normalMap",
+            "roughnessMap",
+            "metalnessMap",
+            "aoMap",
+            "emissiveMap"
+        ]) {
+            const texture = material[key];
+
+            if (!texture?.isTexture) continue;
+            if (optimizedTextures.has(texture)) continue;
+
+            texture.anisotropy = maxAnisotropy;
+            texture.needsUpdate = true;
+
+            optimizedTextures.add(texture);
+        }
+    }
+});
+
+
+
 const roads=[];const terrain=[];const bounds=new T.Box3();
 root.traverse(m=>{if(!m.isMesh)return;const n=m.name;
 if(/customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(n)){m.visible=false;return;}
@@ -48,8 +137,8 @@ if(!samples.length)throw Error('No sufficiently wide, level road spawn found at 
 const spawn=samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
 let driving;function overview(){driving?.stop();controls.enabled=true;const c=bounds.getCenter(new T.Vector3());const s=bounds.getSize(new T.Vector3());const d=Math.max(s.x,s.z);controls.target.copy(c);camera.position.copy(c).add(new T.Vector3(d*.6,d*.9,d*.6));controls.update();}
 installRoadSafety(scene);
-const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{status.textContent='Driving active Ã‚Â· environment collisions enabled';}});overview();const net=installNetworkRace({scene,driving,race});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,done}=e.detail;try{if(race.online)throw Error('Race active');const select=document.getElementById('drive-car');if(!select||![...select.options].some(o=>o.value===car))throw Error('Car unavailable');const mode=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='free')&&[...s.options].some(o=>o.value==='race'));if(!mode)throw Error('Mode unavailable');mode.value='free';select.value=car;await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));document.getElementById('overview').onclick=()=>{if(!race.online)overview();};
+const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{status.textContent='Driving active Ã‚Â· environment collisions enabled';}});overview();const net=installNetworkRace({scene,driving,race});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,done}=e.detail;try{if(race.online)throw Error('Race active');const select=document.getElementById('drive-car');if(!select||![...select.options].some(o=>o.value===car))throw Error('Car unavailable');const mode=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='free')&&[...s.options].some(o=>o.value==='race'));if(!mode)throw Error('Mode unavailable');mode.value='free';select.value=car;await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));document.getElementById('overview').onclick=()=>{if(!race.online)overview();};
 status.textContent=`Ready Â· ${roads.length} road meshes Â· ${terrain.length} terrain meshes Â· ${samples.length} spawn candidates`;
 let last=performance.now(),elapsed=0,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,motorsportHUD.paused?null:driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()});motorsportHUD.update(dt);renderer.render(scene,camera);elapsed+=dt;frames++;if(elapsed>=.5){document.getElementById('perf').textContent=`${Math.round(frames/elapsed)} FPS Â· ${renderer.info.render.calls} calls`;elapsed=0;frames=0;}});
-let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
+let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();applyRenderQuality(w,h);renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
 }catch(e){status.textContent=e.message;console.error(e);}

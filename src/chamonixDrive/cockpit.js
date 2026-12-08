@@ -610,11 +610,7 @@ export function createCockpitSystem(vehicle, track) {
     }
 
     getRoadMap();
-    console.log(
-        "LIVE COCKPIT READY",
-        vehicle.config.name,
-        "| Screen materials:", displays.length
-    );
+
 
     return { update, dispose };
 

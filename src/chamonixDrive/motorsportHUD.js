@@ -1,9 +1,9 @@
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
-export function installMotorsportHUD({driving,race,track,renderer,audio}) {
+export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality}) {
  const $=id=>document.getElementById(id);
  const root=document.createElement("section");root.id="vx-motorsport";root.hidden=true;
  root.innerHTML=`<div class="vx-location"><small>CHAMONIX ALPS</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
- 
+
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from({length:21},(_,i)=>{const a=(140+i*13)*Math.PI/180;return `<line x1="${100+70*Math.cos(a)}" y1="${100+70*Math.sin(a)}" x2="${100+76*Math.cos(a)}" y2="${100+76*Math.sin(a)}" stroke="#ffffff90"/>`}).join("")}</svg><div class="vx-reading"><b id="vx-speed">0</b><small>KM/H</small><strong id="vx-gear">N</strong><small id="vx-distance">0.00 KM</small></div></div>
  <div class="vx-quick" aria-label="Driving controls">${[
@@ -54,7 +54,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
  @media(pointer:coarse){.vx-minimap{width:95px;height:95px;bottom:125px;left:12px}.vx-instrument{width:140px;height:140px;bottom:125px;right:8px}.vx-reading{inset:32px 0 0}.vx-reading b{font-size:32px}.vx-reading strong{font-size:18px}.vx-mobile{display:flex;position:absolute;top:65px;right:10px;gap:4px}.vx-mobile button{font-size:10px!important;padding:7px!important}}
  @media(max-height:450px){.vx-instrument{width:130px;height:130px}.vx-reading{inset:30px 0 0}.vx-reading b{font-size:30px}.vx-reading strong{font-size:17px}.vx-minimap{width:90px;height:90px}}
  @media(prefers-reduced-motion:reduce){#vx-motorsport *{animation:none!important}}
- 
+
  /* VX_HORIZONTAL_HUD */
  #vx-motorsport .vx-quick {
      position:absolute;
@@ -154,7 +154,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
  mode?.parentElement?.parentElement?.classList.add("vx-old-race");
  const overlay=$("vx-pause-overlay"),content=$("vx-menu-content"),quickButtons=[...root.querySelectorAll(".vx-quick button")];
  let opened=false,shown=false,displaySpeed=0,mapTime=0,fps=false,mini=true,quality="High";
- const baseRatio=renderer.getPixelRatio();
+
  const tris=track.roadTriangles;let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
  for(const tri of tris)for(const p of tri){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
  const map=document.createElement("canvas");map.width=map.height=1024;const ctx=map.getContext("2d"),scale=1000/Math.max(maxX-minX,maxZ-minZ,1),ox=(1024-(maxX-minX)*scale)/2,oz=(1024-(maxZ-minZ)*scale)/2;
@@ -244,7 +244,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio}) {
  function close(){opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");window.dispatchEvent(new Event("blur"));}
  function page(name="main"){const online=!!race.online;const buttons=(items)=>items.map(([a,t])=>`<button data-action="${a}">${t}</button>`).join("");
  if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":"CHAMONIX ALPS"}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],...(!online?[["exit","RETURN TO LOBBY"]]:[])]);
- if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;renderer.setPixelRatio(baseRatio*({Low:.6,Medium:.8,High:1}[quality]));};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>fps=e.target.checked;$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>mini=e.target.checked;}
+ if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>fps=e.target.checked;$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>mini=e.target.checked;}
  if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows â€” Drive<br>Space â€” Handbrake<br>C â€” Camera<br>T â€” Recover<br>R â€” Reset (Free Ride)<br>ESC â€” Menu</p>"+buttons([["main","BACK"]]);
  if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}
  if(name==="engine")content.innerHTML="<h1>ENGINE</h1><p>Stop the car before switching off the engine.</p>"+buttons([["engine-toggle",$("drive-engine")?.textContent||"ENGINE"],["main","BACK"]]);

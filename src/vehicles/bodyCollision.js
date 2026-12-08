@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { ConvexGeometry } from
     "three/addons/geometries/ConvexGeometry.js";
 
-// VX_BODY_COLLISION_V4
+// VX_BODY_COLLISION_V5
 
 const cache = new Map();
 
@@ -167,7 +167,65 @@ export function extractBodyHull(vehicle) {
     // CONVEX HULL GENERATION
     // ========================================================
 
-    const geometry = new ConvexGeometry(reduced);
+    // VX_BODY_COLLISION_V5
+    // Directional support-point sampling.
+    // Simplify collision geometry without modifying
+    // the visible vehicle model.
+
+    const supportPoints = new Set();
+
+    const resolution = 3;
+
+    for (let x = -resolution; x <= resolution; x++) {
+
+        for (let y = -resolution; y <= resolution; y++) {
+
+            for (let z = -resolution; z <= resolution; z++) {
+
+                if (
+                    Math.max(
+                        Math.abs(x),
+                        Math.abs(y),
+                        Math.abs(z)
+                    ) !== resolution
+                ) continue;
+
+                let best = null;
+                let maximum = -Infinity;
+
+                for (const p of reduced) {
+
+                    const projection =
+                        p.x * x +
+                        p.y * y +
+                        p.z * z;
+
+                    if (projection > maximum) {
+
+                        maximum = projection;
+                        best = p;
+
+                    }
+
+                }
+
+                if (best) supportPoints.add(best);
+
+            }
+
+        }
+
+    }
+
+    const collisionPoints = [...supportPoints];
+
+    const geometry = new ConvexGeometry(
+        collisionPoints.length >= 4
+            ? collisionPoints
+            : reduced
+    );
+
+
 
     const attribute = geometry.attributes.position;
 
@@ -236,29 +294,7 @@ export function extractBodyHull(vehicle) {
     // BODY COLLISION DIAGNOSTICS
     // ========================================================
 
-    console.info("[VelocityX Body Collision V4]", {
 
-        vehicle: id,
-
-        originalVertices: points.length,
-
-        optimizedVertices: reduced.length,
-
-        hullVertices: result.length / 3,
-
-        width: dimensions.x.toFixed(3),
-
-        height: dimensions.y.toFixed(3),
-
-        length: dimensions.z.toFixed(3),
-
-        underside: bounds.min.y.toFixed(3),
-
-        roof: bounds.max.y.toFixed(3),
-
-        wheelCount: wheels.length
-
-    });
 
     cache.set(id, result);
 
