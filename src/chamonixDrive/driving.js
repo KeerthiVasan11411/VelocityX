@@ -1404,7 +1404,7 @@ document.body.appendChild(touch);
         "KeyW", "KeyA", "KeyS", "KeyD",
         "ArrowUp", "ArrowDown",
         "ArrowLeft", "ArrowRight",
-        "Space", "KeyC", "KeyR", "KeyT"
+        "Space", "KeyC", "KeyR", "KeyT", "KeyL"
     ]);
 
     window.addEventListener("keydown", event => {
@@ -1425,6 +1425,7 @@ document.body.appendChild(touch);
         if (event.repeat) return;
 
         if (event.code === "KeyC") toggleCamera();
+        if (event.code === "KeyL") toggleLights();
         if (event.code === "KeyR") reset();
         if (event.code === "KeyT") recoverTrack();
 
@@ -1865,6 +1866,15 @@ function removeCurrentVehicle() {
 
         camera.updateProjectionMatrix();
 
+    }
+
+    function toggleLights() {
+        if (!active || !effects) return;
+        if (document.body.classList.contains("vx-menu-open")) return;
+
+        effects.setHeadlights(
+            !effects.headlightsEnabled
+        );
     }
 
     function toggleCamera() {
@@ -2665,9 +2675,10 @@ updateCamera(dt);
         get selectedCar(){return selectedCar;},
         selectCar(id){if(!VEHICLES.some(v=>v.id===id))throw Error("Selected vehicle unavailable");selectedCar=id;},
         get telemetry(){return telemetry;},
+        get headlightsEnabled(){return !!effects?.headlightsEnabled;},
         get engineLabel(){return parkingAnimation?(parked?"PARKING...":"STARTING..."):parked?"START ENGINE":"STOP ENGINE";},
         actionDisabled(action){return !active || (action==="engine-toggle"&&(loading||!!parkingAnimation||!!race?.online)) || (["camera","reset"].includes(action)&&parked) || (action==="reset"&&!!race?.online);},
-        performAction(action){if(this.actionDisabled(action))return;({camera:toggleCamera,recover:recoverTrack,reset,"engine-toggle":toggleEngine})[action]?.();},
+        performAction(action){if(this.actionDisabled(action))return;({camera:toggleCamera,recover:recoverTrack,reset,"engine-toggle":toggleEngine,lights:toggleLights})[action]?.();},
         applyNetworkImpact(dv, yaw){
             if(!active||!body||race?.locked||!race?.online)return;
             if(parked) leaveParking();
@@ -2691,7 +2702,7 @@ updateCamera(dt);
         get snapshot(){
             if(!active||!vehicle||!body||!controller)return null;
             const v=body.linvel();
-            return {p:[body.translation().x,body.translation().y,body.translation().z],q:[body.rotation().x,body.rotation().y,body.rotation().z,body.rotation().w],v:[v.x,v.y,v.z],size:vehicle.size.toArray(),steer:steering,spin:Array.from({length:4},(_,i)=>controller.wheelRotation(i)||0),flags:parked?[false,false,false]:[pressed("KeyW","ArrowUp"),pressed("KeyS","ArrowDown"),pressed("Space")],contacts:Array.from({length:4},(_,i)=>{if(!controller.wheelIsInContact(i))return null;const p=controller.wheelContactPoint(i),n=controller.wheelContactNormal(i);return p&&n?[p.x,p.y,p.z,n.x,n.y,n.z]:null;})};
+            return {p:[body.translation().x,body.translation().y,body.translation().z],q:[body.rotation().x,body.rotation().y,body.rotation().z,body.rotation().w],v:[v.x,v.y,v.z],size:vehicle.size.toArray(),steer:steering,spin:Array.from({length:4},(_,i)=>controller.wheelRotation(i)||0),headlights:!!effects?.headlightsEnabled,flags:parked?[false,false,false]:[pressed("KeyW","ArrowUp"),pressed("KeyS","ArrowDown"),pressed("Space")],contacts:Array.from({length:4},(_,i)=>{if(!controller.wheelIsInContact(i))return null;const p=controller.wheelContactPoint(i),n=controller.wheelContactNormal(i);return p&&n?[p.x,p.y,p.z,n.x,n.y,n.z]:null;})};
         },
         get position() {
             return vehicle?.root.position;

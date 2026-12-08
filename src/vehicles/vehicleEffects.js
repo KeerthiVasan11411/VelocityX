@@ -434,25 +434,431 @@ export function createVehicleEffects(scene, vehicle) {
 
     });
 
+    // VX_VEHICLE_LIGHTS_V1
+
+    let headlightsEnabled = false;
     let braking = false;
 
+    const frontWhite = new THREE.MeshBasicMaterial({
+        color: 0xfff5e4,
+        toneMapped: false,
+        side: THREE.DoubleSide
+    });
+
+    const frontLights = [];
+
+    // VX_HEADLIGHT_ORIGIN_V2
+    vehicle.root.updateWorldMatrix(true, true);
+
+    const frontLampVertices = [];
+    const lampA = new THREE.Vector3();
+    const lampB = new THREE.Vector3();
+    const lampC = new THREE.Vector3();
+    const lampPositions = [
+        new THREE.Box3(),
+        new THREE.Box3()
+    ];
+
+    const point = new THREE.Vector3();
+    const transform = new THREE.Matrix4();
+
+    vehicle.model.traverse(object => {
+
+        if (!object.isMesh || !object.geometry) return;
+
+        const original = object.material;
+        const materials = [].concat(original);
+        const position = object.geometry.attributes.position;
+        const index = object.geometry.index;
+
+        if (!position) return;
+
+        transform.multiplyMatrices(
+            inverseRoot,
+            object.matrixWorld
+        );
+
+        const groups = object.geometry.groups.length
+            ? object.geometry.groups
+            : [{
+                start: 0,
+                count: index ? index.count : position.count,
+                materialIndex: 0
+            }];
+
+        let frontFound = false;
+        let rearFound = false;
+
+        for (const part of groups) {
+
+            const material = materials[part.materialIndex || 0];
+
+            if (material?.name?.toLowerCase() === "led") {
+
+                for (
+                    let j = part.start;
+                    j + 2 < part.start + part.count;
+                    j += 3
+                ) {
+                    lampA.fromBufferAttribute(
+                        position, index ? index.getX(j) : j
+                    ).applyMatrix4(transform);
+
+                    lampB.fromBufferAttribute(
+                        position, index ? index.getX(j + 1) : j + 1
+                    ).applyMatrix4(transform);
+
+                    lampC.fromBufferAttribute(
+                        position, index ? index.getX(j + 2) : j + 2
+                    ).applyMatrix4(transform);
+
+                    const frontZ = vehicle.size.z * 0.20;
+
+                    if (
+                        lampA.z > frontZ &&
+                        lampB.z > frontZ &&
+                        lampC.z > frontZ
+                    ) {
+                        frontLampVertices.push(
+                            lampA.x, lampA.y, lampA.z,
+                            lampB.x, lampB.y, lampB.z,
+                            lampC.x, lampC.y, lampC.z
+                        );
+                    }
+                }
+            }
+
+            if (material?.name?.toLowerCase() !== "led") {
+                continue;
+            }
+
+            for (
+                let i = part.start;
+                i < part.start + part.count;
+                i++
+            ) {
+                point.fromBufferAttribute(
+                    position,
+                    index ? index.getX(i) : i
+                ).applyMatrix4(transform);
+
+                if (point.z > vehicle.size.z * 0.20) {
+
+                    lampPositions[point.x < 0 ? 0 : 1]
+                        .expandByPoint(point);
+
+                    frontFound = true;
+
+                } else {
+                    rearFound = true;
+                }
+            }
+        }
+
+        // Do not illuminate shared front/rear LED meshes.
+        if (frontFound && !rearFound) {
+            frontLights.push(object);
+        }
+    });
+
+    const beams = new THREE.Group();
+    beams.name = "VelocityX Headlights";
+
+    // VX_VOLUMETRIC_HEADLIGHTS_V3
+
+    const beamLength = 24;
+    const beamRadius = 2.8;
+
+    const beamGeometry = new THREE.CylinderGeometry(
+        0.075,
+        beamRadius,
+        beamLength,
+        48,
+        1,
+        true
+    );
+
+    beamGeometry.translate(0, -beamLength / 2, 0);
+    beamGeometry.rotateX(-Math.PI / 2);
+
+    const beamMaterial = new THREE.ShaderMaterial({
+
+        uniforms: {
+            uColor: {
+                value: new THREE.Color(0xfff3df)
+            },
+            uLength: {
+                value: beamLength
+            },
+            uOpacity: {
+                value: 0.18
+            }
+        },
+
+        vertexShader: `
+            varying vec3 vPosition;
+            varying vec3 vNormal;
+            varying vec3 vView;
+
+            void main() {
+
+                vPosition = position;
+
+                vec4 mvPosition =
+                    modelViewMatrix * vec4(position, 1.0);
+
+                vNormal = normalize(normalMatrix * normal);
+                vView = -mvPosition.xyz;
+
+                gl_Position =
+                    projectionMatrix * mvPosition;
+            }
+        `,
+
+        fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uLength;
+            uniform float uOpacity;
+
+            varying vec3 vPosition;
+            varying vec3 vNormal;
+            varying vec3 vView;
+
+            void main() {
+
+                float distanceAlong = clamp(
+                    vPosition.z / uLength,
+                    0.0,
+                    1.0
+                );
+
+                float distanceFade = pow(
+                    1.0 - distanceAlong,
+                    2.2
+                );
+
+                float startFade = smoothstep(
+                    0.0,
+                    0.015,
+                    distanceAlong
+                );
+
+                float edgeFade = pow(
+                    abs(dot(
+                        normalize(vNormal),
+                        normalize(vView)
+                    )),
+                    1.6
+                );
+
+                float alpha =
+                    uOpacity *
+                    distanceFade *
+                    startFade *
+                    edgeFade;
+
+                gl_FragColor = vec4(uColor, alpha);
+            }
+        `,
+
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+
+    });
+
+    vehicle.root.add(beams);
+
+    const frontLampGeometry = new THREE.BufferGeometry();
+
+    frontLampGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(frontLampVertices, 3)
+    );
+
+    frontLampGeometry.computeBoundingSphere();
+
+    const frontLampMaterial = new THREE.MeshBasicMaterial({
+        color: 0xfff5e4,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+    });
+
+    const frontLampGlow = new THREE.Mesh(
+        frontLampGeometry,
+        frontLampMaterial
+    );
+
+    frontLampGlow.name = "VelocityX Front LED Glow";
+    frontLampGlow.castShadow = false;
+    frontLampGlow.receiveShadow = false;
+
+    beams.add(frontLampGlow);
+
+    for (let i = 0; i < 2; i++) {
+
+        const side = i === 0 ? -1 : 1;
+
+        const position = lampPositions[i].isEmpty()
+            ? new THREE.Vector3(
+                side * vehicle.size.x * 0.36,
+                vehicle.size.y * 0.42,
+                vehicle.size.z * 0.48
+            )
+            : lampPositions[i].getCenter(
+                new THREE.Vector3()
+            );
+
+        position.z += 0.12;
+
+        const light = new THREE.SpotLight(
+            0xfff3df,
+            180,
+            95,
+            Math.PI / 12,
+            0.95,
+            1.2
+        );
+
+        light.position.copy(position);
+        light.castShadow = false;
+
+        light.target.position.set(
+            position.x + side * 0.7,
+            Math.max(0, position.y - 0.65),
+            position.z + 35
+        );
+
+        beams.add(light, light.target);
+
+        const visibleBeam = new THREE.Mesh(
+            beamGeometry,
+            beamMaterial
+        );
+
+        visibleBeam.name =
+            "VelocityX Volumetric Headlight " + i;
+
+        visibleBeam.position.copy(position);
+
+        const beamDirection = light.target.position
+            .clone()
+            .sub(position)
+            .normalize();
+
+        visibleBeam.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 0, 1),
+            beamDirection
+        );
+
+        visibleBeam.castShadow = false;
+        visibleBeam.receiveShadow = false;
+
+        beams.add(visibleBeam);
+    }
+
+    beams.visible = false;
+
+    const lightEntries = new Map();
+
+    for (const entry of brakeLights) {
+        lightEntries.set(entry.object, {
+            original: entry.original,
+            illuminated: entry.illuminated
+        });
+    }
+
+    for (const object of frontLights) {
+        if (!lightEntries.has(object)) {
+            lightEntries.set(object, {
+                original: object.material,
+                illuminated: object.material
+            });
+        }
+    }
+
+    function refreshLights() {
+
+        const rearEnabled = braking || headlightsEnabled;
+
+        rearLED.color.setHex(
+            braking ? 0xff0905 : 0x8a0804
+        );
+
+        rearLens.color.setHex(
+            braking ? 0xff160b : 0x68100a
+        );
+
+        for (const material of illuminatedMaterials.values()) {
+
+            material.color.setHex(
+                braking ? 0xff0804 : 0x781008
+            );
+
+            material.emissive?.setHex(
+                braking ? 0xff0804 : 0x781008
+            );
+
+            material.emissiveIntensity =
+                braking ? 1.2 : 0.35;
+        }
+
+        for (const [object, entry] of lightEntries) {
+
+            const base = rearEnabled
+                ? entry.illuminated
+                : entry.original;
+
+            if (
+                headlightsEnabled &&
+                frontLights.includes(object)
+            ) {
+
+                const list = [].concat(base).map(material =>
+                    material.name?.toLowerCase() === "led"
+                        ? frontWhite
+                        : material
+                );
+
+                object.material = Array.isArray(base)
+                    ? list
+                    : list[0];
+
+            } else {
+                object.material = base;
+            }
+        }
+
+        beams.visible = headlightsEnabled;
+    }
+
+    function setHeadlights(enabled) {
+
+        enabled = Boolean(enabled);
+
+        if (headlightsEnabled === enabled) return;
+
+        headlightsEnabled = enabled;
+
+        refreshLights();
+    }
+
     function setBrakeLights(enabled) {
+
+        enabled = Boolean(enabled);
 
         if (braking === enabled) return;
 
         braking = enabled;
 
-        for (const entry of brakeLights) {
-
-            entry.object.material = enabled
-                ? entry.illuminated
-                : entry.original;
-
-        }
-
+        refreshLights();
     }
-
-
 
     // ========================================
     // EFFECTS CONTROLLER
@@ -629,6 +1035,7 @@ export function createVehicleEffects(scene, vehicle) {
         reset();
 
         group.visible = false;
+        setHeadlights(false);
 
     }
 
@@ -645,6 +1052,19 @@ export function createVehicleEffects(scene, vehicle) {
         smokeMaterial.dispose();
         smokeTexture.dispose();
 
+        setHeadlights(false);
+        beams.removeFromParent();
+
+        for (const light of beams.children) {
+            if (light.isSpotLight) light.dispose();
+        }
+
+        frontLampGeometry.dispose();
+        frontLampMaterial.dispose();
+        beamGeometry.dispose();
+        beamMaterial.dispose();
+        frontWhite.dispose();
+
         rearLED.dispose();
         rearLens.dispose();
 
@@ -656,7 +1076,13 @@ export function createVehicleEffects(scene, vehicle) {
 
     }
 
-    return { update, reset, hide, dispose };
+    return {
+        update, reset, hide, dispose,
+        setHeadlights,
+        get headlightsEnabled() {
+            return headlightsEnabled;
+        }
+    };
 
 }
 

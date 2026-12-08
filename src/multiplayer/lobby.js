@@ -2,20 +2,31 @@ import "./nightRun.css";
 import {installLobbyAudio} from "../audio/lobbyAudio.js";
 import { installShowroom } from "./showroom.js";
 import { socket } from "./socket.js";
+import { ENVIRONMENTS } from "../environment/environmentConfig.js";
 
 export function installLobby() {
     let room = null;
     let busy = false;
+
+    // VX_LOBBY_WEATHER_V1
+    let selectedWeather = "day";
+
+    const weatherNames = Object.freeze({
+        day: "Day",
+        night: "Night",
+        evening: "Evening",
+        snow: "Snow"
+    });
 
     const panel = document.createElement("section");
     panel.id = "vx-multiplayer";
 
     panel.innerHTML = `
       <div id="vx-showroom"></div>
-      <header><div class="vx-brand">VELOCITY<span>X</span><small>CHAMONIX ALPS</small></div><button id="vx-garage-tab" hidden>GARAGE</button><button id="vx-multi-tab" hidden>MULTIPLAYER</button><div id="vx-connection">Disconnected</div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
+      <header><div class="vx-brand">VELOCITY<span>X</span><small>CHAMONIX ALPS</small></div><button id="vx-garage-tab" hidden>GARAGE</button><button id="vx-multi-tab" hidden>MULTIPLAYER</button><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
         <div id="vx-entry"><small>01 / DRIVER IDENTITY</small><h2>GET ON GRID</h2><label>CALL SIGN<input id="vx-callsign" placeholder="Your racing alias" maxlength="16" autocomplete="off"></label><button id="vx-create">CREATE ROOM</button><label>ROOM CODE<input id="vx-code" placeholder="Six character code" maxlength="6" autocomplete="off"></label><button id="vx-join">JOIN ROOM</button></div>
-        <div id="vx-room" hidden><small>02 / RACE SESSION</small><h2 id="vx-room-code"></h2><p id="vx-count"></p><div id="vx-players"></div><label>LAPS <select id="vx-laps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="vx-ready">READY</button><button id="vx-start">START RACE</button><button id="vx-leave">LEAVE ROOM</button></div>
+        <div id="vx-room" hidden><small>02 / RACE SESSION</small><h2 id="vx-room-code"></h2><p id="vx-count"></p><div id="vx-players"></div><label>LAPS <select id="vx-laps"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><button id="vx-room-weather" type="button">WEATHER: DAY</button><button id="vx-ready">READY</button><button id="vx-start">START RACE</button><button id="vx-leave">LEAVE ROOM</button></div>
         <p id="vx-message" role="status"></p>
       </aside>`;
     const style=document.createElement("style");
@@ -238,9 +249,280 @@ document.head.appendChild(style);
 
     const $ = id => document.getElementById(id);
 
+    const weatherDialog = document.createElement("dialog");
+
+    weatherDialog.id = "vx-weather-dialog";
+    weatherDialog.setAttribute(
+        "aria-labelledby",
+        "vx-weather-title"
+    );
+
+    weatherDialog.innerHTML = `
+        <div class="vx-weather-heading">
+            <small>VELOCITYX / CHAMONIX ALPS</small>
+            <h2 id="vx-weather-title">WEATHER</h2>
+            <p>Select your driving environment</p>
+        </div>
+
+        <div class="vx-weather-grid">
+            <button type="button" data-weather="day">
+                <span class="vx-weather-symbol">&#9728;</span>
+                <strong>DAY</strong>
+                <small>Clear daylight</small>
+            </button>
+
+            <button type="button" data-weather="night">
+                <span class="vx-weather-symbol">&#9789;</span>
+                <strong>NIGHT</strong>
+                <small>Dark surroundings</small>
+            </button>
+
+            <button type="button" data-weather="evening">
+                <span class="vx-weather-symbol">&#9728;</span>
+                <strong>EVENING</strong>
+                <small>Golden sunset</small>
+            </button>
+
+            <button type="button" data-weather="snow">
+                <span class="vx-weather-symbol">&#10052;</span>
+                <strong>SNOW</strong>
+                <small>Heavy snowfall</small>
+            </button>
+        </div>
+
+        <p class="vx-weather-note">
+            Weather is locked once driving begins.
+        </p>
+
+        <button type="button" data-weather-close>
+            BACK
+        </button>
+    `;
+
+    panel.appendChild(weatherDialog);
+
+    const weatherStyle = document.createElement("style");
+
+    weatherStyle.textContent = `
+        #vx-weather-dialog {
+            width:min(510px,90vw);
+            max-height:88dvh;
+            overflow:auto;
+            box-sizing:border-box;
+            padding:clamp(12px,3vw,26px);
+            background:linear-gradient(145deg,#301727,#110e1a);
+            border:1px solid #94405d;
+            border-top:3px solid #ff5275;
+            color:#fff5f6;
+            font:14px Orbitron Variable,sans-serif;
+            box-shadow:0 20px 80px #0009;
+        }
+
+        #vx-weather-dialog::backdrop {
+            background:#090711c9;
+            backdrop-filter:blur(5px);
+        }
+
+        #vx-weather-dialog h2 {
+            font-size:clamp(20px,4vw,32px);
+            margin:8px 0;
+        }
+
+        .vx-weather-heading small {
+            color:#ff91ab;
+            letter-spacing:.15em;
+            font-size:10px;
+        }
+
+        .vx-weather-heading p,
+        .vx-weather-note {
+            font-size:11px;
+            color:#c9b9c6;
+        }
+
+        .vx-weather-grid {
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:10px;
+            margin:16px 0;
+        }
+
+        #vx-weather-dialog [data-weather] {
+            display:grid;
+            justify-items:center;
+            gap:6px;
+            padding:14px 8px;
+            min-width:0;
+            background:#211d2b;
+            border:1px solid #ffffff26;
+            border-radius:3px;
+        }
+
+        #vx-weather-dialog [data-weather].active {
+            border-color:#ff5275;
+            background:#492336;
+            box-shadow:inset 0 0 18px #ff52751a;
+        }
+
+        .vx-weather-symbol {
+            font:34px/1 Arial,sans-serif;
+            color:#ffd074;
+        }
+
+        [data-weather="night"] .vx-weather-symbol {
+            color:#a9baff;
+        }
+
+        [data-weather="evening"] .vx-weather-symbol {
+            color:#ff935a;
+        }
+
+        [data-weather="snow"] .vx-weather-symbol {
+            color:#c4eaff;
+        }
+
+        #vx-weather-dialog [data-weather] small {
+            font-size:10px;
+            color:#c9b9c6;
+        }
+
+        #vx-weather-dialog [data-weather-close] {
+            width:100%;
+            min-height:36px;
+        }
+
+        #vx-multiplayer #vx-weather {
+            white-space:nowrap;
+            font-size:11px;
+        }
+
+        @media (any-pointer:coarse) and (orientation:landscape) {
+            #vx-weather-dialog {
+                width:min(600px,90vw);
+                max-height:90dvh;
+                padding:12px;
+            }
+
+            .vx-weather-grid {
+                grid-template-columns:repeat(4,minmax(0,1fr));
+                gap:6px;
+                margin:8px 0;
+            }
+
+            #vx-weather-dialog [data-weather] {
+                padding:8px 4px;
+            }
+
+            .vx-weather-symbol {
+                font-size:25px;
+            }
+
+            #vx-weather-dialog h2 {
+                font-size:20px;
+                margin:4px 0;
+            }
+
+            #vx-weather-dialog [data-weather] strong {
+                font-size:11px;
+            }
+
+            #vx-multiplayer #vx-weather {
+                font-size:9px;
+                padding:5px 6px;
+            }
+        }
+    `;
+
+    document.head.appendChild(weatherStyle);
+
+    function canChangeWeather() {
+        if (panel.hidden || departing || busy) {
+            return false;
+        }
+
+        if (!room) return true;
+
+        return socket.connected &&
+            room.hostId === socket.id &&
+            room.status === "waiting";
+    }
+
+    function currentWeather() {
+        const mode = room ? room.weather : selectedWeather;
+
+        return Object.hasOwn(ENVIRONMENTS, mode)
+            ? mode
+            : "day";
+    }
+
+    function renderWeather() {
+        const mode = currentWeather();
+        const label = "WEATHER: " +
+            weatherNames[mode].toUpperCase();
+
+        $("vx-weather").textContent = label;
+        $("vx-room-weather").textContent = label;
+
+        $("vx-weather").hidden =
+            panel.dataset.screen !== "garage";
+
+        $("vx-weather").disabled = !canChangeWeather();
+        $("vx-room-weather").disabled = !canChangeWeather();
+
+        for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
+            const active = button.dataset.weather === mode;
+
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+            button.disabled = !canChangeWeather();
+        }
+
+        if (weatherDialog.open && !canChangeWeather()) {
+            weatherDialog.close();
+        }
+    }
+
+    function openWeather() {
+        if (!canChangeWeather()) return;
+
+        renderWeather();
+
+        if (!weatherDialog.open) {
+            weatherDialog.showModal();
+        }
+    }
+
+    $("vx-weather").onclick = openWeather;
+    $("vx-room-weather").onclick = openWeather;
+
+    weatherDialog.querySelector(
+        "[data-weather-close]"
+    ).onclick = () => weatherDialog.close();
+
+    for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
+        button.onclick = () => {
+            const mode = button.dataset.weather;
+
+            if (!canChangeWeather()) return;
+            if (!Object.hasOwn(ENVIRONMENTS, mode)) return;
+
+            weatherDialog.close();
+
+            if (room) {
+                request("room:setWeather", {
+                    weather: mode
+                });
+            } else {
+                selectedWeather = mode;
+                render();
+            }
+        };
+    }
+
     function screen(mode){
       $("vx-console").hidden=mode!=="multi";
       panel.dataset.screen=mode;
+      $("vx-weather").hidden=mode!=="garage";
       for(const id of ["vx-garage-tab","vx-multi-tab"]) $(id).hidden=false;
     }
     $("vx-garage-tab").onclick=()=>screen("garage");
@@ -258,6 +540,7 @@ document.head.appendChild(style);
     }
 
     function render() {
+        renderWeather();
         const me=room?.players.find(p=>p.id===socket.id);
         showroom.setState({selected:me?.car??selected,locked:busy||!!me?.ready||!!room&&room.status!=="waiting",visible:!panel.hidden});
         $("vx-entry").hidden = !!room;
@@ -352,7 +635,7 @@ document.head.appendChild(style);
         ++revealToken;loading.hidden=false;
         loading.querySelector("[data-race-info]").textContent="FREE RIDE / "+showroom.name(selected);
         loading.querySelector("[data-loading-text]").textContent="Preparing your vehicle...";
-        window.dispatchEvent(new CustomEvent("vx:free-drive",{detail:{car:selected,done(ok){departing=false;if(ok){panel.hidden=true;document.body.classList.add("vx-free-active");}else message("Unable to start vehicle. Please retry.");render();requestAnimationFrame(()=>requestAnimationFrame(()=>revealWorld()));}}}));
+        window.dispatchEvent(new CustomEvent("vx:free-drive",{detail:{car:selected,weather:selectedWeather,done(ok){departing=false;if(ok){panel.hidden=true;document.body.classList.add("vx-free-active");}else message("Unable to start vehicle. Please retry.");render();requestAnimationFrame(()=>requestAnimationFrame(()=>revealWorld()));}}}));
     };
     socket.on("connect", () => {
         $("vx-connection").textContent = "Server connected";
@@ -385,7 +668,8 @@ document.head.appendChild(style);
         request("room:create", {
             callSign: $("vx-callsign").value.trim(),
             car: selected,
-            laps: 3
+            laps: 3,
+            weather: selectedWeather
         });
     };
 

@@ -5,6 +5,29 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, f) =>
     a.map((v, i) => v + (b[i] - v) * f);
 
+// VX_MULTIPLAYER_SMOOTHNESS_V3
+
+function snapshotInterval(current, previous) {
+
+    if (
+        Number.isFinite(current.captured) &&
+        Number.isFinite(previous.captured)
+    ) {
+        const interval =
+            current.captured - previous.captured;
+
+        if (interval > 0 && interval <= 750) {
+            return interval;
+        }
+    }
+
+    return clamp(
+        current.sent - previous.sent,
+        1,
+        750
+    );
+}
+
 export function receiveSnapshot(p, d, now) {
     const previous = p.buffer.at(-1);
 
@@ -17,19 +40,40 @@ export function receiveSnapshot(p, d, now) {
 
     if (previous) {
         const arrivalGap = now - p.received;
-        const serverGap = Math.max(1, d.sent - previous.d.sent);
+        const serverGap = snapshotInterval(d, previous.d);
+
+        const sequenceGap = Math.max(
+            1,
+            d.seq - previous.d.seq
+        );
+
+        const packetInterval = clamp(
+            serverGap / sequenceGap,
+            8,
+            100
+        );
+
+        p.sourceInterval = p.sourceInterval === undefined
+            ? packetInterval
+            : p.sourceInterval +
+                0.05 * (packetInterval - p.sourceInterval);
 
         const variation = Math.abs(arrivalGap - serverGap);
 
         p.jitter += 0.1 * (variation - p.jitter);
 
         const desiredDelay = clamp(
-            100 + p.jitter * 3,
-            100,
-            250
+            Math.max(
+                50,
+                (p.sourceInterval || 16.67) * 3
+            ) + p.jitter * 3,
+            50,
+            150
         );
 
-        const gain = desiredDelay > p.delay ? 0.15 : 0.025;
+        const gain =
+            desiredDelay > p.delay ? 0.12 : 0.015;
+
         p.delay += gain * (desiredDelay - p.delay);
 
         const distance = Math.hypot(
@@ -54,16 +98,23 @@ export function receiveSnapshot(p, d, now) {
     let t = now;
 
     if (last) {
-        const interval = clamp(d.sent - last.d.sent, 1, 750);
+
+        const interval = snapshotInterval(d, last.d);
 
         const predicted = last.t + interval;
 
+        // Correct clock drift gradually without
+        // compressing snapshots into arrival bursts.
+
+        const correction = clamp(
+            (now - predicted) * 0.015,
+            -0.35,
+            0.35
+        );
+
         t = Math.max(
             last.t + 1,
-            Math.min(
-                now,
-                predicted + clamp(now - predicted, -5, 5)
-            )
+            predicted + correction
         );
     }
 
@@ -117,19 +168,32 @@ export function sampleSnapshot(p, now, dt) {
 
     const desired = now - p.delay;
 
-    if (p.playback === undefined) {
+    if (
+        p.playback === undefined ||
+        p.lastPlaybackTime === undefined ||
+        now - p.lastPlaybackTime > 750
+    ) {
         p.playback = desired;
     } else {
-        const advance = Math.max(0, dt * 1000);
 
-        const error = desired - p.playback;
-
-        p.playback += clamp(
-            error,
-            advance * 0.5,
-            advance * 1.5
+        const advance = Math.max(
+            0,
+            now - p.lastPlaybackTime
         );
+
+        const error =
+            desired - (p.playback + advance);
+
+        const rate = clamp(
+            1 + error / 500,
+            0.94,
+            1.06
+        );
+
+        p.playback += advance * rate;
     }
+
+    p.lastPlaybackTime = now;
 
     const target = p.playback;
 
@@ -217,6 +281,55 @@ export function reconcilePose(p, pose, dt) {
         .fromArray(pose.q)
         .normalize();
 
+    if (p.mode === "INTERP") {
+
+        // Normal interpolation already provides
+        // a continuous position and rotation.
+        // Only decay residual prediction error.
+
+        if (!p.renderPosition || !p.lastTarget) {
+
+            p.renderPosition = target.clone();
+            p.renderRotation = rotation.clone();
+            p.lastTarget = target.clone();
+
+        } else {
+
+            const offset = p.renderPosition
+                .clone()
+                .sub(p.lastTarget);
+
+            if (offset.length() > 12 ||
+                p.renderPosition.distanceTo(target) > 15) {
+
+                p.renderPosition.copy(target);
+
+            } else {
+
+                offset.multiplyScalar(
+                    Math.exp(-12 * Math.max(0, dt))
+                );
+
+                p.renderPosition
+                    .copy(target)
+                    .add(offset);
+            }
+
+            p.renderRotation.slerp(
+                rotation,
+                1 - Math.exp(-45 * Math.max(0, dt))
+            );
+
+            p.lastTarget.copy(target);
+        }
+
+        return {
+            ...pose,
+            p: p.renderPosition.toArray(),
+            q: p.renderRotation.toArray()
+        };
+    }
+
     if (!p.renderPosition) {
         p.renderPosition = target.clone();
         p.renderRotation = rotation.clone();
@@ -240,14 +353,14 @@ export function reconcilePose(p, pose, dt) {
             const error = p.renderPosition.distanceTo(target);
 
             const gain = 1 - Math.exp(
-                -clamp(10 + error * 2, 10, 25) * dt
+                -clamp(18 + error * 3, 18, 40) * dt
             );
 
             p.renderPosition.lerp(target, gain);
 
             p.renderRotation.slerp(
                 rotation,
-                1 - Math.exp(-20 * dt)
+                1 - Math.exp(-35 * dt)
             );
         }
 

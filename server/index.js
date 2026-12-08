@@ -1,6 +1,7 @@
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 import { installRaceEvents, abortRace, departRace } from "./raceEvents.js";
 import express from "express";
+import { ENVIRONMENTS } from "../src/environment/environmentConfig.js";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { randomInt } from "node:crypto";
@@ -47,11 +48,17 @@ function validLaps(value) {
         value >= 1 && value <= 5;
 }
 
+function validWeather(value) {
+    return typeof value === "string" &&
+        Object.hasOwn(ENVIRONMENTS, value);
+}
+
 function publicRoom(room) {
     return {
         code: room.code,
         hostId: room.hostId,
         laps: room.laps,
+        weather: room.weather,
         status: room.status,
         maxPlayers: MAX_PLAYERS,
         players: [...room.players.values()]
@@ -127,6 +134,15 @@ io.on("connection", socket => {
 
         const laps = data.laps ?? 3;
 
+        const weather = data.weather ?? "day";
+
+        if (!validWeather(weather)) {
+            return ack({
+                ok: false,
+                error: "Invalid weather selection."
+            });
+        }
+
         if (!validLaps(laps)) {
             return ack({
                 ok: false,
@@ -142,6 +158,7 @@ io.on("connection", socket => {
             code,
             hostId: socket.id,
             laps,
+            weather,
             status: "waiting",
             players: new Map()
         };
@@ -284,6 +301,45 @@ io.on("connection", socket => {
         broadcastRoom(room);
 
         ack({ ok: true });
+    });
+
+    socket.on("room:setWeather", (data, ack) => {
+
+        if (typeof ack !== "function") return;
+
+        const room = getRoom(socket);
+
+        if (!room || room.hostId !== socket.id) {
+            return ack({
+                ok: false,
+                error: "Only the host can change weather."
+            });
+        }
+
+        if (room.status !== "waiting") {
+            return ack({
+                ok: false,
+                error: "Weather is locked during the race."
+            });
+        }
+
+        if (!validWeather(data?.weather)) {
+            return ack({
+                ok: false,
+                error: "Invalid weather selection."
+            });
+        }
+
+        if (room.weather !== data.weather) {
+            room.weather = data.weather;
+            clearReady(room);
+            broadcastRoom(room);
+        }
+
+        ack({
+            ok: true,
+            room: publicRoom(room)
+        });
     });
 
     socket.on("room:ready", (data, ack) => {

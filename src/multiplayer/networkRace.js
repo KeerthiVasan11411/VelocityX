@@ -7,9 +7,12 @@ import {
 import {createVehicleEffects} from "../vehicles/vehicleEffects.js";
 import {socket} from "./socket.js";
 import {loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js";
-export function installNetworkRace({scene,driving,race}){
+export function installNetworkRace({scene,driving,race,environment}){
  let session=null,offset=0,finished=false,boardElapsed=0,rows=[],seq=0;
  let ping=null,probeAt=0,probePending=false,lastSend=0;
+
+ // VX_MULTIPLAYER_SMOOTHNESS_V3
+ let lastDiagnosticsUpdate=-Infinity;
  const diagnostics=document.createElement("div");diagnostics.style.cssText="position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px Orbitron Variable, sans-serif;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";diagnostics.hidden=true;document.body.append(diagnostics);
  function sample(p,now,dt){return sampleSnapshot(p,now,dt);}
  const board=document.createElement("section");board.id="vx-live-standings";board.hidden=true;document.body.append(board);const css=document.createElement("style");css.textContent=`#vx-live-standings {
@@ -107,7 +110,7 @@ body.vx-menu-open #vx-live-standings {
  socket.on("race:standings",d=>{if(session?.id===d.id&&Array.isArray(d.rows)){rows=d.rows;renderBoard();}});const peers=new Map();
  const notice=document.createElement("div");notice.style.cssText="position:fixed;left:12px;top:45%;z-index:90;background:#151b23cc;color:#ffbf80;padding:6px;pointer-events:none;font:12px Orbitron Variable, sans-serif";notice.hidden=true;document.body.append(notice);let noticeTimer;
  const status=document.createElement("div");status.style.cssText="position:fixed;top:55px;left:50%;transform:translateX(-50%);z-index:90;background:#101923e8;color:white;padding:10px;border-radius:8px;white-space:pre-line;pointer-events:none";status.hidden=true;document.body.append(status);
- function validPose(d){const vec=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);return !!d&&vec(d.p,3)&&vec(d.q,4)&&vec(d.v,3)&&vec(d.spin,4)&&Number.isFinite(d.steer)&&Array.isArray(d.flags)&&d.flags.length===3&&Array.isArray(d.contacts)&&d.contacts.length===4&&d.contacts.every(c=>c===null||vec(c,6));}
+ function validPose(d){const vec=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);return !!d&&vec(d.p,3)&&vec(d.q,4)&&vec(d.v,3)&&vec(d.spin,4)&&Number.isFinite(d.steer)&&Array.isArray(d.flags)&&d.flags.length===3&&(d.headlights===undefined||typeof d.headlights==="boolean")&&Array.isArray(d.contacts)&&d.contacts.length===4&&d.contacts.every(c=>c===null||vec(c,6));}
  function decorate(car,name){
   const canvas=document.createElement("canvas");canvas.width=512;canvas.height=96;
   const ctx=canvas.getContext("2d");ctx.fillStyle="#101923e8";ctx.fillRect(0,0,512,96);ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#ffffff";ctx.fillText(name,256,48,480);
@@ -120,8 +123,8 @@ body.vx-menu-open #vx-live-standings {
 
  }
  function cleanup(reason){notice.hidden=true;board.hidden=true;expanded=false;rows=[];session=null;diagnostics.hidden=true;for(const p of peers.values())removePeer(p);peers.clear();race.endOnline();driving.stop();status.hidden=false;status.textContent=reason;}
- socket.on("race:prepare",async d=>{results.hidden=true;session=d;seq=0;lastSend=0;ping=null;finished=false;rows=[];boardElapsed=0;status.hidden=false;status.textContent="Loading multiplayer race...";try{if(d.protocol!==4)throw Error("Incompatible race protocol: "+String(d.protocol));const me=d.players.find(p=>p.id===socket.id);driving.selectCar(me.car);race.prepare(me.slot,d.laps);await driving.start(true);if(session!==d){driving.stop();return;}if(!driving.active)throw Error("Vehicle unavailable");const t=Date.now();await new Promise(resolve=>socket.timeout(3000).emit("race:clock",(err,server)=>{if(!err)offset=server-(t+Date.now())/2;resolve();}));if(session===d)socket.emit("race:loaded",{id:d.id,car:driving.selectedCar});}catch(e){socket.emit("race:cancel");cleanup(e.message);}});
- socket.on("race:go",d=>{if(session?.id!==d.id)return;const current=session;race.launch(d.startAt-offset);status.textContent="Multiplayer race | "+session.laps+" laps";for(const p of session.players){if(p.id===socket.id)continue;const peer={p:new T.Vector3(),q:new T.Quaternion(),seen:false,car:null,buffer:[],delay:120,jitter:0,lastSeq:-1};peers.set(p.id,peer);loadVehicle(d.cars[p.id]).then(car=>{if(session!==current||peers.get(p.id)!==peer){disposeVehicle(car);return;}peer.car=car;car.root.visible=false;scene.add(car.root);peer.visual=decorate(car,p.callSign);peer.effects=createVehicleEffects(scene,car);}).catch(console.error);}});
+ socket.on("race:prepare",async d=>{results.hidden=true;session=d;seq=0;lastSend=0;ping=null;finished=false;rows=[];boardElapsed=0;status.hidden=false;status.textContent="Loading multiplayer race...";try{if(d.protocol!==4)throw Error("Incompatible race protocol: "+String(d.protocol));const me=d.players.find(p=>p.id===socket.id);driving.selectCar(me.car);race.prepare(me.slot,d.laps);environment.setMode(d.weather??"day");await driving.start(true);if(session!==d){driving.stop();return;}if(!driving.active)throw Error("Vehicle unavailable");const t=Date.now();await new Promise(resolve=>socket.timeout(3000).emit("race:clock",(err,server)=>{if(!err)offset=server-(t+Date.now())/2;resolve();}));if(session===d)socket.emit("race:loaded",{id:d.id,car:driving.selectedCar});}catch(e){socket.emit("race:cancel");cleanup(e.message);}});
+ socket.on("race:go",d=>{if(session?.id!==d.id)return;const current=session;race.launch(d.startAt-offset);status.textContent="Multiplayer race | "+session.laps+" laps";for(const p of session.players){if(p.id===socket.id)continue;const peer={p:new T.Vector3(),q:new T.Quaternion(),seen:false,car:null,buffer:[],delay:65,jitter:0,lastSeq:-1};peers.set(p.id,peer);loadVehicle(d.cars[p.id]).then(car=>{if(session!==current||peers.get(p.id)!==peer){disposeVehicle(car);return;}peer.car=car;car.root.visible=false;scene.add(car.root);peer.visual=decorate(car,p.callSign);peer.effects=createVehicleEffects(scene,car);}).catch(console.error);}});
  socket.on("race:pose:v3",d=>{const p=peers.get(d.id);if(!p||!validPose(d)||!Number.isSafeInteger(d.seq)||d.seq<=p.lastSeq||!Number.isFinite(d.sent))return;
  receiveSnapshot(p,d,performance.now());});
  socket.on("race:impact",d=>{if(!session||d?.id!==session.id||!Array.isArray(d.dv)||d.dv.length!==2||!d.dv.every(Number.isFinite)||Math.hypot(...d.dv)>7.001||!Number.isFinite(d.yaw)||Math.abs(d.yaw)>2.5)return;driving.applyNetworkImpact(d.dv,d.yaw);});
@@ -159,6 +162,8 @@ body.vx-menu-open #vx-live-standings {
  socket.on("race:results",d=>{if(session?.id!==d.id)return;showResults(d);if(d.complete){cleanup("");status.hidden=true;}});
  return {get audioStates(){return [...peers].filter(([id,p])=>p.car&&p.seen&&p.state&&performance.now()-p.received<300).map(([key,p])=>({key,id:p.car.config.id,position:p.car.root.position.toArray(),speed:Math.hypot(p.state.v[0],p.state.v[2])*3.6,throttle:p.state.flags[0],running:true}));},update(dt){if(!session)return;const now=performance.now();
  if(now-probeAt>2000&&!probePending){probeAt=now;probePending=true;socket.timeout(3000).emit("race:clock",(err)=>{probePending=false;ping=err?null:Math.round(performance.now()-now);});}
+ if(now-lastDiagnosticsUpdate>=250){
+ lastDiagnosticsUpdate=now;
  diagnostics.hidden=false;diagnostics.style.color=ping===null?"#aaaaaa":ping<=60?"#4ade80":ping<=120?"#facc15":"#ff5252";
 const measured=[...peers.values()].filter(p=>p.seen);
 const avg=key=>measured.length
@@ -175,11 +180,13 @@ diagnostics.textContent=
     `${ping??"--"} ms | J ${avg("jitter").toFixed(0)} ms | `+
     `${avg("hz").toFixed(1)} Hz | B ${avg("delay").toFixed(0)} ms | `+
     `Gap ${gaps.toFixed(1)}% | ${transport}`;
+ }
  for(const [id,p] of peers){if(!p.car||!p.seen)continue;const root=p.car.root;const age=now-p.received;
  if(age>3000){
     driving.removeOpponent(id);
     root.visible=false;
     updateVisual(p,null);
+    p.effects?.setHeadlights(false);
     p.effects?.reset();
     p.renderPosition=null;
     p.playback=undefined;
@@ -199,7 +206,8 @@ const s=reconcilePose(p,sampled,dt);
  for(let i=0;i<4;i++){const w=p.car.wheels[i];yaw.setFromAxisAngle(Y,i<2?s.steer:0);roll.setFromAxisAngle(X,w.right?-s.spin[i]:s.spin[i]);w.object.quaternion.copy(yaw).multiply(w.baseQuaternion).multiply(roll);}
  const v=new T.Vector3(...s.v),f=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
  const c=s.contacts;const adapter={wheelIsInContact:i=>!!c[i],wheelContactPoint:i=>c[i]?{x:c[i][0],y:c[i][1],z:c[i][2]}:null,wheelContactNormal:i=>c[i]?{x:c[i][3],y:c[i][4],z:c[i][5]}:null};
+ p.effects?.setHeadlights(s.headlights===true);
  p.effects?.update(dt,{controller:adapter,velocity:v,speed:Math.hypot(v.x,v.z)*3.6,signedSpeed:v.dot(f),accelerate:s.flags[0],brake:s.flags[1],handbrake:s.flags[2]});
- }else p.effects?.reset();}boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}if(now-lastSend>=50){
-    lastSend=now-((now-lastSend)%50);const pose=driving.snapshot;if(pose)socket.volatile.emit("race:pose:v3",{id:session.id,seq:seq++,...pose});}if(race.finished&&!finished){finished=true;socket.emit("race:finish",{id:session.id,progress:race.standings});}}};
+ }else p.effects?.reset();}boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}if(now-lastSend>=1000/60){
+    lastSend=now-((now-lastSend)%(1000/60));const pose=driving.snapshot;if(pose)socket.volatile.emit("race:pose:v3",{id:session.id,seq:seq++,captured:performance.now(),...pose});}if(race.finished&&!finished){finished=true;socket.emit("race:finish",{id:session.id,progress:race.standings});}}};
 }
