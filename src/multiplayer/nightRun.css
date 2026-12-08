@@ -67,3 +67,271 @@
 #vx-multiplayer[data-screen="multi"] #vx-free {
     display: none;
 }
+
+
+/* VX_MOBILE_LAYOUT_START */
+
+@media (any-pointer: coarse) and (orientation: landscape) {
+
+    #vx-multiplayer[data-screen]:not([hidden]) {
+        --safe-left: max(12px, env(safe-area-inset-left));
+        --safe-right: max(12px, env(safe-area-inset-right));
+        --safe-bottom: max(8px, env(safe-area-inset-bottom));
+        --header-height: 46px;
+
+        position: fixed !important;
+        inset: 0 !important;
+
+        width: var(--vx-w, 100vw) !important;
+        height: var(--vx-h, 100dvh) !important;
+
+        display: block !important;
+        overflow: hidden !important;
+
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    /* Header */
+
+    #vx-multiplayer[data-screen] > header {
+        position: absolute !important;
+        inset: 0 0 auto !important;
+
+        height: var(--header-height) !important;
+        min-height: 0 !important;
+
+        display: flex !important;
+        align-items: center;
+        flex-wrap: nowrap !important;
+
+        gap: clamp(4px, 1vw, 10px) !important;
+
+        padding: 4px var(--safe-right)
+                 4px var(--safe-left) !important;
+    }
+
+    #vx-multiplayer[data-screen] .vx-brand {
+        font-size: clamp(15px, 2.8vw, 25px);
+        margin: 0;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    #vx-multiplayer[data-screen] header button {
+        padding: 5px 8px;
+        font-size: clamp(9px, 1.5vw, 12px);
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    #vx-multiplayer[data-screen] #vx-connection {
+        margin-left: auto;
+        font-size: clamp(8px, 1.2vw, 11px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+
+    #vx-lobby-audio summary {
+        height: 30px !important;
+        padding: 0 8px !important;
+        font-size: 10px !important;
+    }
+
+    /* Existing 3D showroom */
+
+    #vx-multiplayer[data-screen] #vx-showroom {
+        position: absolute !important;
+        inset: 0 !important;
+
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-view] {
+        position: absolute !important;
+        inset: 0 !important;
+
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+    }
+
+    /* Night Run title */
+
+    #vx-multiplayer[data-screen] .vx-night-title {
+        left: var(--safe-left) !important;
+        top: calc(var(--header-height) + 8px) !important;
+    }
+
+    #vx-multiplayer[data-screen] .vx-night-title small {
+        font-size: clamp(7px, 1.2vw, 11px);
+    }
+
+    #vx-multiplayer[data-screen] .vx-night-title h1 {
+        font-size: clamp(25px, 5.2vw, 46px);
+    }
+
+    /* Bottom-left specifications */
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-info] {
+        position: absolute !important;
+
+        left: var(--safe-left) !important;
+        top: auto !important;
+        bottom: var(--safe-bottom) !important;
+
+        width: 25% !important;
+        margin: 0 !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-spec] {
+        display: block !important;
+        padding: 0 !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-stat] {
+        margin: 0 !important;
+        padding: clamp(3px, 1.5dvh, 7px) 0 !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-stat] span {
+        font-size: clamp(8px, 1.35vw, 12px);
+        flex-wrap: nowrap;
+        gap: 4px;
+    }
+
+    /* Lower-centre vehicle name */
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-name] {
+        position: absolute !important;
+
+        left: 50% !important;
+        top: auto !important;
+        bottom: var(--safe-bottom) !important;
+
+        transform: translateX(-50%) !important;
+
+        width: max-content !important;
+        max-width: 43% !important;
+
+        margin: 0 !important;
+        font-size: clamp(12px, 2.8vw, 24px) !important;
+        line-height: 1.1;
+        text-align: center;
+        text-transform: none;
+    }
+
+    #vx-showroom [data-name]::after {
+        margin: 5px auto 0 !important;
+        height: 3px;
+    }
+
+    /* Symmetrical vehicle arrows */
+
+    #vx-multiplayer[data-screen] #vx-showroom
+    :is([data-prev], [data-next]) {
+        position: absolute !important;
+        top: 49% !important;
+
+        width: 46px !important;
+        height: 44px !important;
+
+        min-width: 0 !important;
+        min-height: 0 !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-prev] {
+        left: 17% !important;
+    }
+
+    #vx-multiplayer[data-screen] #vx-showroom [data-next] {
+        left: 83% !important;
+    }
+
+    /* Bottom-right Free Ride button */
+
+    #vx-multiplayer[data-screen] #vx-free {
+        position: absolute !important;
+
+        top: auto !important;
+        left: auto !important;
+        right: var(--safe-right) !important;
+        bottom: var(--safe-bottom) !important;
+
+        width: 23% !important;
+        min-width: 0 !important;
+        height: clamp(38px, 13dvh, 58px) !important;
+
+        margin: 0 !important;
+        padding: 6px !important;
+
+        font-size: clamp(12px, 2.4vw, 20px) !important;
+    }
+
+    /* Existing multiplayer interface */
+
+    #vx-multiplayer[data-screen="multi"] #vx-console {
+        position: absolute !important;
+
+        left: var(--safe-left) !important;
+        right: auto !important;
+        top: calc(var(--header-height) + 8px) !important;
+        bottom: var(--safe-bottom) !important;
+
+        width: min(320px, 44vw) !important;
+        max-height: none !important;
+
+        margin: 0 !important;
+        padding: 10px !important;
+
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
+    #vx-entry,
+    #vx-room {
+        gap: 5px !important;
+    }
+
+    #vx-console h2 {
+        font-size: 17px !important;
+        margin: 3px 0 !important;
+    }
+
+    #vx-console label {
+        margin: 3px 0 !important;
+    }
+
+    #vx-console input,
+    #vx-console button {
+        min-height: 32px !important;
+        padding: 5px !important;
+        margin: 3px 0 !important;
+    }
+
+    #vx-console input {
+        font-size: 16px !important;
+    }
+
+    #vx-multiplayer[data-screen="multi"] #vx-free,
+    #vx-multiplayer[data-screen="multi"] #vx-showroom
+    :is([data-prev], [data-next], [data-name],
+        [data-info], .vx-night-title) {
+        display: none !important;
+    }
+
+    #vx-footer {
+        display: none !important;
+    }
+}
+
+/* VX_MOBILE_LAYOUT_END */

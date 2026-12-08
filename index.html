@@ -36,24 +36,62 @@ body > canvas{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!import
 #vx-multiplayer input{font-size:16px!important}
 }
 @media (any-pointer:coarse) and (orientation:landscape){
-#vx-multiplayer:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)!important;grid-template-rows:44px minmax(0,1fr)!important;gap:8px!important;padding:max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;overflow:hidden!important}
-#vx-multiplayer header{grid-column:1/-1;grid-row:1;min-height:0!important;flex-wrap:nowrap!important;padding:0!important;gap:8px!important}
-#vx-showroom{grid-column:1;grid-row:2;min-height:0!important;padding:8px!important;overflow:auto!important}
-#vx-showroom [data-view]{flex:1 0 70px!important;min-height:70px!important;height:auto!important}
-#vx-showroom [data-name]{font-size:16px!important;margin:2px 0!important}
-#vx-showroom [data-spec]{padding:2px 0!important;gap:5px!important}
-#vx-showroom [data-stat] i{margin-top:3px!important}
-#vx-showroom [data-actions]{padding-top:3px!important;gap:4px!important}
-#vx-showroom [data-actions] button{min-height:36px!important;padding:5px 8px!important}
-#vx-free{grid-column:2;grid-row:2;height:36px!important;min-height:36px!important;margin:0!important;font-size:14px!important}
-#vx-console{grid-column:2;grid-row:2;margin:42px 0 0!important;width:auto!important;min-height:0!important;padding:8px!important;overflow:auto!important;gap:4px!important}
+#vx-multiplayer[data-screen]:not([hidden]){display:block!important;padding:0!important;overflow:hidden!important}
+#vx-multiplayer[data-screen] header{position:absolute;inset:0 0 auto;height:auto;min-height:44px!important;gap:5px!important;flex-wrap:nowrap!important;padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))!important}
+#vx-multiplayer[data-screen] header button{padding:5px 8px;font-size:11px;white-space:nowrap}
+#vx-multiplayer[data-screen] .vx-brand{font-size:clamp(14px,3vw,23px);margin-right:0}
+#vx-multiplayer[data-screen] #vx-connection{margin-left:auto;font-size:9px}
+#vx-multiplayer[data-screen] #vx-showroom{padding:0!important;overflow:hidden!important;min-height:0!important}
+#vx-multiplayer[data-screen] #vx-showroom [data-view]{inset:44px 0 0;height:calc(100% - 44px)!important;min-height:0!important}
+#vx-showroom .vx-night-title{left:max(4%,env(safe-area-inset-left));top:18%}
+#vx-showroom .vx-night-title small{font-size:clamp(6px,1.15vw,9px)}
+#vx-showroom .vx-night-title h1{font-size:clamp(24px,5.2vw,48px)}
+#vx-multiplayer[data-screen] #vx-showroom [data-info]{left:max(4%,env(safe-area-inset-left));top:43%;width:21%}
+#vx-multiplayer[data-screen] #vx-showroom [data-stat]{margin:0;padding:5px 0}
+#vx-multiplayer[data-screen] #vx-showroom [data-stat] span{font-size:clamp(8px,1.35vw,12px)}
+#vx-multiplayer[data-screen] #vx-showroom [data-name]{left:52%;bottom:max(7px,env(safe-area-inset-bottom));max-width:48%;font-size:clamp(12px,2.25vw,19px);text-transform:none}
+#vx-multiplayer[data-screen] #vx-showroom [data-name]::after{margin-top:4px;height:2px}
+#vx-multiplayer[data-screen] #vx-showroom :is([data-prev],[data-next]){top:52%;width:44px;height:44px}
+#vx-multiplayer[data-screen] #vx-showroom [data-prev]{left:28%}
+#vx-multiplayer[data-screen] #vx-showroom [data-next]{left:91%}
+#vx-multiplayer[data-screen] #vx-free{right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));min-width:0;padding:6px 9px;font-size:11px!important}
+#vx-multiplayer[data-screen="multi"] #vx-free,
+#vx-multiplayer[data-screen="multi"] #vx-showroom :is([data-prev],[data-next],[data-name],[data-info],.vx-night-title){display:none}
+#vx-multiplayer[data-screen="multi"] #vx-console{position:absolute;grid-area:auto;left:max(8px,env(safe-area-inset-left));right:auto;top:52px;bottom:auto;width:min(300px,45vw);max-height:calc(100% - 64px - env(safe-area-inset-bottom));margin:0!important;padding:9px!important;overflow:auto}
 #vx-entry,#vx-room{gap:4px!important}
-#vx-console h2{font-size:17px!important;margin:2px 0!important}
+#vx-console h2{font-size:16px!important;margin:2px 0!important}
 #vx-console label{margin:2px 0!important}
-#vx-console input,#vx-console button{min-height:34px!important;margin:2px 0!important;padding:5px!important}
+#vx-console input,#vx-console button{min-height:30px!important;margin:2px 0!important;padding:5px!important}
 #vx-console::after,#vx-footer{display:none!important}
 }
+@media (any-pointer:coarse) and (orientation:landscape){
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-view]{height:calc(100% - 80px)!important}
 
+html,body{width:100%!important;height:100%!important;min-height:100%!important;background:#120d19!important}
+body{inset:0!important}
+body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important}
+#vx-multiplayer:not([hidden]),#vx-loading,#vx-final-results,#vx-motorsport{inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important}
+#vx-multiplayer[data-screen="garage"] #vx-showroom{height:100dvh!important;min-height:100dvh!important}
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-view]{inset:0!important;height:100dvh!important;min-height:100dvh!important}
+}
+@media (any-pointer:coarse) and (orientation:landscape) {
+#vx-multiplayer[data-screen="garage"] #vx-showroom .vx-night-title{top:clamp(49px,16%,78px)}
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-info]{top:auto;bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));width:26%}
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-name]{left:51%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));max-width:39%;font-size:clamp(14px,3vw,29px)}
+#vx-multiplayer[data-screen="garage"] #vx-showroom :is([data-prev],[data-next]){top:48%}
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-prev]{left:17%}
+#vx-multiplayer[data-screen="garage"] #vx-showroom [data-next]{left:83%}
+#vx-multiplayer[data-screen="garage"] #vx-free{width:23%;height:clamp(36px,15dvh,72px);font-size:clamp(13px,2.4vw,23px)!important}
+}
+#vx-mobile-gate{box-sizing:border-box;width:min(390px,88vw);max-height:88dvh;border:1px solid #94405d;border-top:3px solid #ff5275;border-radius:0;background:linear-gradient(145deg,#301727,#110e1a 70%);color:#fff5f6;padding:clamp(16px,5vh,30px);text-align:center;font:15px system-ui;box-shadow:0 20px 80px #0009}
+#vx-mobile-gate::backdrop{background:radial-gradient(ellipse at 50% 38%,#432137,#0d0a13 75%)}
+#vx-mobile-gate .vx-gate-brand{color:#ff91ab;font:800 11px system-ui;letter-spacing:.24em}
+#vx-mobile-gate h2{margin:12px 0 6px;font:italic 950 clamp(25px,7vw,38px)/1 system-ui;letter-spacing:-.04em;text-transform:uppercase}
+#vx-mobile-gate p{margin:0;color:#e1cdda}
+#vx-mobile-gate button{margin-top:14px;padding:10px 22px;color:#170810;background:#ff5275;border:0;border-radius:2px;font-weight:850}
+.vx-phone{display:block;width:30px;height:49px;border:2px solid #ff91ab;border-radius:6px;margin:22px auto;box-shadow:0 0 18px #ff527577;transform:rotate(-32deg)}
+.vx-phone::after{content:"";display:block;width:9px;height:2px;margin:4px auto;background:#ff91ab}
+@media (orientation:landscape){.vx-phone{display:none}}
 @media(any-pointer:coarse){
 #vx-motorsport .vx-instrument{--dial:clamp(100px,36dvh,160px);width:var(--dial)!important;height:var(--dial)!important;left:50%!important;right:auto!important;bottom:max(4px,env(safe-area-inset-bottom))!important;transform:translateX(-50%);background:radial-gradient(ellipse,#101820aa,transparent 72%)!important;border-radius:50%}
 #vx-motorsport .vx-instrument>svg{display:block!important}
@@ -67,21 +105,14 @@ body > canvas{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!import
 }
 @media(any-pointer:coarse) and (orientation:portrait){#vx-motorsport .vx-instrument{bottom:135px!important}}
 @media(any-pointer:coarse) and (orientation:landscape) and (max-width:700px){#drive-touch button{width:clamp(40px,10vw,64px)!important;height:clamp(40px,10vw,64px)!important}#drive-touch button[data-key=Space]{width:38px!important;height:38px!important}#drive-touch button[data-key=KeyS]{width:42px!important;height:64px!important}#drive-touch button[data-key=KeyW]{width:44px!important;height:88px!important}#drive-touch>div{gap:4px!important}}
-@media(any-pointer:coarse){html:not(:fullscreen) #vass-startup .vass-progress::after{content:"TAP SCREEN FOR FULLSCREEN";display:block;margin-top:12px;font-size:12px;letter-spacing:1px}}
+
 </style>
 <script>
 (()=>{
  const root=document.documentElement;
  function fit(){const v=window.visualViewport;root.style.setProperty('--vx-w',Math.round(v?.width||innerWidth)+'px');root.style.setProperty('--vx-h',Math.round(v?.height||innerHeight)+'px');}
  fit();window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);document.addEventListener('fullscreenchange',fit);
- let pending=false;
- document.addEventListener('click',e=>{
- if(!matchMedia('(any-pointer:coarse)').matches||document.fullscreenElement)return;
- if(e.target.closest?.('input,textarea,select'))return;
- const request=root.requestFullscreen||root.webkitRequestFullscreen;
- if(!request||pending)return;pending=true;
- try{Promise.resolve(request.call(root)).then(()=>{fit();if(document.fullscreenElement&&screen.orientation?.lock)return screen.orientation.lock('landscape');}).catch(()=>{}).finally(()=>{pending=false;});}catch{pending=false;}
- },true);
+
 })();
 </script>
 <style id="vx-mobile-hud-refinement">
@@ -127,7 +158,124 @@ body > canvas{width:var(--vx-w,100vw)!important;height:var(--vx-h,100dvh)!import
     }
 }
 </style>
+<style id="vx-mobile-landscape-fill">
+@media (any-pointer: coarse) and (orientation: landscape) {
+  html, body { width:100%!important; height:100%!important; min-height:100%!important; overflow:hidden!important; background:#120d19!important; }
+  body { inset:0!important; }
+  body > canvas { position:fixed!important; inset:0!important; width:100vw!important; height:100dvh!important; }
+  #vx-multiplayer:not([hidden]), #vx-loading, #vx-final-results, #vx-motorsport { inset:0!important; width:100vw!important; height:100dvh!important; min-height:100dvh!important; }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom,
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-view] { height:100dvh!important; min-height:100dvh!important; }
+}
+</style>
 </head><body>
+<dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
+    <div class="vx-gate-brand">VELOCITYX / NIGHT RUN</div>
+
+    <span class="vx-phone" aria-hidden="true"></span>
+
+    <h2 id="vx-mobile-title">TURN TO LANDSCAPE</h2>
+
+    <p>Rotate your phone sideways to play.</p>
+</dialog>
+
+<script>
+(() => {
+    const gate = document.getElementById("vx-mobile-gate");
+
+    const mobile = matchMedia("(any-pointer: coarse)");
+    const landscape = matchMedia("(orientation: landscape)");
+
+    let fullscreenAttempted = false;
+    let pending = false;
+
+    function updateOrientation() {
+        if (!mobile.matches || landscape.matches) {
+            if (gate.open) gate.close();
+            return;
+        }
+
+        if (!gate.open) {
+            gate.showModal();
+        }
+    }
+
+    async function activateFullscreen(event) {
+        if (!event.isTrusted) return;
+        if (!mobile.matches) return;
+        if (fullscreenAttempted || pending) return;
+
+        if (event.target instanceof Element &&
+            event.target.closest("input, textarea, select")) {
+            return;
+        }
+
+        pending = true;
+        fullscreenAttempted = true;
+
+        try {
+            const root = document.documentElement;
+
+            const request =
+                root.requestFullscreen ||
+                root.webkitRequestFullscreen;
+
+            if (
+                request &&
+                !document.fullscreenElement &&
+                !document.webkitFullscreenElement
+            ) {
+                try {
+                    await request.call(root);
+                } catch (error) {
+                    console.warn(
+                        "Fullscreen unavailable:",
+                        error
+                    );
+                }
+            }
+
+            if (screen.orientation?.lock) {
+                try {
+                    await screen.orientation.lock("landscape");
+                } catch (error) {
+                    console.warn(
+                        "Orientation lock unavailable:",
+                        error
+                    );
+                }
+            }
+
+        } finally {
+            pending = false;
+            updateOrientation();
+        }
+    }
+
+    gate.addEventListener("cancel", event => {
+        event.preventDefault();
+    });
+
+    document.addEventListener(
+        "click",
+        activateFullscreen,
+        { capture: true }
+    );
+
+    mobile.addEventListener("change", updateOrientation);
+    landscape.addEventListener("change", updateOrientation);
+
+    window.addEventListener("resize", updateOrientation);
+    window.addEventListener("orientationchange", updateOrientation);
+
+    document.addEventListener(
+        "fullscreenchange",
+        updateOrientation
+    );
+
+    updateOrientation();
+})();
+</script>
 <style>
 #vass-startup{position:fixed;inset:0;z-index:2147483647;background:#090e14 url('/assets/velocityx/vass-startup.webp') center/contain no-repeat;color:#fff;font:15px system-ui;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
 #vass-startup .vass-progress{width:min(48vw,650px);min-width:230px;text-align:center}
