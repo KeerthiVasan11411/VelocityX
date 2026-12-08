@@ -23,7 +23,79 @@ export function createRace(scene, track) {
  // Original map supplies the only visible finish marking.
  function showGate(){marker.visible=next!==0;const g=gs[next];marker.position.copy(g.p);marker.rotation.y=Math.atan2(g.n.x,g.n.z)-Math.PI/2;marker.children[0].position.x=g.lo;marker.children[1].position.x=g.hi;beam.position.x=(g.lo+g.hi)/2;beam.scale.x=g.hi-g.lo;}
  const fmt=s=>Number.isFinite(s)?`${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`:'--';
- function display(p){hud.hidden=state==='idle';if(state==='idle')return;const g=gs[next];hud.textContent=state==='countdown'?`STARTING IN ${Number.isFinite(count)?Math.max(1,Math.ceil(count)):"LOADING"}`:state==='finished'?`FINISHED\nTime ${fmt(clock)}\nBest lap ${fmt(best)}\nPress R to race again`: `LAP ${lap}/${online?.laps??3}  |  ${fmt(clock)}\n${next===0?'FINISH LINE':`CHECKPOINT ${next}/24`}\n${p?Math.round(p.distanceTo(g.p))+' m to gate':''}\nBest lap ${fmt(best)}${invalid?'\nOFF ROUTE / INVALID LAP':wrong>1?'\nWRONG WAY':''}`;}
+ function display(p) {
+     hud.hidden = state === 'idle';
+
+     if (state === 'idle') return;
+
+     const g = gs[next];
+
+     if (state === 'countdown') {
+         hud.innerHTML = `<div class="vx-race-lap">STARTING IN</div>
+             <div class="vx-race-time">${Number.isFinite(count)
+                 ? Math.max(1, Math.ceil(count))
+                 : "LOADING"}</div>`;
+         return;
+     }
+
+     if (state === 'finished') {
+         hud.innerHTML = `<div class="vx-race-lap">FINISHED</div>
+             <div class="vx-race-time">${fmt(clock)}</div>
+             <div class="vx-race-best">BEST ${fmt(best)}</div>
+             <div class="vx-race-checkpoint">PRESS R TO RACE AGAIN</div>`;
+         return;
+     }
+
+     const distance = p
+         ? Math.round(p.distanceTo(g.p)) + ' m'
+         : '--';
+
+     const checkpoint = next === 0
+         ? 'FINISH LINE'
+         : 'CP ' + String(next).padStart(2, '0') + '/24';
+
+     const progress = next === 0
+         ? 100
+         : Math.min(100, Math.max(0, (next - 1) / 24 * 100));
+
+     const warning = invalid
+         ? 'OFF ROUTE / INVALID LAP'
+         : wrong > 1
+             ? 'WRONG WAY'
+             : '';
+
+     if (!hud.querySelector('.vx-race-time') ||
+         !hud.querySelector('.vx-race-progress')) {
+
+         hud.innerHTML = `
+             <div class="vx-race-lap"></div>
+             <div class="vx-race-time"></div>
+             <div class="vx-race-checkpoint"></div>
+             <div class="vx-race-progress"><span></span></div>
+             <div class="vx-race-best"></div>
+             <div class="vx-race-warning" hidden></div>
+         `;
+     }
+
+     const set = (selector, value) => {
+         const el = hud.querySelector(selector);
+         if (el.textContent !== value) el.textContent = value;
+     };
+
+     set('.vx-race-lap',
+         'LAP ' + String(lap).padStart(2, '0') +
+         '/' + String(online?.laps ?? 3).padStart(2, '0'));
+
+     set('.vx-race-time', fmt(clock));
+     set('.vx-race-checkpoint', checkpoint + ' / ' + distance);
+     set('.vx-race-best', 'BEST ' + fmt(best));
+     set('.vx-race-warning', warning);
+
+     hud.querySelector('.vx-race-progress span').style.width =
+         progress + '%';
+
+     hud.querySelector('.vx-race-warning').hidden = !warning;
+ }
  const origin=points.reduce((best,p,i)=>Math.hypot(p[0]-start.p.x,p[1]-start.p.y,p[2]-start.p.z)<Math.hypot(points[best][0]-start.p.x,points[best][1]-start.p.y,points[best][2]-start.p.z)?i:best,0);
  const arc=[0];for(let i=1;i<=points.length;i++){const a=points[(origin+i-1)%points.length],b=points[(origin+i)%points.length];arc.push(arc[i-1]+Math.hypot(...a.map((x,j)=>x-b[j])));}
  const length=arc.at(-1);const boundaries=gs.map((g,j)=>j===0?0:arc[(points.reduce((best,p,i)=>g.p.distanceToSquared(vec(p))<g.p.distanceToSquared(vec(points[best]))?i:best,0)-origin+points.length)%points.length]);

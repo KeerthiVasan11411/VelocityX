@@ -8,7 +8,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from({length:21},(_,i)=>{const a=(140+i*13)*Math.PI/180;return `<line x1="${100+70*Math.cos(a)}" y1="${100+70*Math.sin(a)}" x2="${100+76*Math.cos(a)}" y2="${100+76*Math.sin(a)}" stroke="#ffffff90"/>`}).join("")}</svg><div class="vx-reading"><b id="vx-speed">0</b><small>KM/H</small><strong id="vx-gear">N</strong><small id="vx-distance">0.00 KM</small></div></div>
  <div class="vx-quick" aria-label="Driving controls">${[
  ["camera","Camera",'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>'],
- ["map","World Map",'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
+ ["map","Map",'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
  ["recover","Recover",'<path d="M3 16v-5l3-6h12l3 6v5M3 11h18M5 16v3M19 16v3"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/>'],
  ["engine-toggle","Engine",'<path d="M12 2v10M6 5a9 9 0 1 0 12 0"/>'],
  ["reset","Reset",'<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>'],
@@ -20,7 +20,7 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  body.vx-hud-active #driving-panel,body.vx-hud-active #driving-hud,body.vx-hud-active #vx-toggle,body.vx-hud-active #overview,body.vx-hud-active #status,body.vx-hud-active #perf{display:none!important}
  body.vx-hud-active #status-parent-placeholder{display:none}
  body.vx-hud-active .vx-old-debug{display:none!important}
- body.vx-hud-active .vx-old-race label{display:none!important} body.vx-hud-active .vx-old-race{top:75px!important;background:#101820aa!important}
+ body.vx-hud-active .vx-old-race label{display:none!important}
  body.vx-hud-free .vx-old-race{display:none!important}
  body.vx-menu-open #drive-touch{visibility:hidden!important}
  #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px Orbitron Variable, sans-serif;text-shadow:0 2px 8px #000}
@@ -29,20 +29,15 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
- #vx-pause{position:absolute;right:22px;top:20px;font-size:20px!important;line-height:1}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
  .vx-instrument svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #0008)}
  .vx-reading{position:absolute;inset:48px 0 0;display:flex;align-items:center;flex-direction:column;gap:1px}
  .vx-reading b{font:900 48px/1 Orbitron Variable, sans-serif;font-variant-numeric:tabular-nums}.vx-reading small{font-size:10px;letter-spacing:2px}.vx-reading strong{font-size:27px;color:#ff713a}
- .vx-quick{position:absolute;right:22px;top:76px;display:grid;grid-template-columns:repeat(2,38px);gap:8px;pointer-events:auto}
- #vx-motorsport .vx-quick button{width:38px;height:38px;padding:9px;border-radius:50%;display:grid;place-items:center;background:#101820d9;transition:background .15s,transform .15s}
- #vx-motorsport .vx-quick button:hover{background:#ff713a;transform:scale(1.06)}
  #vx-motorsport .vx-quick button:disabled{opacity:.35;cursor:not-allowed;transform:none}
  .vx-quick svg{width:100%;height:100%;display:block}
  body.vx-menu-open .vx-quick{visibility:hidden}
- @media(pointer:coarse),(max-height:450px){.vx-quick{right:12px;top:65px;grid-template-columns:repeat(3,32px);gap:5px}#vx-motorsport .vx-quick button{width:32px;height:32px;padding:7px}}
  #vx-pause-overlay{position:absolute;inset:0;background:linear-gradient(100deg,#090e16f5,#101820b8);pointer-events:auto;display:grid;place-items:center;animation:vx-menu-in .25s ease}
  #vx-pause-overlay article{width:min(440px,90vw);max-height:90vh;overflow:auto;padding:24px;box-sizing:border-box}
  #vx-pause-overlay header{font:900 28px Orbitron Variable, sans-serif;border-bottom:1px solid #ffffff30;padding-bottom:16px}
@@ -55,98 +50,197 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
  @media(max-height:450px){.vx-instrument{width:130px;height:130px}.vx-reading{inset:30px 0 0}.vx-reading b{font-size:30px}.vx-reading strong{font-size:17px}.vx-minimap{width:90px;height:90px}}
  @media(prefers-reduced-motion:reduce){#vx-motorsport *{animation:none!important}}
 
- /* VX_HORIZONTAL_HUD */
+
+ /* VX_FLOATING_HUD_V1 */
+
  #vx-motorsport .vx-quick {
-     position:absolute;
-     top:18px;
-     right:20px;
-     display:flex;
-     flex-direction:row;
-     flex-wrap:nowrap;
-     align-items:flex-start;
-     gap:18px;
-     padding:0 12px 26px;
+     position: absolute;
+     top: max(12px, env(safe-area-inset-top));
+     right: max(16px, env(safe-area-inset-right));
+     display: flex;
+     align-items: flex-start;
+     justify-content: flex-end;
+     gap: 6px;
+     padding: 0;
+     pointer-events: auto;
  }
 
  #vx-motorsport .vx-quick button {
-     position:relative;
-     inset:auto;
-     width:44px;
-     height:44px;
-     min-width:44px;
-     padding:11px;
-     border-radius:50%;
-     border:1.5px solid #ffffffb0;
-     background:#10151ddd;
-     color:#fff;
-     box-sizing:border-box;
-     overflow:visible;
-     transition:background .15s,border-color .15s;
+     position: relative;
+     inset: auto;
+     display: flex;
+     flex-direction: column;
+     align-items: center;
+     justify-content: flex-start;
+     gap: 4px;
+     width: 52px;
+     min-width: 0;
+     height: 55px;
+     padding: 0;
+     border: 0;
+     border-radius: 0;
+     background: transparent;
+     box-shadow: none;
+     color: white;
+     overflow: visible;
+     transform: none;
  }
 
  #vx-motorsport .vx-quick button svg {
-     width:100%;
-     height:100%;
-     display:block;
+     width: 34px;
+     height: 34px;
+     padding: 7px;
+     box-sizing: border-box;
+     border-radius: 50%;
+     border: 1px solid #ffffff80;
+     background: #101820b8;
+     filter: drop-shadow(0 2px 3px #0008);
  }
 
  #vx-motorsport .vx-icon-label {
-     position:absolute;
-     top:calc(100% + 6px);
-     left:50%;
-     transform:translateX(-50%);
-     font:600 10px/1.2 Orbitron Variable, sans-serif;
-     white-space:nowrap;
-     color:#fff;
-     background:#10151dcc;
-     padding:4px 6px;
-     border-radius:4px;
-     pointer-events:none;
+     position: static;
+     transform: none;
+     padding: 0;
+     background: transparent;
+     color: white;
+     font: 600 9px/1.2 Orbitron Variable, sans-serif;
+     white-space: nowrap;
+     text-shadow: 0 1px 3px black, 0 0 4px black;
+     pointer-events: none;
  }
 
  #vx-motorsport .vx-quick button:hover {
-     background:#303944;
-     color:white;
-     transform:none;
-     border-color:white;
+     background: transparent;
+     color: white;
+     transform: none;
  }
 
- #vx-motorsport .vx-quick #vx-pause {
-     border:2px solid #ef4444;
-     background:#15181f;
+ #vx-motorsport .vx-quick button:hover svg {
+     background: #ff713a;
+     border-color: white;
  }
 
- #vx-motorsport .vx-quick #vx-pause:hover {
-     background:#a82020;
+ #vx-motorsport .vx-quick button:disabled {
+     display: none;
  }
 
- @media(max-width:700px) {
+ #vx-motorsport .vx-quick #vx-pause svg {
+     border-color: #ff8b75;
+ }
+
+ body.vx-hud-active .vx-old-race {
+     position: fixed !important;
+     top: calc(max(12px, env(safe-area-inset-top)) + 63px) !important;
+     right: max(16px, env(safe-area-inset-right)) !important;
+     background: transparent !important;
+     border: 0 !important;
+     padding: 0 !important;
+     box-shadow: none !important;
+     border-radius: 0 !important;
+     text-align: right;
+     pointer-events: none;
+     font-variant-numeric: tabular-nums;
+     text-shadow: 0 1px 3px #000, 0 0 5px #000;
+ }
+
+ body.vx-hud-active .vx-old-race [data-hud] {
+     margin: 0 !important;
+     white-space: normal !important;
+ }
+
+ .vx-race-lap {
+     font-size: 13px;
+     font-weight: 800;
+     letter-spacing: 1px;
+ }
+
+ .vx-race-time {
+     font-size: 28px;
+     line-height: 1.25;
+     font-weight: 900;
+     letter-spacing: -0.5px;
+ }
+
+ .vx-race-checkpoint {
+     font-size: 11px;
+     font-weight: 700;
+     margin-top: 3px;
+ }
+
+ .vx-race-progress {
+     width: 135px;
+     height: 3px;
+     margin: 5px 0 5px auto;
+     background: #ffffff50;
+     box-shadow: 0 1px 3px #0008;
+ }
+
+ .vx-race-progress > span {
+     display: block;
+     height: 100%;
+     background: #ff713a;
+ }
+
+ .vx-race-best {
+     font-size: 10px;
+     font-weight: 600;
+ }
+
+ .vx-race-warning {
+     color: #ffb080;
+     font-size: 12px;
+     font-weight: 900;
+     margin-top: 5px;
+ }
+
+ body.vx-menu-open .vx-old-race {
+     visibility: hidden;
+ }
+
+ @media (any-pointer: coarse), (max-height: 550px) {
      #vx-motorsport .vx-quick {
-         top:12px;
-         right:10px;
-         gap:12px;
-         padding:0 5px 22px;
+         top: max(8px, env(safe-area-inset-top));
+         right: max(10px, env(safe-area-inset-right));
+         gap: 2px;
      }
 
      #vx-motorsport .vx-quick button {
-         width:34px;
-         height:34px;
-         min-width:34px;
-         padding:8px;
+         width: 44px;
+         height: 48px;
+         gap: 2px;
+     }
+
+     #vx-motorsport .vx-quick button svg {
+         width: 30px;
+         height: 30px;
+         padding: 6px;
      }
 
      #vx-motorsport .vx-icon-label {
-         font-size:8px;
-         padding:3px;
+         font-size: 8px;
      }
+
+     body.vx-hud-active .vx-old-race {
+         top: calc(max(8px, env(safe-area-inset-top)) + 53px) !important;
+         right: max(10px, env(safe-area-inset-right)) !important;
+     }
+
+     .vx-race-lap { font-size: 11px; }
+     .vx-race-time { font-size: 22px; }
+     .vx-race-checkpoint { font-size: 9px; }
+     .vx-race-best { font-size: 9px; }
+     .vx-race-progress { width: 110px; }
  }
 
- @media(max-width:540px) {
+ @media (max-width: 540px) and (orientation: portrait) {
      #vx-motorsport .vx-quick {
-         top:72px;
+         top: 75px;
+     }
+
+     body.vx-hud-active .vx-old-race {
+         top: 130px !important;
      }
  }
-
 `;document.head.append(style);
  // Preserve original DOM as the source of speed, gear and distance.
  const debug=$("status")?.parentElement;if(debug&&debug!==document.body&&debug.contains($("overview")))debug.classList.add("vx-old-debug");

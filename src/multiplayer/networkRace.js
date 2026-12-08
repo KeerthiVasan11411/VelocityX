@@ -12,13 +12,94 @@ export function installNetworkRace({scene,driving,race}){
  let ping=null,probeAt=0,probePending=false,lastSend=0;
  const diagnostics=document.createElement("div");diagnostics.style.cssText="position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px Orbitron Variable, sans-serif;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";diagnostics.hidden=true;document.body.append(diagnostics);
  function sample(p,now,dt){return sampleSnapshot(p,now,dt);}
- const board=document.createElement("section");board.id="vx-live-standings";board.hidden=true;document.body.append(board);const css=document.createElement("style");css.textContent=`#vx-live-standings{position:fixed;top:94px;left:12px;width:205px;max-width:32vw;z-index:85;background:#101216bb;color:white;border-left:3px solid #ff713a;padding:6px;font:11px Orbitron Variable, sans-serif;pointer-events:none;font-variant-numeric:tabular-nums}#vx-live-standings[hidden],body.vx-menu-open #vx-live-standings{display:none}#vx-live-standings header{font-weight:800;letter-spacing:1px;margin-bottom:8px}#vx-live-standings .lb-row{display:grid;grid-template-columns:22px 1fr auto;gap:5px;padding:4px;background:#ffffff0a;margin:2px 0}#vx-live-standings .lb-row.me{background:#8a302e}#vx-live-standings .lb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vx-live-standings footer{margin-top:8px;white-space:pre-line} @media(max-height:550px){#vx-live-standings{top:70px;font-size:10px;padding:5px;width:160px;max-height:38vh;overflow:hidden}#vx-live-standings .lb-row{padding:1px}}`;document.head.append(css);
+ const board=document.createElement("section");board.id="vx-live-standings";board.hidden=true;document.body.append(board);const css=document.createElement("style");css.textContent=`#vx-live-standings {
+    position: fixed;
+    top: 94px;
+    left: max(24px, env(safe-area-inset-left));
+    width: 175px;
+    max-width: 30vw;
+    z-index: 85;
+    background: transparent;
+    color: white;
+    border: 0;
+    padding: 0;
+    font: 600 11px Orbitron Variable, sans-serif;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 3px #000, 0 0 5px #000;
+}
+
+#vx-live-standings[hidden],
+body.vx-menu-open #vx-live-standings {
+    display: none;
+}
+
+#vx-live-standings header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-bottom: 5px;
+}
+
+#vx-live-standings header small {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+
+#vx-live-standings header strong {
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 900;
+    color: #ff914d;
+}
+
+#vx-live-standings .lb-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0,1fr) auto;
+    gap: 5px;
+    padding: 2px 0;
+    background: transparent;
+    margin: 0;
+}
+
+#vx-live-standings .lb-row.me {
+    color: #ffb080;
+    font-weight: 900;
+}
+
+#vx-live-standings .lb-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#vx-live-standings footer {
+    margin-top: 5px;
+    font-size: 9px;
+    white-space: pre-line;
+}
+
+@media (any-pointer:coarse), (max-height:550px) {
+    #vx-live-standings {
+        top: 83px;
+        left: max(12px, env(safe-area-inset-left));
+        width: 140px;
+        font-size: 9px;
+        max-height: 30vh;
+        overflow: hidden;
+    }
+
+    #vx-live-standings header strong {
+        font-size: 24px;
+    }
+}`;document.head.append(css);
  const time=s=>Number.isFinite(s)?Math.floor(s/60)+":"+(s%60).toFixed(2).padStart(5,"0"):"--";
  let expanded=false;
  window.addEventListener("keydown",e=>{if(e.code==="Tab"&&session&&!board.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();expanded=true;renderBoard();}});
  window.addEventListener("keyup",e=>{if(e.code==="Tab"&&expanded){expanded=false;renderBoard();}});
  window.addEventListener("blur",()=>{expanded=false;renderBoard();});
- function renderBoard(){if(!session)return;const s=race.standings,rank=rows.findIndex(p=>p.id===socket.id),me=rows[rank];board.hidden=false;board.replaceChildren();const h=document.createElement("header");h.textContent=`P ${rank<0?"--":rank+1}/${session.players.length} | LAP ${s.lap}/${session.laps}`;board.append(h);
+ function renderBoard(){if(!session)return;const s=race.standings,rank=rows.findIndex(p=>p.id===socket.id),me=rows[rank];board.hidden=false;board.replaceChildren();const h=document.createElement("header");const positionLabel=document.createElement("small");positionLabel.textContent="POSITION";const positionValue=document.createElement("strong");positionValue.textContent=`${rank<0?"--":String(rank+1).padStart(2,"0")}/${String(session.players.length).padStart(2,"0")}`;h.append(positionLabel,positionValue);board.append(h);
  const distance=p=>((p.lap-1)+p.progress)*race.circuitLength;
  for(const [i,p] of rows.entries()){if(!expanded&&(rank<0||Math.abs(i-rank)>1))continue;const row=document.createElement("div");row.className="lb-row"+(p.id===socket.id?" me":"");const delta=me?Math.round(Math.abs(distance(p)-distance(me))):0;const gap=p.status!=="RACING"?p.status:p.id===socket.id?"YOU":!me||!p.started||!me.started?"--":`${i<rank?"+":"-"}${delta} m`;for(const [j,value] of [String(i+1),p.name,gap].entries()){const span=document.createElement("span");if(j===1)span.className="lb-name";span.textContent=value;row.append(span);}board.append(row);}
  if(expanded||s.invalid||s.wrong||s.lap===session.laps){const f=document.createElement("footer");f.textContent=(expanded?`LAST ${time(s.lastLap)} | BEST ${time(s.best)}\n`:"")+(s.invalid?"INVALID LAP":s.wrong?"WRONG WAY":s.lap===session.laps?"FINAL LAP":"");board.append(f);}}
