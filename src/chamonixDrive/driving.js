@@ -25,7 +25,6 @@ export function createDrivingSystem({
 
     let physics = null;
     let audioQueue = null, audioCollider = null, audioImpact = null, audioSerial = 0;
-    let audioBrake = 0;
     const opponents = new Map();
     function clearOpponents(){
         for(const p of opponents.values()) physics.world.removeRigidBody(p.body);
@@ -1752,7 +1751,6 @@ function removeCurrentVehicle() {
                 .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
                 .setContactForceEventThreshold(1000), body);
             audioImpact = null;
-            audioBrake = 0;
 
             controller = world.createVehicleController(body);
 
@@ -2466,7 +2464,6 @@ function removeCurrentVehicle() {
                 }
             }
         }
-        audioBrake = driftActive ? .45 : handbrake ? 1 : braking >= 120 ? .65 : 0;
         physics.world.step(audioQueue);
         audioQueue.drainContactForceEvents(event => {
             if (!audioCollider) return;
@@ -2696,7 +2693,24 @@ updateCamera(dt);
             for(let i=0;i<4;i++)if(controller.wheelIsInContact(i))grounded=true;
             return {id:vehicle.config.id,running:!parked,interior:cameraMode==="cockpit",
                 speed,throttle:!parked&&!race?.locked&&(pressed("KeyW","ArrowUp")||pressed("KeyS","ArrowDown")&&speed<8),
-                brake:!parked&&!race?.locked?audioBrake:0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
+                brake: !parked && !race?.locked
+                    ? (
+                        pressed("Space")
+                            ? 1
+                            : (
+                                (
+                                    pressed("KeyS", "ArrowDown") &&
+                                    v.x * f.x + v.z * f.z > 0.8
+                                ) ||
+                                (
+                                    pressed("KeyW", "ArrowUp") &&
+                                    v.x * f.x + v.z * f.z < -0.8
+                                )
+                            )
+                                ? 0.75
+                                : 0
+                    )
+                    : 0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
                 position:[p.x,p.y,p.z],velocity:[v.x,v.y,v.z]};
         },
         get snapshot(){
@@ -2715,4 +2729,3 @@ updateCamera(dt);
     };
 
 }
-

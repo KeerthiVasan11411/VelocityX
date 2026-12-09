@@ -1,4 +1,4 @@
-// VelocityX Audio V3
+// VelocityX Audio V4 - Low latency
 // Recorded vehicle audio using Web Audio API.
 
 const BASE = "/assets/audio/v3/";
@@ -88,13 +88,69 @@ export function createAudioEngine() {
     let failed = false;
     let local = null;
     let road, wind, skid, burnout, gravel;
-    let elapsed = 0;
+
     let lastImpact = 0;
     let lastImpactTime = -Infinity;
     let previousBrake = 0;
     let lastBrakeTime = -Infinity;
 
     const buffers = new Map();
+    const sampleOnsets = new Map();
+
+    const assetRequests = new Map(
+        Object.entries(FILES).map(([key, path]) => [
+            key,
+            fetch(BASE + path)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("Missing audio: " + path);
+                    }
+                    return response.arrayBuffer();
+                })
+                .catch(() => null)
+        ])
+    );
+
+    function findOnset(buffer) {
+
+        const channels = Array.from(
+            { length: buffer.numberOfChannels },
+            (_, i) => buffer.getChannelData(i)
+        );
+
+        const limit = Math.min(
+            buffer.length,
+            Math.floor(buffer.sampleRate * 3)
+        );
+
+        let peak = 0;
+
+        for (const channel of channels) {
+            for (let i = 0; i < limit; i++) {
+                peak = Math.max(peak, Math.abs(channel[i]));
+            }
+        }
+
+        if (peak < 0.001) return 0;
+
+        const threshold = Math.max(
+            0.001,
+            peak * 0.015
+        );
+
+        for (let i = 0; i < limit; i++) {
+            for (const channel of channels) {
+                if (Math.abs(channel[i]) >= threshold) {
+                    return Math.max(
+                        0,
+                        i / buffer.sampleRate - 0.008
+                    );
+                }
+            }
+        }
+
+        return 0;
+    }
     const peers = new Map();
     const oneShots = new Set();
 
@@ -122,7 +178,7 @@ export function createAudioEngine() {
         return node;
     }
 
-    function smooth(param, value, time = 0.08) {
+    function smooth(param, value, time = 0.025) {
         if (!Number.isFinite(value)) return;
 
         param.setTargetAtTime(
@@ -143,30 +199,69 @@ export function createAudioEngine() {
     }
 
     async function loadAssets() {
-        const entries = Object.entries(FILES);
 
-        // Limit concurrent requests and decoding.
-        for (let i = 0; i < entries.length; i += 3) {
+        const priority = [
+            "ignition",
+            "impact",
+            "brake",
+            "hardBrake",
+            "handbrake",
+            "idle",
+            "petrol",
+            "sports",
+            "v8",
+            "electric",
+            "rev",
+            "asphalt",
+            "offroad",
+            "wind",
+            "skid",
+            "burnout",
+            "shutdown",
+            "shift"
+        ];
+
+        for (let i = 0; i < priority.length; i += 4) {
 
             await Promise.all(
-                entries.slice(i, i + 3).map(
-                    async ([key, path]) => {
-                        const response = await fetch(BASE + path);
+                priority.slice(i, i + 4).map(async key => {
+
+                    let data = await assetRequests.get(key);
+
+                    if (!data) {
+                        const response = await fetch(
+                            BASE + FILES[key]
+                        );
 
                         if (!response.ok) {
                             throw new Error(
-                                "Audio asset missing: " + path
+                                "Audio asset missing: " + key
                             );
                         }
 
-                        const data = await response.arrayBuffer();
-
-                        const buffer =
-                            await ctx.decodeAudioData(data);
-
-                        buffers.set(key, buffer);
+                        data = await response.arrayBuffer();
                     }
-                )
+
+                    const buffer =
+                        await ctx.decodeAudioData(data);
+
+                    buffers.set(key, buffer);
+
+                    if ([
+                        "ignition",
+                        "impact",
+                        "brake",
+                        "hardBrake",
+                        "handbrake"
+                    ].includes(key)) {
+                        sampleOnsets.set(
+                            key,
+                            findOnset(buffer)
+                        );
+                    }
+
+                    assetRequests.delete(key);
+                })
             );
         }
     }
@@ -185,7 +280,7 @@ export function createAudioEngine() {
                 return;
             }
 
-            ctx = new AC();
+            ctx = new AC({ latencyHint: "interactive" });
 
             master = gain(volumes.master);
             engines = gain(volumes.engine);
@@ -239,6 +334,8 @@ export function createAudioEngine() {
 
     window.addEventListener("keydown", unlock);
 
+    init();
+
     document.addEventListener("visibilitychange", () => {
         if (!ctx || failed) return;
 
@@ -283,7 +380,7 @@ export function createAudioEngine() {
         smooth(
             layer.source.playbackRate,
             clamp(rate, 0.4, 2.5),
-            0.06
+            0.025
         );
     }
 
@@ -308,12 +405,24 @@ export function createAudioEngine() {
         destination = effects
     ) {
 
-        if (!ready || document.hidden) return;
-        if (oneShots.size >= 12) return;
+        if (!ctx || ctx.state !== "running" || document.hidden) return;
+
+        if (oneShots.size >= 16) {
+            const oldest = oneShots.values().next().value;
+
+            if (oldest) {
+                oneShots.delete(oldest);
+                try { oldest.stop(); } catch {}
+            }
+        }
 
         const buffer = buffers.get(key);
 
         if (!buffer) return;
+
+        if (offset === 0) {
+            offset = sampleOnsets.get(key) || 0;
+        }
 
         offset = clamp(
             offset,
@@ -343,7 +452,7 @@ export function createAudioEngine() {
 
         volume.gain.linearRampToValueAtTime(
             level,
-            now + Math.min(0.02, length / rate / 4)
+            now + Math.min(0.004, length / rate / 4)
         );
 
         volume.gain.setTargetAtTime(
@@ -530,7 +639,7 @@ export function createAudioEngine() {
         );
 
         voice.rpm += (targetRPM - voice.rpm) *
-            (1 - Math.exp(-dt * 6));
+            (1 - Math.exp(-dt * 14));
 
         const rpmRatio = clamp(
             (voice.rpm - p.idle) /
@@ -654,12 +763,7 @@ export function createAudioEngine() {
             ctx.state !== "running"
         ) return;
 
-        elapsed += dt;
-
-        if (elapsed < 0.033) return;
-
-        dt = Math.min(elapsed, 0.15);
-        elapsed = 0;
+        dt = Math.min(dt, 0.05);
 
         initializeLayers();
 
@@ -719,7 +823,10 @@ export function createAudioEngine() {
         setLoop(
             skid,
             grounded
-                ? slip * clamp(speed / 25) * 0.55 * cabin
+                ? Math.max(
+                    slip * 0.55,
+                    brake > 0.1 ? brake * 0.20 : 0
+                ) * clamp(speed / 25) * cabin
                 : 0,
             mix(0.8, 1.2, slip)
         );
@@ -738,40 +845,54 @@ export function createAudioEngine() {
 
         const now = performance.now();
 
-        if (
-            grounded &&
-            speed > 8 &&
-            brake > 0.2 &&
-            brake > previousBrake + 0.15 &&
-            now - lastBrakeTime > 350
-        ) {
-            if (brake >= 0.9) {
-                play(
-                    "handbrake",
-                    0.55 * cabin,
-                    1,
-                    0,
-                    1.4
-                );
-            } else if (speed > 70) {
-                play(
-                    "hardBrake",
-                    0.65 * cabin
-                );
-            } else {
-                play(
-                    "brake",
-                    0.3 * cabin,
-                    1,
-                    0,
-                    0.8
-                );
-            }
+        // VX_AUDIO_V4_BRAKING
 
-            lastBrakeTime = now;
+        const brakingNow =
+            state.running &&
+            speed > 3 &&
+            brake > 0.1;
+
+        const brakeStarted =
+            previousBrake <= 0.1 ||
+            brake > previousBrake + 0.2;
+
+        if (
+            brakingNow &&
+            (
+                brakeStarted &&
+                now - lastBrakeTime > 90 ||
+                now - lastBrakeTime > 850
+            )
+        ) {
+
+            const key =
+                brake >= 0.9
+                    ? "handbrake"
+                    : speed > 70
+                        ? "hardBrake"
+                        : "brake";
+
+            const level =
+                key === "handbrake"
+                    ? 0.95
+                    : key === "hardBrake"
+                        ? 0.9
+                        : 0.8;
+
+            const source = play(
+                key,
+                level * (state.interior ? 0.8 : 1),
+                1,
+                0,
+                0.8
+            );
+
+            if (source) {
+                lastBrakeTime = now;
+            }
         }
 
-        previousBrake = brake;
+        previousBrake = brakingNow ? brake : 0;
 
         const hit = state.impact;
 
@@ -783,7 +904,7 @@ export function createAudioEngine() {
 
             lastImpact = hit.serial;
 
-            if (now - lastImpactTime > 150) {
+            if (now - lastImpactTime > 90) {
 
                 const strength = clamp(
                     hit.strength / 7,
@@ -791,11 +912,11 @@ export function createAudioEngine() {
                     1
                 );
 
-                // Temporary shared collision recording.
+                // Immediate collision audio.
                 play(
                     "impact",
                     mix(0.35, 1.15, strength),
-                    mix(1.15, 0.65, strength)
+                    mix(1.15, 0.9, strength)
                 );
 
                 lastImpactTime = now;
