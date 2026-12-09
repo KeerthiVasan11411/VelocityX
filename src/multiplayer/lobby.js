@@ -523,11 +523,10 @@ document.head.appendChild(style);
       $("vx-console").hidden=mode!=="multi";
       panel.dataset.screen=mode;
       $("vx-weather").hidden=mode!=="garage";
-      for(const id of ["vx-garage-tab","vx-multi-tab"]) $(id).hidden=false;
+      for(const id of ["vx-garage-tab","vx-multi-tab"]) $(id).hidden=false;if(typeof showroom!=="undefined")render();
     }
     $("vx-garage-tab").onclick=()=>screen("garage");
     $("vx-multi-tab").onclick=()=>screen("multi");
-    screen("garage");
     let selected=null;
     let worldReady=false, departing=false;
     window.addEventListener("vx:world-ready",()=>{worldReady=true;render();});
@@ -535,6 +534,7 @@ document.head.appendChild(style);
         if(room)request("room:car",{car},()=>{selected=car;});
         else {selected=car;render();}
     });
+    screen("garage");
     function message(text) {
         $("vx-message").textContent = text;
     }
@@ -542,7 +542,7 @@ document.head.appendChild(style);
     function render() {
         renderWeather();
         const me=room?.players.find(p=>p.id===socket.id);
-        showroom.setState({selected:me?.car??selected,locked:busy||!!me?.ready||!!room&&room.status!=="waiting",visible:!panel.hidden});
+        const resultsOpen=document.getElementById("vx-final-results")?.hidden===false;const hideShowroomOnMobile=panel.dataset.screen==="multi"&&matchMedia("(any-pointer: coarse)").matches;showroom.setState({selected:me?.car??selected,locked:busy||!!me?.ready||!!room&&room.status!=="waiting",visible:!panel.hidden&&!resultsOpen&&!hideShowroomOnMobile});
         $("vx-entry").hidden = !!room;
         $("vx-free").disabled=!!room||!worldReady||!selected||departing; $("vx-free").textContent=departing?"PREPARING":!selected?"SELECT A CAR FIRST":"FREE RIDE";
         $("vx-room").hidden = !room;
@@ -616,6 +616,11 @@ document.head.appendChild(style);
             socket.timeout(5000).emit(event, data, callback);
         }
     }
+
+    window.addEventListener("vx:leave-race", () => {
+        room = null;
+        message("You left the race.");
+    });
 
     window.addEventListener("vx:return-lobby", () => {
         panel.hidden = false;
@@ -696,7 +701,7 @@ document.head.appendChild(style);
     socket.on("race:prepare",d=>{loadingId=d.id;++revealToken;loading.hidden=false;loading.querySelector("[data-race-info]").textContent=d.laps+" LAPS / "+d.players.length+" DRIVERS";panel.hidden=true;render();});
     socket.on("race:go",d=>{if(loadingId!==d.id)return;loading.querySelector("[data-loading-text]").textContent="Grid ready";requestAnimationFrame(()=>requestAnimationFrame(()=>{if(loadingId===d.id)revealWorld();}));});
     socket.on("race:abort",reason=>{hideLoading();panel.hidden=false;message(reason);render();});
-    socket.on("race:results",d=>{if(d.complete){hideLoading();panel.hidden=false;message("Race completed. Ready up for a rematch.");render();}});
+    socket.on("race:results",d=>{if(d.complete){hideLoading();message("Race completed. Ready up for a rematch.");if(document.getElementById("vx-final-results")?.hidden!==false){panel.hidden=false;render();}}});
     socket.on("disconnect",()=>{if(loadingId){hideLoading();panel.hidden=false;render();}});
     $("vx-leave").onclick = () => {
         request("room:leave", undefined, () => {

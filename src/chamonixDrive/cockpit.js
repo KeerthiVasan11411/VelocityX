@@ -331,8 +331,8 @@ export function createCockpitSystem(vehicle, track) {
             "luxury-limousine": 220,
             "boxy-off-roader": 180,
             "muscle-coupe": 280,
-            "retro-city-car": 160,
-            "electric-fastback": 260,
+            "retro-city-car": 150,
+            "electric-fastback": 250,
             "mid-engine-supercar": 320,
             "rear-engine-sports-coupe": 300
         };

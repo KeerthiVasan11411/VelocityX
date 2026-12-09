@@ -1,4 +1,5 @@
 import * as T from "three";
+import {encodePose,decodePose} from "./poseCodec.js";
 import {
     receiveSnapshot,
     sampleSnapshot,
@@ -9,10 +10,128 @@ import {socket} from "./socket.js";
 import {loadVehicle,disposeVehicle} from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({scene,driving,race,environment}){
  let session=null,offset=0,finished=false,boardElapsed=0,rows=[],seq=0;
- let ping=null,probeAt=0,probePending=false,lastSend=0;
+ let lastImpactId=0,lastSentGeneration=-1,lastPoseSignature="",lastPoseImpact=-1; // VX_NETCODE_V4_STAGE2A
+ let ping=null,probeAt=0,probePending=false,lastSend=0,statusTimer=0;
+ const netYaw=new T.Quaternion(),netRoll=new T.Quaternion(),netY=new T.Vector3(0,1,0),netX=new T.Vector3(1,0,0),netVel=new T.Vector3(),netFwd=new T.Vector3();
 
  // VX_MULTIPLAYER_SMOOTHNESS_V3
  let lastDiagnosticsUpdate=-Infinity;
+ // VX_NETCODE_V4_STAGE5
+ const netLab = {
+    rtt: 0,
+    jitter: 0,
+    loss: 0,
+    revision: 0
+ };
+
+ const labProfiles = [
+    [0,0,0],
+    [20,5,0],
+    [50,10,1],
+    [100,20,2],
+    [200,50,5],
+    [300,100,10]
+ ];
+
+ function labSchedule(deliver, valid) {
+    if (!import.meta.env.DEV ||
+        (!netLab.rtt && !netLab.jitter && !netLab.loss)) {
+        if(valid()) deliver();
+        return;
+    }
+
+    if(Math.random()*100 < netLab.loss) return;
+
+    const current = session;
+    const revision = netLab.revision;
+
+    const delay = Math.max(
+        0,
+        netLab.rtt/2 +
+        (Math.random()*2-1)*netLab.jitter
+    );
+
+    setTimeout(()=>{
+        if(session===current &&
+           session &&
+           revision===netLab.revision &&
+           valid()) {
+            deliver();
+        }
+    },delay);
+ }
+
+ if(import.meta.env.DEV) {
+    window.addEventListener("keydown", e=>{
+        if(e.code!=="F9" || e.repeat) return;
+        e.preventDefault();
+
+        const choice = prompt(
+            "VELOCITYX NETWORK LAB\n\n"+
+            "0 - Normal\n"+
+            "1 - Excellent\n"+
+            "2 - Good\n"+
+            "3 - Average\n"+
+            "4 - Poor\n"+
+            "5 - Extreme\n"+
+            "6 - Custom\n\n"+
+            "Select a profile:",
+            "0"
+        );
+
+        if(choice===null || !/^[0-6]$/.test(choice)) return;
+
+        let values;
+
+        if(choice==="6"){
+            const custom=prompt(
+                "Enter RTT, jitter, loss percentage:",
+                "100,20,2"
+            );
+
+            if(custom===null) return;
+
+            values=custom.split(",").map(Number);
+
+            if(values.length!==3 ||
+               !values.every(Number.isFinite) ||
+               values[0]<0 || values[0]>500 ||
+               values[1]<0 || values[1]>150 ||
+               values[2]<0 || values[2]>20) {
+                alert("Invalid network settings.");
+                return;
+            }
+        } else {
+            values=labProfiles[Number(choice)];
+        }
+
+        [netLab.rtt,netLab.jitter,netLab.loss]=values;
+        netLab.revision++;
+
+        console.info("[VelocityX Network Lab]",{
+            addedRTT:netLab.rtt,
+            jitter:netLab.jitter,
+            snapshotLoss:netLab.loss
+        });
+    });
+ }
+
+ // VX_NETCODE_V4_STAGE4C: application payload telemetry, not wire traffic.
+ let txBytes=0,rxBytes=0,txCount=0,rxCount=0,frames=0,correctionSum=0,correctionCount=0,telemetryAt=0;
+ let telemetryLine="Collecting samples...", detailed=false;
+ const telemetryButton=document.createElement("button");
+ telemetryButton.type="button";telemetryButton.textContent="NET";telemetryButton.hidden=true;
+ telemetryButton.style.cssText="position:fixed;right:12px;bottom:28px;z-index:86;background:#101923dd;color:white;border:1px solid #ffffff55;border-radius:5px;padding:5px 9px;font:11px sans-serif";
+ telemetryButton.setAttribute("aria-expanded","false");document.body.append(telemetryButton);
+ const telemetryPanel=document.createElement("pre");telemetryPanel.hidden=true;
+ telemetryPanel.style.cssText="position:fixed;right:12px;bottom:60px;z-index:86;background:#101923e8;color:white;padding:10px;border-radius:6px;font:11px monospace;pointer-events:none;margin:0";
+ document.body.append(telemetryPanel);
+ function toggleTelemetry(){detailed=!detailed;telemetryButton.setAttribute("aria-expanded",String(detailed));telemetryPanel.hidden=!detailed;}
+ telemetryButton.onclick=toggleTelemetry;
+ window.addEventListener("keydown",e=>{if(e.code==="F8"&&!e.repeat&&session&&!telemetryButton.hidden){e.preventDefault();toggleTelemetry();}});
+ function resetTelemetry(){txBytes=rxBytes=txCount=rxCount=frames=correctionSum=correctionCount=0;telemetryAt=performance.now();telemetryLine="Collecting samples...";detailed=false;telemetryButton.hidden=telemetryPanel.hidden=true;telemetryButton.setAttribute("aria-expanded","false");}
+
+ let clockSamples=[];
  const diagnostics=document.createElement("div");diagnostics.style.cssText="position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px Orbitron Variable, sans-serif;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";diagnostics.hidden=true;document.body.append(diagnostics);
  function sample(p,now,dt){return sampleSnapshot(p,now,dt);}
  const board=document.createElement("section");board.id="vx-live-standings";board.hidden=true;document.body.append(board);const css=document.createElement("style");css.textContent=`#vx-live-standings {
@@ -85,7 +204,7 @@ body.vx-menu-open #vx-live-standings {
 
 @media (any-pointer:coarse), (max-height:550px) {
     #vx-live-standings {
-        top: 83px;
+        top: 95px;
         left: max(12px, env(safe-area-inset-left));
         width: 140px;
         font-size: 9px;
@@ -99,7 +218,7 @@ body.vx-menu-open #vx-live-standings {
 }`;document.head.append(css);
  const time=s=>Number.isFinite(s)?Math.floor(s/60)+":"+(s%60).toFixed(2).padStart(5,"0"):"--";
  let expanded=false;
- window.addEventListener("keydown",e=>{if(e.code==="Tab"&&session&&!board.hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();expanded=true;renderBoard();}});
+ window.addEventListener("keydown",e=>{if(e.code==="Tab"&&session&&!board.hidden&&!document.body.classList.contains("vx-menu-open")&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();expanded=true;renderBoard();}});
  window.addEventListener("keyup",e=>{if(e.code==="Tab"&&expanded){expanded=false;renderBoard();}});
  window.addEventListener("blur",()=>{expanded=false;renderBoard();});
  function renderBoard(){if(!session)return;const s=race.standings,rank=rows.findIndex(p=>p.id===socket.id),me=rows[rank];board.hidden=false;board.replaceChildren();const h=document.createElement("header");const positionLabel=document.createElement("small");positionLabel.textContent="POSITION";const positionValue=document.createElement("strong");positionValue.textContent=`${rank<0?"--":String(rank+1).padStart(2,"0")}/${String(session.players.length).padStart(2,"0")}`;h.append(positionLabel,positionValue);board.append(h);
@@ -122,12 +241,44 @@ body.vx-menu-open #vx-live-standings {
  function updateVisual(p,pose){const v=p.visual;if(!v)return;const root=p.car.root;v.label.position.copy(root.position);v.label.position.y+=p.car.size.y+.35;v.label.visible=root.visible;
 
  }
- function cleanup(reason){notice.hidden=true;board.hidden=true;expanded=false;rows=[];session=null;diagnostics.hidden=true;for(const p of peers.values())removePeer(p);peers.clear();race.endOnline();driving.stop();status.hidden=false;status.textContent=reason;}
- socket.on("race:prepare",async d=>{results.hidden=true;session=d;seq=0;lastSend=0;ping=null;finished=false;rows=[];boardElapsed=0;status.hidden=false;status.textContent="Loading multiplayer race...";try{if(d.protocol!==4)throw Error("Incompatible race protocol: "+String(d.protocol));const me=d.players.find(p=>p.id===socket.id);driving.selectCar(me.car);race.prepare(me.slot,d.laps);environment.setMode(d.weather??"day");await driving.start(true);if(session!==d){driving.stop();return;}if(!driving.active)throw Error("Vehicle unavailable");const t=Date.now();await new Promise(resolve=>socket.timeout(3000).emit("race:clock",(err,server)=>{if(!err)offset=server-(t+Date.now())/2;resolve();}));if(session===d)socket.emit("race:loaded",{id:d.id,car:driving.selectedCar});}catch(e){socket.emit("race:cancel");cleanup(e.message);}});
- socket.on("race:go",d=>{if(session?.id!==d.id)return;const current=session;race.launch(d.startAt-offset);status.textContent="Multiplayer race | "+session.laps+" laps";for(const p of session.players){if(p.id===socket.id)continue;const peer={p:new T.Vector3(),q:new T.Quaternion(),seen:false,car:null,buffer:[],delay:65,jitter:0,lastSeq:-1};peers.set(p.id,peer);loadVehicle(d.cars[p.id]).then(car=>{if(session!==current||peers.get(p.id)!==peer){disposeVehicle(car);return;}peer.car=car;car.root.visible=false;scene.add(car.root);peer.visual=decorate(car,p.callSign);peer.effects=createVehicleEffects(scene,car);}).catch(console.error);}});
- socket.on("race:pose:v3",d=>{const p=peers.get(d.id);if(!p||!validPose(d)||!Number.isSafeInteger(d.seq)||d.seq<=p.lastSeq||!Number.isFinite(d.sent))return;
- receiveSnapshot(p,d,performance.now());});
- socket.on("race:impact",d=>{if(!session||d?.id!==session.id||!Array.isArray(d.dv)||d.dv.length!==2||!d.dv.every(Number.isFinite)||Math.hypot(...d.dv)>7.001||!Number.isFinite(d.yaw)||Math.abs(d.yaw)>2.5)return;driving.applyNetworkImpact(d.dv,d.yaw);});
+ function cleanup(reason){clearTimeout(statusTimer);notice.hidden=true;board.hidden=true;expanded=false;rows=[];session=null;offset=0;probePending=false;probeAt=0;diagnostics.hidden=true;resetTelemetry();for(const p of peers.values())removePeer(p);peers.clear();race.endOnline();driving.stop();if(reason){results.hidden=true;status.hidden=false;status.textContent=reason;}else{status.hidden=true;status.textContent="";}}
+ window.addEventListener("vx:free-drive",()=>{status.hidden=true;});
+ window.addEventListener("vx:return-lobby",()=>{status.hidden=true;});
+ window.addEventListener("vx:leave-race",()=>{if(!session)return;socket.emit("room:leave");cleanup("");window.dispatchEvent(new Event("vx:return-lobby"));});
+ async function syncServerClock(){
+  const clockSession=session;
+  let bestRtt=Infinity,bestOffset=0,got=false;
+  for(let i=0;i<4;i++){
+   const t0=performance.timeOrigin+performance.now();
+   const sample=await new Promise(resolve=>socket.timeout(1500).emit("race:clock",(err,server)=>{
+    if(err||!Number.isFinite(server))return resolve(null);
+    const t1=performance.timeOrigin+performance.now();
+    resolve({rtt:t1-t0,offset:server-(t0+t1)/2});
+   }));
+   if(sample&&sample.rtt<bestRtt){bestRtt=sample.rtt;bestOffset=sample.offset;got=true;}
+  }
+  if(got&&session===clockSession){offset=bestOffset;clockSamples=[{rtt:bestRtt,offset:bestOffset}];}
+ }
+ socket.on("race:prepare",async d=>{clearTimeout(statusTimer);results.hidden=true;session=d;resetTelemetry();clockSamples=[];seq=0;lastImpactId=0;lastSentGeneration=-1;lastPoseSignature="";lastPoseImpact=-1;lastSend=0;ping=null;offset=0;probePending=false;probeAt=0;finished=false;rows=[];boardElapsed=0;status.hidden=false;status.textContent="Loading multiplayer race...";try{if(d.protocol!==4)throw Error("Incompatible race protocol: "+String(d.protocol));const me=d.players.find(p=>p.id===socket.id);driving.selectCar(me.car);race.prepare(me.slot,d.laps);environment.setMode(d.weather??"day");await driving.start(true);if(session!==d){driving.stop();return;}if(!driving.active)throw Error("Vehicle unavailable");await syncServerClock();if(session===d)socket.emit("race:loaded",{id:d.id,car:driving.selectedCar});}catch(e){socket.emit("race:cancel");cleanup(e.message);}});
+ socket.on("race:go",d=>{if(session?.id!==d.id)return;const current=session;race.launch(Date.now()+d.startAt-offset-(performance.timeOrigin+performance.now()));status.hidden=false;status.textContent="Multiplayer race | "+session.laps+" laps";clearTimeout(statusTimer);statusTimer=setTimeout(()=>{status.hidden=true;},2200);for(const p of session.players){if(p.id===socket.id)continue;const peer={p:new T.Vector3(),q:new T.Quaternion(),seen:false,car:null,buffer:[],delay:65,jitter:0,lastSeq:-1};peers.set(p.id,peer);loadVehicle(d.cars[p.id]).then(car=>{if(session!==current||peers.get(p.id)!==peer){disposeVehicle(car);return;}peer.car=car;car.root.visible=false;scene.add(car.root);peer.visual=decorate(car,p.callSign);peer.effects=createVehicleEffects(scene,car);}).catch(console.error);}});
+ socket.on("race:pose:v3",d=>{if(d?.packet!==undefined){if(session&&Number.isFinite(d.packet?.byteLength)){rxBytes+=d.packet.byteLength;rxCount++;}const decoded=decodePose(d.packet);if(!decoded)return;d={...decoded,id:d.id};}const p=peers.get(d.id);if(!p||!validPose(d)||!Number.isSafeInteger(d.seq)||d.seq<=p.lastSeq||!Number.isFinite(d.sent))return;
+ if(!Number.isSafeInteger(d.generation)||d.generation<0||(p.generation!==undefined&&d.generation<p.generation))return;
+ if(p.generation!==undefined&&d.generation!==p.generation){driving.removeOpponent(d.id);p.effects?.reset();p.respawnAt=performance.now();}
+ if(!import.meta.env.DEV || p.generation!==d.generation){
+    receiveSnapshot(p,d,performance.now());
+ }else{
+    labSchedule(
+        ()=>{
+            if(d.seq>p.lastSeq){
+                receiveSnapshot(p,d,performance.now());
+            }
+        },
+        ()=>peers.get(d.id)===p &&
+            p.generation===d.generation &&
+            d.seq>p.lastSeq
+    );
+ }}); 
+ socket.on("race:impact",d=>{if(!session||d?.id!==session.id||!Array.isArray(d.dv)||d.dv.length!==2||!d.dv.every(Number.isFinite)||Math.hypot(...d.dv)>7.001||!Number.isFinite(d.yaw)||Math.abs(d.yaw)>2.5)return;if(d.generation!==driving.respawnGeneration)return;if(d.impactId!==undefined){if(!Number.isSafeInteger(d.impactId)||d.impactId<=lastImpactId)return;lastImpactId=d.impactId;}driving.applyNetworkImpact(d.dv,d.yaw);});
  socket.on("race:peer-left",d=>{if(session?.id!==d.id)return;const p=peers.get(d.peer);if(p){removePeer(p);peers.delete(d.peer);}driving.removeOpponent(d.peer);notice.textContent=d.name+" LEFT THE RACE";notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,3000);});
  socket.on("race:abort",reason=>cleanup(reason));socket.on("disconnect",()=>{if(session)cleanup("Disconnected from race.");});
  const results=document.createElement("section");results.id="vx-final-results";results.hidden=true;results.setAttribute("aria-label","Race results");document.body.append(results);
@@ -157,12 +308,21 @@ body.vx-menu-open #vx-live-standings {
   const stats=add("div","",wrap,"stats");for(const [label,value,sub] of [["FINAL POSITION",me.position?String(me.position).padStart(2,"0"):"--","OF "+String(d.results.length).padStart(2,"0")+" DRIVERS"],["RACE TIME",fmt(me.time),"ELAPSED"],["TOP SPEED",Number.isFinite(me.top)?String(Math.round(me.top)):"--","KM/H"]]){const card=add("div","",stats,"stat");add("small",label,card);add("strong",value,card);add("small",sub,card);}
   const list=add("div","",wrap,"classification");add("b",d.complete?"FINAL CLASSIFICATION":"CURRENT CLASSIFICATION",list);const heading=add("div","",list,"result-row heading");for(const x of ["POS","DRIVER","TIME","STATUS"])add("span",x,heading);
   for(const p of d.results){const row=add("div","",list,"result-row"+(p.position===1?" winner":"")+(p.id===socket.id?" self":""));add("strong",p.position?String(p.position).padStart(2,"0"):"--",row);const driver=add("div","",row,"driver");add("b",String(p.name).toUpperCase(),driver);const detail=[p.id===socket.id?"YOU":"",p.status==="DNF"?"Withdrawn":"",Number.isFinite(p.best)?"Best lap "+fmt(p.best):""].filter(Boolean).join(" / ");if(detail)add("small",detail,driver);add("span",fmt(p.time),row);add("span",p.position===1?"WINNER":p.status,row,p.status==="DNF"?"dnf":"");}
-  add("div",!d.complete?"Waiting for remaining drivers...":me.survivor?"Race ended - all opponents withdrawn":"Race ended - final classification confirmed",wrap,"note");const b=add("button","RETURN TO LOBBY",wrap);b.disabled=!d.complete;b.onclick=()=>{results.hidden=true;status.hidden=true;};add("footer","VASS RACING GAMES",wrap);
+  add("div",!d.complete?"Waiting for remaining drivers...":me.survivor?"Race ended - all opponents withdrawn":"Race ended - final classification confirmed",wrap,"note");const b=add("button","RETURN TO LOBBY",wrap);b.disabled=!d.complete;b.onclick=()=>{results.hidden=true;status.hidden=true;window.dispatchEvent(new Event("vx:return-lobby"));};add("footer","VASS RACING GAMES",wrap);
  }
- socket.on("race:results",d=>{if(session?.id!==d.id)return;showResults(d);if(d.complete){cleanup("");status.hidden=true;}});
- return {get audioStates(){return [...peers].filter(([id,p])=>p.car&&p.seen&&p.state&&performance.now()-p.received<300).map(([key,p])=>({key,id:p.car.config.id,position:p.car.root.position.toArray(),speed:Math.hypot(p.state.v[0],p.state.v[2])*3.6,throttle:p.state.flags[0],running:true}));},update(dt){if(!session)return;const now=performance.now();
- if(now-probeAt>2000&&!probePending){probeAt=now;probePending=true;socket.timeout(3000).emit("race:clock",(err)=>{probePending=false;ping=err?null:Math.round(performance.now()-now);});}
+ socket.on("race:results",d=>{if(session?.id!==d.id)return;showResults(d);if(d.complete){cleanup("");}});
+ return {get audioStates(){return [...peers].filter(([id,p])=>p.car&&p.seen&&p.state&&performance.now()-p.received<1200).map(([key,p])=>({key,id:p.car.config.id,position:p.car.root.position.toArray(),speed:Math.hypot(p.state.v[0],p.state.v[2])*3.6,throttle:p.state.flags[0],running:true}));},update(dt){if(!session)return;const now=performance.now();
+ if(now-probeAt>2000&&!probePending){probeAt=now;probePending=true;const probeSession=session;const t0=performance.timeOrigin+now;socket.timeout(3000).emit("race:clock",(err,server)=>{if(session!==probeSession)return;probePending=false;const rtt=performance.now()-now;ping=err?null:Math.round(rtt);if(err||!Number.isFinite(server))return;clockSamples.push({rtt,offset:server-t0-rtt/2});if(clockSamples.length>12)clockSamples.shift();const best=clockSamples.reduce((a,b)=>a.rtt<=b.rtt?a:b);offset+=Math.max(-5,Math.min(5,(best.offset-offset)*0.2));});}
+ frames++;
+ const telemetrySeconds=(now-telemetryAt)/1000;
+ if(telemetrySeconds>=1){
+ telemetryLine=`TX offered ${(txCount/telemetrySeconds).toFixed(1)} Hz | ${(txBytes/telemetrySeconds/1000).toFixed(2)} KB/s\nRX binary ${(rxCount/telemetrySeconds).toFixed(1)} Hz | ${(rxBytes/telemetrySeconds/1000).toFixed(2)} KB/s\nUpdate rate ${(frames/telemetrySeconds).toFixed(1)} Hz\nMean visual correction ${correctionCount?(correctionSum/correctionCount).toFixed(3):"--"} m`;
+ txBytes=rxBytes=txCount=rxCount=frames=correctionSum=correctionCount=0;telemetryAt=now;
+ }
  if(now-lastDiagnosticsUpdate>=250){
+ const menuOpen=document.body.classList.contains("vx-menu-open");
+ telemetryButton.hidden=menuOpen;telemetryPanel.hidden=menuOpen||!detailed;
+ if(!telemetryPanel.hidden)telemetryPanel.textContent=telemetryLine;
  lastDiagnosticsUpdate=now;
  diagnostics.hidden=false;diagnostics.style.color=ping===null?"#aaaaaa":ping<=60?"#4ade80":ping<=120?"#facc15":"#ff5252";
 const measured=[...peers.values()].filter(p=>p.seen);
@@ -195,19 +355,46 @@ diagnostics.textContent=
  const sampled=sample(p,now,dt);
 if(!sampled)continue;
 const s=reconcilePose(p,sampled,dt);
+ if(p.correction){correctionSum+=p.correction.length();correctionCount++;}
  root.position.fromArray(s.p);root.quaternion.fromArray(s.q).normalize();root.visible=true;updateVisual(p,null);
- if(age<=750){
+ if(age<=750 && now-(p.respawnAt??-Infinity)>=180){
     driving.syncOpponent(id,s,p.car.size);
 }else{
     driving.removeOpponent(id);
 }
  if(age<300){
- const yaw=new T.Quaternion(),roll=new T.Quaternion(),Y=new T.Vector3(0,1,0),X=new T.Vector3(1,0,0);
- for(let i=0;i<4;i++){const w=p.car.wheels[i];yaw.setFromAxisAngle(Y,i<2?s.steer:0);roll.setFromAxisAngle(X,w.right?-s.spin[i]:s.spin[i]);w.object.quaternion.copy(yaw).multiply(w.baseQuaternion).multiply(roll);}
- const v=new T.Vector3(...s.v),f=new T.Vector3(0,0,1).applyQuaternion(root.quaternion);
+ for(let i=0;i<4;i++){const w=p.car.wheels[i];netYaw.setFromAxisAngle(netY,i<2?s.steer:0);netRoll.setFromAxisAngle(netX,w.right?-s.spin[i]:s.spin[i]);w.object.quaternion.copy(netYaw).multiply(w.baseQuaternion).multiply(netRoll);}
+ const v=netVel.set(s.v[0],s.v[1],s.v[2]),f=netFwd.set(0,0,1).applyQuaternion(root.quaternion);
  const c=s.contacts;const adapter={wheelIsInContact:i=>!!c[i],wheelContactPoint:i=>c[i]?{x:c[i][0],y:c[i][1],z:c[i][2]}:null,wheelContactNormal:i=>c[i]?{x:c[i][3],y:c[i][4],z:c[i][5]}:null};
  p.effects?.setHeadlights(s.headlights===true);
  p.effects?.update(dt,{controller:adapter,velocity:v,speed:Math.hypot(v.x,v.z)*3.6,signedSpeed:v.dot(f),accelerate:s.flags[0],brake:s.flags[1],handbrake:s.flags[2]});
- }else p.effects?.reset();}boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}if(now-lastSend>=1000/60){
-    lastSend=now-((now-lastSend)%(1000/60));const pose=driving.snapshot;if(pose)socket.volatile.emit("race:pose:v3",{id:session.id,seq:seq++,captured:performance.now(),...pose});}if(race.finished&&!finished){finished=true;socket.emit("race:finish",{id:session.id,progress:race.standings});}}};
+ }else p.effects?.reset();}boardElapsed+=dt;if(boardElapsed>=.2){boardElapsed=0;if(!race.locked){socket.volatile.emit("race:progress",{id:session.id,progress:race.standings});renderBoard();}}// VX_NETCODE_V4_STAGE4B: conservative adaptive transmission.
+ const pose=driving.snapshot;
+ if(pose){
+    const speed=Math.hypot(...pose.v);
+    const near=[...peers.values()].some(p=>!p.seen||!p.state||now-p.received>250||Math.hypot(...pose.p.map((x,i)=>x-p.state.p[i]))<80);
+    const changed=pose.generation!==lastSentGeneration;
+    const signature=pose.flags.join(":")+":"+pose.headlights;
+    const urgent=changed||signature!==lastPoseSignature||lastImpactId!==lastPoseImpact;
+    const hz=near||speed>20||Math.abs(pose.steer)>.12||pose.flags.some(Boolean)?60:speed>5?45:speed>.3?30:20;
+    const interval=1000/hz;
+    if(changed||now-lastSend>=interval-0.5||(urgent&&now-lastSend>=16)){
+       const channel=changed?socket:socket.volatile;
+       const packet=encodePose({seq:seq++,captured:performance.now(),...pose});
+       txBytes+=packet.byteLength;txCount++;
+       const outgoing={id:session.id,packet};
+       if(changed || !import.meta.env.DEV){
+           channel.emit("race:pose:v3",outgoing);
+       }else{
+           const generation=pose.generation;
+           labSchedule(
+               ()=>socket.volatile.emit("race:pose:v3",outgoing),
+               ()=>session?.id===outgoing.id &&
+                   driving.respawnGeneration===generation
+           );
+       }
+       lastSend=now;lastSentGeneration=pose.generation;lastPoseSignature=signature;lastPoseImpact=lastImpactId;
+    }
+ }
+ if(race.finished&&!finished){finished=true;socket.emit("race:finish",{id:session.id,progress:race.standings});}}};
 }

@@ -85,18 +85,34 @@ export function createAudioEngine() {
 
     let ctx, master, engines, effects;
     let ready = false;
+    let loading = false;
     let failed = false;
     let local = null;
     let road, wind, skid, burnout, gravel;
-    let elapsed = 0;
     let lastImpact = 0;
     let lastImpactTime = -Infinity;
     let previousBrake = 0;
     let lastBrakeTime = -Infinity;
 
+    const rawBuffers = new Map();
     const buffers = new Map();
     const peers = new Map();
     const oneShots = new Set();
+
+    // Prefetch audio bytes early so unlock() only decodes from memory.
+    (async () => {
+        const entries = Object.entries(FILES);
+        for (let i = 0; i < entries.length; i += 4) {
+            await Promise.all(
+                entries.slice(i, i + 4).map(async ([key, path]) => {
+                    try {
+                        const res = await fetch(BASE + path);
+                        if (res.ok) rawBuffers.set(key, await res.arrayBuffer());
+                    } catch {}
+                })
+            );
+        }
+    })();
 
     const volumes = {
         master: 0.65,
@@ -122,7 +138,7 @@ export function createAudioEngine() {
         return node;
     }
 
-    function smooth(param, value, time = 0.08) {
+    function smooth(param, value, time = 0.035) {
         if (!Number.isFinite(value)) return;
 
         param.setTargetAtTime(
@@ -143,37 +159,58 @@ export function createAudioEngine() {
     }
 
     async function loadAssets() {
-        const entries = Object.entries(FILES);
+        if (ready || loading) return;
+        loading = true;
+        try {
+            const entries = Object.entries(FILES);
 
-        // Limit concurrent requests and decoding.
-        for (let i = 0; i < entries.length; i += 3) {
+            // Limit concurrent decoding.
+            for (let i = 0; i < entries.length; i += 3) {
 
-            await Promise.all(
-                entries.slice(i, i + 3).map(
-                    async ([key, path]) => {
-                        const response = await fetch(BASE + path);
+                await Promise.all(
+                    entries.slice(i, i + 3).map(
+                        async ([key, path]) => {
+                            if (buffers.has(key)) return;
+                            let data = rawBuffers.get(key);
+                            if (data) {
+                                data = data.slice(0);
+                            } else {
+                                const response = await fetch(BASE + path);
 
-                        if (!response.ok) {
-                            throw new Error(
-                                "Audio asset missing: " + path
-                            );
+                                if (!response.ok) {
+                                    throw new Error(
+                                        "Audio asset missing: " + path
+                                    );
+                                }
+
+                                data = await response.arrayBuffer();
+                            }
+
+                            const buffer =
+                                await ctx.decodeAudioData(data);
+
+                            buffers.set(key, buffer);
                         }
-
-                        const data = await response.arrayBuffer();
-
-                        const buffer =
-                            await ctx.decodeAudioData(data);
-
-                        buffers.set(key, buffer);
-                    }
-                )
-            );
+                    )
+                );
+            }
+            ready = true;
+            failed = false;
+        } finally {
+            loading = false;
         }
     }
 
     function init() {
 
-        if (ctx || failed) return;
+        if (ctx) {
+            if (!ready && !loading) {
+                loadAssets().catch(error => {
+                    console.error("VelocityX Audio V3 loading failed", error);
+                });
+            }
+            return;
+        }
 
         try {
             const AC =
@@ -185,7 +222,7 @@ export function createAudioEngine() {
                 return;
             }
 
-            ctx = new AC();
+            ctx = new AC({ latencyHint: "interactive" });
 
             master = gain(volumes.master);
             engines = gain(volumes.engine);
@@ -207,12 +244,7 @@ export function createAudioEngine() {
             limiter.connect(ctx.destination);
 
             loadAssets()
-                .then(() => {
-                    ready = true;
-
-                })
                 .catch(error => {
-                    failed = true;
                     console.error(
                         "VelocityX Audio V3 loading failed",
                         error
@@ -283,7 +315,7 @@ export function createAudioEngine() {
         smooth(
             layer.source.playbackRate,
             clamp(rate, 0.4, 2.5),
-            0.06
+            0.03
         );
     }
 
@@ -530,7 +562,7 @@ export function createAudioEngine() {
         );
 
         voice.rpm += (targetRPM - voice.rpm) *
-            (1 - Math.exp(-dt * 6));
+            (1 - Math.exp(-dt * 12));
 
         const rpmRatio = clamp(
             (voice.rpm - p.idle) /
@@ -644,7 +676,8 @@ export function createAudioEngine() {
         dt,
         state,
         remoteStates = [],
-        listener
+        listener,
+        paused = false
     ) {
 
         if (
@@ -654,19 +687,22 @@ export function createAudioEngine() {
             ctx.state !== "running"
         ) return;
 
-        elapsed += dt;
-
-        if (elapsed < 0.033) return;
-
-        dt = Math.min(elapsed, 0.15);
-        elapsed = 0;
+        dt = clamp(dt, 0.001, 0.15);
 
         initializeLayers();
 
-        if (!state || document.hidden) {
+        if (!state) {
             silence();
             return;
         }
+
+        if (paused || document.hidden) {
+            smooth(master.gain, 0, 0.04);
+            stopOneShots();
+            return;
+        }
+
+        smooth(master.gain, volumes.master, 0.04);
 
         if (!local || local.id !== state.id) {
             disposeVoice(local);

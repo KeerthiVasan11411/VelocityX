@@ -5,7 +5,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, f) =>
     a.map((v, i) => v + (b[i] - v) * f);
 
-// VX_MULTIPLAYER_SMOOTHNESS_V3
+const syncQuatA = new T.Quaternion();
+const syncQuatB = new T.Quaternion();
+const syncYawQuat = new T.Quaternion();
+const motionDelta = new T.Quaternion();
+const motionAxis = new T.Vector3();
+const motionAcceleration = new T.Vector3();
+const syncVecA = new T.Vector3();
+const syncVecB = new T.Vector3();
+
+// VX_MULTIPLAYER_NETCODE_V4_STAGE1
 
 function snapshotInterval(current, previous) {
 
@@ -29,6 +38,16 @@ function snapshotInterval(current, previous) {
 }
 
 export function receiveSnapshot(p, d, now) {
+    if (p.generation !== undefined && d.generation !== p.generation) {
+        p.buffer.length = 0;
+        p.playback = undefined;
+        p.lastPlaybackTime = undefined;
+        p.renderPosition = null;
+        p.renderRotation = null;
+        p.lastTarget = null;
+        p.motion = null;
+    }
+    p.generation = d.generation;
     const previous = p.buffer.at(-1);
 
     if (p.lastSeq >= 0) {
@@ -68,7 +87,7 @@ export function receiveSnapshot(p, d, now) {
                 (p.sourceInterval || 16.67) * 3
             ) + p.jitter * 3,
             50,
-            150
+            250
         );
 
         const gain =
@@ -90,6 +109,9 @@ export function receiveSnapshot(p, d, now) {
 
             p.buffer.length = 0;
             p.playback = undefined;
+            p.renderPosition = null;
+            p.lastTarget = null;
+            p.motion = null;
         }
     }
 
@@ -103,22 +125,54 @@ export function receiveSnapshot(p, d, now) {
 
         const predicted = last.t + interval;
 
-        // Correct clock drift gradually without
-        // compressing snapshots into arrival bursts.
+        const drift = now - predicted;
 
-        const correction = clamp(
-            (now - predicted) * 0.015,
-            -0.35,
-            0.35
-        );
+        // Resync immediately after a stall instead of trapping playback in HOLD.
+        if (Math.abs(drift) > 150) {
+            t = Math.max(last.t + 1, now);
+        } else {
+            const correction = clamp(
+                drift * 0.025,
+                -0.5,
+                0.5
+            );
 
-        t = Math.max(
-            last.t + 1,
-            predicted + correction
-        );
+            t = Math.max(
+                last.t + 1,
+                predicted + correction
+            );
+        }
     }
 
+    // Estimate motion from source timestamps, not packet arrival times.
+    if (last) {
+        const seconds = snapshotInterval(d, last.d) / 1000;
+        if (seconds >= 0.008 && seconds <= 0.15) {
+            motionAcceleration.fromArray(d.v)
+                .sub(syncVecB.fromArray(last.d.v))
+                .multiplyScalar(1 / seconds).clampLength(0, 18);
+            motionDelta.fromArray(d.q).normalize().multiply(
+                syncQuatB.fromArray(last.d.q).normalize().invert()
+            ).normalize();
+            if (motionDelta.w < 0) motionDelta.set(-motionDelta.x, -motionDelta.y, -motionDelta.z, -motionDelta.w);
+            const sine = Math.hypot(motionDelta.x, motionDelta.y, motionDelta.z);
+            const angular = sine > 1e-6
+                ? motionAxis.set(motionDelta.x, motionDelta.y, motionDelta.z)
+                    .multiplyScalar(Math.min(3, 2 * Math.atan2(sine, motionDelta.w) / seconds) / sine).toArray()
+                : [0, 0, 0];
+            const acceleration = motionAcceleration.toArray();
+            const gain = 1 - Math.exp(-seconds * 18);
+            p.motion = p.motion ? {
+                acceleration: mix(p.motion.acceleration, acceleration, gain),
+                angular: mix(p.motion.angular, angular, gain)
+            } : { acceleration, angular };
+        } else p.motion = null;
+    } else p.motion = null;
     p.buffer.push({ t, d });
+    // Bounded received-state history, separate from the playback queue.
+    if (!p.history || p.history.at(-1)?.d.generation !== d.generation || !last) p.history = [];
+    p.history.push({ t, d });
+    while (p.history.length > 128 || t - p.history[0].t > 2000) p.history.shift();
 
     if (p.buffer.length > 32) {
         p.buffer.shift();
@@ -185,7 +239,7 @@ export function sampleSnapshot(p, now, dt) {
             desired - (p.playback + advance);
 
         const rate = clamp(
-            1 + error / 500,
+            1 + error / 450,
             0.94,
             1.06
         );
@@ -196,6 +250,7 @@ export function sampleSnapshot(p, now, dt) {
     p.lastPlaybackTime = now;
 
     const target = p.playback;
+    p.sampleTime = target;
 
     while (b.length > 2 && b[1].t <= target) {
         b.shift();
@@ -215,10 +270,10 @@ export function sampleSnapshot(p, now, dt) {
         const duration = Math.max(1, z.t - a.t);
         const f = clamp((target - a.t) / duration, 0, 1);
 
-        const q = new T.Quaternion()
+        const q = syncQuatA
             .fromArray(a.d.q)
             .slerp(
-                new T.Quaternion().fromArray(z.d.q),
+                syncQuatB.fromArray(z.d.q),
                 f
             )
             .normalize()
@@ -263,113 +318,61 @@ export function sampleSnapshot(p, now, dt) {
 
     p.mode = raw > 0.3 ? "HOLD" : "PREDICT";
 
+    const acceleration = Math.hypot(...last.d.v) > 0.1 ? (p.motion?.acceleration || [0, 0, 0]) : [0, 0, 0];
+    const angular = p.motion?.angular || [0, 0, 0];
+    // Bound prediction and prevent braking from reversing the car.
+    const v = last.d.v;
+    const speed = Math.hypot(...v);
+    const along = speed > 0.1 ? acceleration.reduce((sum, x, i) => sum + x * v[i], 0) / speed : 0;
+    const horizon = along < -0.1 ? Math.min(travel, speed / -along) : travel;
+    const axis = motionAxis.fromArray(angular);
+    const rate = axis.length();
+    const predictedQ = syncQuatA.fromArray(last.d.q).normalize();
+    if (rate > 1e-6) predictedQ.premultiply(
+        motionDelta.setFromAxisAngle(axis.multiplyScalar(1 / rate), rate * travel)
+    ).normalize();
     return {
         ...last.d,
-
-        p: last.d.p.map(
-            (v, i) => v + last.d.v[i] * travel
-        ),
-
-        v: last.d.v.map(v => v * velocityScale)
+        p: last.d.p.map((x, i) => x + v[i] * horizon + 0.5 * acceleration[i] * horizon * horizon),
+        q: predictedQ.toArray(),
+        v: v.map((x, i) => (x + acceleration[i] * horizon) * velocityScale)
     };
 }
 
+// VX_NETCODE_V4_STAGE3: remote trajectory reconciliation, not local rollback.
 export function reconcilePose(p, pose, dt) {
-    const target = new T.Vector3().fromArray(pose.p);
-
-    const rotation = new T.Quaternion()
-        .fromArray(pose.q)
-        .normalize();
-
-    if (p.mode === "INTERP") {
-
-        // Normal interpolation already provides
-        // a continuous position and rotation.
-        // Only decay residual prediction error.
-
-        if (!p.renderPosition || !p.lastTarget) {
-
-            p.renderPosition = target.clone();
-            p.renderRotation = rotation.clone();
-            p.lastTarget = target.clone();
-
-        } else {
-
-            const offset = p.renderPosition
-                .clone()
-                .sub(p.lastTarget);
-
-            if (offset.length() > 12 ||
-                p.renderPosition.distanceTo(target) > 15) {
-
-                p.renderPosition.copy(target);
-
-            } else {
-
-                offset.multiplyScalar(
-                    Math.exp(-12 * Math.max(0, dt))
-                );
-
-                p.renderPosition
-                    .copy(target)
-                    .add(offset);
-            }
-
-            p.renderRotation.slerp(
-                rotation,
-                1 - Math.exp(-45 * Math.max(0, dt))
-            );
-
-            p.lastTarget.copy(target);
-        }
-
-        return {
-            ...pose,
-            p: p.renderPosition.toArray(),
-            q: p.renderRotation.toArray()
-        };
-    }
-
-    if (!p.renderPosition) {
+    const target = syncVecA.fromArray(pose.p);
+    const rotation = syncYawQuat.fromArray(pose.q).normalize();
+    const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
+    const reset = !p.renderPosition || !p.lastTarget || !p.correction ||
+        p.renderPosition.distanceTo(target) > 15;
+    if (reset) {
         p.renderPosition = target.clone();
         p.renderRotation = rotation.clone();
-        p.lastTarget = target.clone();
+        p.correction = new T.Vector3();
+        p.rotationCorrection = new T.Quaternion();
     } else {
-        const displacement = target.clone().sub(p.lastTarget);
-
-        const expected = Math.hypot(...pose.v) * dt;
-
-        if (p.renderPosition.distanceTo(target) > 15) {
-            p.renderPosition.copy(target);
-            p.renderRotation.copy(rotation);
-        } else {
-            displacement.clampLength(
-                0,
-                Math.max(0.1, expected + 0.15)
-            );
-
-            p.renderPosition.add(displacement);
-
-            const error = p.renderPosition.distanceTo(target);
-
-            const gain = 1 - Math.exp(
-                -clamp(18 + error * 3, 18, 40) * dt
-            );
-
-            p.renderPosition.lerp(target, gain);
-
-            p.renderRotation.slerp(
-                rotation,
-                1 - Math.exp(-35 * dt)
-            );
+        const revised = p.lastRenderedSeq !== p.lastSeq &&
+            (p.lastMode === "PREDICT" || p.lastMode === "HOLD" || p.lastMode === "BUFFER");
+        if (revised) {
+            const advance = clamp((p.sampleTime - p.lastSampleTime) / 1000, 0, 0.1);
+            p.correction.copy(p.renderPosition).addScaledVector(
+                syncVecB.fromArray(p.lastSampleVelocity), advance
+            ).sub(target).clampLength(0, 5);
+            p.rotationCorrection.copy(p.renderRotation).multiply(
+                syncQuatB.copy(rotation).invert()
+            ).normalize();
         }
-
-        p.lastTarget.copy(target);
+        const rate = clamp(10 + p.correction.length() * 3, 10, 25);
+        p.correction.multiplyScalar(Math.exp(-rate * step));
+        p.rotationCorrection.slerp(syncQuatB.identity(), 1 - Math.exp(-18 * step));
+        p.renderPosition.copy(target).add(p.correction);
+        p.renderRotation.copy(p.rotationCorrection).multiply(rotation).normalize();
     }
-
-    return {
-        ...pose,
-        p: p.renderPosition.toArray(),
-        q: p.renderRotation.toArray()
-    };
+    p.lastTarget = target.clone();
+    p.lastRenderedSeq = p.lastSeq;
+    p.lastMode = p.mode;
+    p.lastSampleTime = p.sampleTime;
+    p.lastSampleVelocity = pose.v;
+    return { ...pose, p: p.renderPosition.toArray(), q: p.renderRotation.toArray() };
 }

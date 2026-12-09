@@ -3,11 +3,12 @@ import * as T from 'three';
 export async function createPhysicsWorld(scene){
  await RAPIER.init();
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/120;
- const masks=new Map();  let colliderCount=0;
+ const masks=new Map(); const roadColliders=new Set(); let colliderCount=0;
  function mask(mat){
   const tex=mat.map;if(!tex || !mat.transparent)return null;
   if(masks.has(tex))return masks.get(tex);
-  const image=tex.image;const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+  const image=tex.image;if(!image||!image.width||!image.height)return null;
+  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
   const uv=new T.Vector2();
@@ -59,18 +60,19 @@ if (isRoad && !alpha) {
     }
 }
 
-world.createCollider(
+const collider=world.createCollider(
     RAPIER.ColliderDesc.trimesh(
         Float32Array.from(vertices),
         Uint32Array.from(indices),
         flags
     ).setFriction(1)
 );
+if(isRoad)roadColliders.add(collider.handle);
   colliderCount++;
  });
  if(!colliderCount)throw Error('No map colliders');
 
- return {RAPIER,world,colliderCount};
+ return {RAPIER,world,colliderCount,roadColliders};
  }catch(e){world.free();throw e;}
 }
 

@@ -30,6 +30,8 @@ const GRAPHICS_CONFIG = {
 };
 
 let renderQuality = "High";
+let fpsLimit = 0;
+let environmentRef = null;
 
 function applyRenderQuality(
     width = innerWidth,
@@ -53,7 +55,7 @@ function applyRenderQuality(
     );
 
     if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) {
-        renderer.setPixelRatio(ratio);
+        renderer.setPixelRatio(ratio);environmentRef?.setPixelRatio?.(ratio);
     }
 }
 
@@ -68,6 +70,11 @@ function setRenderQuality(quality) {
         rect.width || innerWidth,
         rect.height || innerHeight
     );
+}
+
+function setFpsLimit(limit) {
+    const n = Number(limit);
+    fpsLimit = Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 applyRenderQuality();
@@ -147,6 +154,8 @@ const environment = createEnvironmentManager({
 });
 
 environment.setMode("day");
+environmentRef = environment;
+environment.setPixelRatio(renderer.getPixelRatio());
 const center=bounds.getCenter(new T.Vector3());root.position.set(-center.x,-bounds.min.y,-center.z);scene.updateMatrixWorld(true);bounds.makeEmpty();for(const m of roads)bounds.union(new T.Box3().setFromObject(m));
 const ray=new T.Raycaster();const down=new T.Vector3(0,-1,0);const samples=[];const roadTriangles=[];
 for(const m of roads){const g=m.geometry,p=g.attributes.position,idx=g.index;const count=idx?idx.count:p.count;
@@ -163,9 +172,9 @@ let driving;function overview(){driving?.stop();controls.enabled=true;const c=bo
 installRoadSafety(scene);
 const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{}});overview();const net=installNetworkRace({scene,driving,race,environment});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,weather,done}=e.detail;try{if(race.online||driving.active)throw Error('Driving session active');driving.selectCar(car);race.setFreeMode();environment.setMode(weather??"day");await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});// VX_WEATHER_LOCK_V1: Weather is selected before driving.
 
-const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
-let last=performance.now(),elapsed=0,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,motorsportHUD.paused?null:driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()});motorsportHUD.update(dt);
+const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
+let last=performance.now(),lastFrame=last,fpsStart=last,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now();if(fpsLimit>0){const minInterval=1000/fpsLimit;if(now-lastFrame<minInterval-1.5)return;lastFrame=now-((now-lastFrame)%minInterval);}else{lastFrame=now;}const dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()},motorsportHUD.paused);motorsportHUD.update(dt);
 environment.update(dt);
-ultraGraphics.render(scene,camera,renderQuality);elapsed+=dt;frames++;if(elapsed>=.5){performanceText=`${Math.round(frames/elapsed)} FPS Â· ${renderer.info.render.calls} calls`;elapsed=0;frames=0;}});
+ultraGraphics.render(scene,camera,renderQuality);frames++;const wallElapsed=(now-fpsStart)/1000;if(wallElapsed>=.5){performanceText=`${Math.round(frames/wallElapsed)} FPS · ${ultraGraphics.sceneCalls} calls`;fpsStart=now;frames=0;}});
 let resizeFrame=0;function fitGame(){cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const r=renderer.domElement.getBoundingClientRect();const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));camera.aspect=w/h;camera.updateProjectionMatrix();applyRenderQuality(w,h);renderer.setSize(w,h,false);});}addEventListener('resize',fitGame);window.visualViewport?.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);new ResizeObserver(fitGame).observe(renderer.domElement);fitGame();
-}catch(e){console.error(e);}
+}catch(e){console.error(e);const st=document.getElementById('vass-status'),rt=document.getElementById('vass-retry');if(st)st.textContent='FAILED TO INITIALIZE VELOCITYX: '+(e?.message||'Unknown error');if(rt)rt.hidden=false;}

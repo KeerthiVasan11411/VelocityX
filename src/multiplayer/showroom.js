@@ -77,7 +77,7 @@ export function installShowroom(host,onSelect){
   frame=requestAnimationFrame(tick);
   if(document.hidden)return;
   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-  const ratio=Math.min(devicePixelRatio,3,Math.sqrt(4100000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
+  const ratio=Math.min(devicePixelRatio,2,Math.sqrt(2600000/(w*h)));if(Math.abs(renderer.getPixelRatio()-ratio)>.02)renderer.setPixelRatio(ratio);
   const size=renderer.getSize(renderSize);
   if(size.x!==w||size.y!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.filmOffset=w>850?-3.8:0;camera.updateProjectionMatrix();if(car)frameCar();}
   const dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;
@@ -86,9 +86,9 @@ export function installShowroom(host,onSelect){
  }
  async function load(){
   const id=VEHICLES[index].id,t=++token;loaded=false;pending=true;view.classList.add("vx-switching");buttons();const spec=VEHICLE_SPECS[id];$("spec").replaceChildren();for(const [label,value,max,unit] of [["TOP SPEED",spec.speed,320,"km/h"],["DRIVE FORCE",spec.force,15000,"N"],["WEIGHT",spec.mass,2450,"kg"]]){const el=document.createElement("div");el.dataset.stat="";el.innerHTML=`<span>${label}<strong>${value} ${unit}</strong></span><i><b style="width:${Math.min(100,value/max*100)}%"></b></i>`;$("spec").append(el);}$("status").textContent="Loading vehicle...";
-  try{if(!renderer)init();if(visible&&!frame)tick();const next=await loadVehicle(id);if(t!==token){disposeVehicle(next);return;}if(car)disposeVehicle(car);car=next;scene.add(car.root);frameCar();loaded=true;$("name").textContent=name(id);$("status").textContent="";if(!locked&&selected!==id)onSelect(id);window.dispatchEvent(new Event("vx:preview-ready"));}catch(e){if(t===token)$("status").textContent="Vehicle preview failed: "+e.message;}finally{if(t===token){pending=false;view.classList.remove("vx-switching");}buttons();}
+  try{if(!renderer)init();if(visible&&!frame)tick();const next=await loadVehicle(id);if(t!==token){disposeVehicle(next);return;}if(car)disposeVehicle(car);car=next;scene.add(car.root);frameCar();loaded=true;$("name").textContent=name(id);$("status").textContent="";if(!locked&&selected!==id)onSelect(id);window.dispatchEvent(new Event("vx:preview-ready"));}catch(e){if(t===token){$("status").textContent="Vehicle preview failed: "+e.message+" — retrying...";if(!selected){onSelect(id);window.dispatchEvent(new Event("vx:preview-ready"));}setTimeout(()=>{if(t===token&&!loaded&&visible)load();},2500);}}finally{if(t===token){pending=false;view.classList.remove("vx-switching");}buttons();}
  }
  function move(n){if(locked||pending)return;index=(index+n+VEHICLES.length)%VEHICLES.length;load();}
  $("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);
- return {name,setState(s){selected=s.selected;locked=s.locked;const was=visible;visible=s.visible;if(visible&&!was){if((!renderer||!loaded)&&!pending)load();if(!frame)tick();}if(!visible&&frame){cancelAnimationFrame(frame);frame=0;}buttons();}};
+ return {name,setState(s){selected=s.selected;locked=s.locked;const was=visible;visible=s.visible;if(selected){const idx=VEHICLES.findIndex(v=>v.id===selected);if(idx>=0&&idx!==index&&!pending){index=idx;if(loaded&&car?.config.id!==selected)load();}}if(visible&&!was){if((!renderer||!loaded)&&!pending)load();if(!frame)tick();}if(!visible&&frame){cancelAnimationFrame(frame);frame=0;}lastFrame=0;buttons();}};
 }

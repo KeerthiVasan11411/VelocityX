@@ -63,12 +63,14 @@ export function createEnvironmentManager({
         depthTest: true,
 
         uniforms: {
-            uScale: { value: 700 }
+            uScale: { value: 700 },
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 3) }
         },
 
         vertexShader: `
             attribute float aSize;
             uniform float uScale;
+            uniform float uPixelRatio;
 
             varying float vOpacity;
 
@@ -81,10 +83,10 @@ export function createEnvironmentManager({
                 gl_Position = projectionMatrix * mv;
 
                 gl_PointSize = clamp(
-                    aSize * uScale /
+                    aSize * uScale * uPixelRatio /
                     max(distanceToCamera, 0.5),
                     1.0,
-                    12.0
+                    12.0 * uPixelRatio
                 );
 
                 vOpacity =
@@ -211,8 +213,15 @@ export function createEnvironmentManager({
         material.dispose();
     }
 
+    function setPixelRatio(ratio) {
+        if (Number.isFinite(ratio) && ratio > 0) {
+            material.uniforms.uPixelRatio.value = ratio;
+        }
+    }
+
     return {
         setMode,
+        setPixelRatio,
         update,
         dispose,
 

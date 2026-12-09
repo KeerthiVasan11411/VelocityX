@@ -67,11 +67,21 @@ export async function loadVehicle(id) {
             throw new Error(`Missing wheel: ${name}`);
         }
 
+        const parentInv = object.parent
+            ? object.parent.matrixWorld.clone().invert()
+            : new THREE.Matrix4();
+        const originInParent = new THREE.Vector3(0, 0, 0).applyMatrix4(parentInv);
+        const upInParent = new THREE.Vector3(0, 1, 0)
+            .applyMatrix4(parentInv)
+            .sub(originInParent);
+
         return {
             name,
             object,
             front: index < 2,
             right: index % 2 === 1,
+            basePosition: object.position.clone(),
+            upAxis: upInParent,
             baseQuaternion: object.quaternion.clone(),
             position: object.getWorldPosition(
                 new THREE.Vector3()

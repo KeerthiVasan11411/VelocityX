@@ -163,7 +163,8 @@ export function createVehicleEffects(scene, vehicle) {
     const smokeMaterial = new THREE.ShaderMaterial({
 
         uniforms: {
-            smokeMap: { value: smokeTexture }
+            smokeMap: { value: smokeTexture },
+            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 3) }
         },
 
         transparent: true,
@@ -172,6 +173,7 @@ export function createVehicleEffects(scene, vehicle) {
         vertexShader: `
             attribute float particleSize;
             attribute float particleAlpha;
+            uniform float uPixelRatio;
 
             varying float vAlpha;
 
@@ -185,10 +187,10 @@ export function createVehicleEffects(scene, vehicle) {
                 gl_Position = projectionMatrix * mv;
 
                 gl_PointSize = clamp(
-                    particleSize * 500.0 /
+                    particleSize * 500.0 * uPixelRatio /
                     max(1.0, -mv.z),
                     1.0,
-                    110.0
+                    110.0 * uPixelRatio
                 );
 
             }

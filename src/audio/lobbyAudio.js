@@ -1,10 +1,10 @@
 // Original VelocityX lobby soundtrack and UI audio.
 export function installLobbyAudio(panel,socket){
- let ctx,bus,music,buffer,source,loading=false,started=false,room=null,lastHover=0;
+ let ctx,bus,music,buffer,source,loading=false,started=false,room=null,lastHover=0,suspendTimer=0;
  const settings={music:.45,ui:.65,mute:false};
  try{const s=JSON.parse(localStorage.getItem("vx-lobby-audio")||"{}");for(const k of ["music","ui"])if(Number.isFinite(s[k]))settings[k]=Math.max(0,Math.min(1,s[k]));settings.mute=s.mute===true;}catch{}
- const visible=()=>!panel.hidden&&!document.hidden&&!document.getElementById("vx-loading")?.matches(":not([hidden])");
- function sync(){if(!ctx)return;music.gain.setTargetAtTime(visible()&&!settings.mute?settings.music*.65:0,ctx.currentTime,.18);bus.gain.setTargetAtTime(document.hidden||settings.mute?0:settings.ui,ctx.currentTime,.04);}
+ const visible=()=>!panel.hidden&&!document.hidden&&!document.getElementById("vx-loading")?.matches(":not([hidden])")&&document.getElementById("vx-final-results")?.hidden!==false;
+ function sync(){clearTimeout(suspendTimer);if(!ctx)return;const active=visible()&&!settings.mute;if(active&&ctx.state==="suspended")ctx.resume().catch(()=>{});music.gain.setTargetAtTime(visible()&&!settings.mute?settings.music*.65:0,ctx.currentTime,.12);bus.gain.setTargetAtTime(document.hidden||settings.mute?0:settings.ui,ctx.currentTime,.04);if(!visible()){suspendTimer=setTimeout(()=>{if(!visible()&&ctx&&ctx.state==="running")ctx.suspend().catch(()=>{});},260);}}
  function tone(hz,d=.12,amp=.08,delay=0,end=hz){
   if(!ctx||ctx.state!=="running"||settings.mute||document.hidden)return;
   const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;
@@ -14,8 +14,10 @@ export function installLobbyAudio(panel,socket){
  }
  function cue(kind){if(kind==="join"){tone(440);tone(660,.18,.08,.10);}else if(kind==="leave"){tone(440);tone(294,.18,.07,.10);}else if(kind==="confirm"){tone(523);tone(784,.22,.09,.09);}else if(kind==="select"){tone(240,.12,.07,0,110);}else tone(900,.055,.035,0,550);}
  async function unlock(){
+  if(ctx&&ctx.state==="running"&&started&&source)return;
+  if(!visible()&&!ctx)return;
   try{
-   if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();bus=ctx.createGain();music=ctx.createGain();music.gain.value=0;bus.connect(ctx.destination);music.connect(ctx.destination);}
+   if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC({latencyHint:"interactive"});bus=ctx.createGain();music=ctx.createGain();music.gain.value=0;bus.connect(ctx.destination);music.connect(ctx.destination);}
    if(ctx.state!=="running")await ctx.resume();
    if(ctx.state!=="running")return;sync();
    if(!started){started=true;tone(110,.65,.10,0,165);tone(330,.55,.06,.12);tone(660,.5,.045,.26);}

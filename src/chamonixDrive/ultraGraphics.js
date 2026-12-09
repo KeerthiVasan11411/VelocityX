@@ -5,6 +5,10 @@ import * as THREE from "three";
 export function createUltraGraphics(renderer) {
 
     let target = null;
+    let lastSceneCalls = 0;
+    const supportsHalfFloat =
+        renderer.extensions?.has?.("EXT_color_buffer_half_float") ||
+        renderer.extensions?.has?.("EXT_color_buffer_float");
 
     const resolution = new THREE.Vector2();
 
@@ -173,7 +177,9 @@ export function createUltraGraphics(renderer) {
                 width,
                 height,
                 {
-                    type: THREE.HalfFloatType,
+                    type: supportsHalfFloat
+                        ? THREE.HalfFloatType
+                        : THREE.UnsignedByteType,
                     format: THREE.RGBAFormat,
                     minFilter: THREE.LinearFilter,
                     magFilter: THREE.LinearFilter,
@@ -185,7 +191,7 @@ export function createUltraGraphics(renderer) {
             target.texture.colorSpace =
                 THREE.LinearSRGBColorSpace;
 
-            target.samples = 0;
+            target.samples = renderer.capabilities?.isWebGL2 ? 4 : 0;
 
         } else if (
             target.width !== width ||
@@ -210,6 +216,7 @@ export function createUltraGraphics(renderer) {
             release();
 
             renderer.render(scene, camera);
+            lastSceneCalls = renderer.info.render.calls;
 
             return;
         }
@@ -221,6 +228,7 @@ export function createUltraGraphics(renderer) {
         try {
 
             renderer.render(scene, camera);
+            lastSceneCalls = renderer.info.render.calls;
 
         } finally {
 
@@ -236,5 +244,11 @@ export function createUltraGraphics(renderer) {
         material.dispose();
     }
 
-    return { render, dispose };
+    return {
+        render,
+        dispose,
+        get sceneCalls() {
+            return lastSceneCalls;
+        }
+    };
 }

@@ -24,8 +24,14 @@ export function createDrivingSystem({
 }) {
 
     let physics = null;
+    let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
     let audioQueue = null, audioCollider = null, audioImpact = null, audioSerial = 0;
     let audioBrake = 0;
+    let lastPeerCollisionTime = -Infinity;
+    let lastWallHitTime = -Infinity;
+    const oppTarget = new THREE.Vector3();
+    const oppDelta = new THREE.Vector3();
+    const oppOld = new THREE.Vector3();
     const opponents = new Map();
     function clearOpponents(){
         for(const p of opponents.values()) physics.world.removeRigidBody(p.body);
@@ -44,15 +50,17 @@ export function createDrivingSystem({
         p.pose=pose;p.received=performance.now();
     }
     function stepOpponents(){
+        const now=performance.now();
         for(const [id,p] of opponents){
-            const age=(performance.now()-p.received)/1000;
+            const age=(now-p.received)/1000;
             if(age>.75){physics.world.removeRigidBody(p.body);opponents.delete(id);continue;}
-            const t=0,v=p.pose.v;
-            const target=new THREE.Vector3(...p.pose.p).addScaledVector(new THREE.Vector3(...v),t);
-            const old=p.body.translation();const delta=target.clone().sub(new THREE.Vector3(old.x,old.y,old.z));
+            const lead=Math.min(0.06,Math.max(0,age)),v=p.pose.v;
+            oppTarget.set(p.pose.p[0]+v[0]*lead,p.pose.p[1]+v[1]*lead,p.pose.p[2]+v[2]*lead);
+            const old=p.body.translation();oppOld.set(old.x,old.y,old.z);
+            oppDelta.subVectors(oppTarget,oppOld);
             const q=p.pose.q,rot={x:q[0],y:q[1],z:q[2],w:q[3]};
-            if(delta.length()>12){p.body.setTranslation(target,true);p.body.setRotation(rot,true);}
-            else {delta.clampLength(0,Math.max(12,Math.hypot(...v)+8)*step);p.body.setNextKinematicTranslation({x:old.x+delta.x,y:old.y+delta.y,z:old.z+delta.z});p.body.setNextKinematicRotation(rot);}
+            if(oppDelta.length()>12){p.body.setTranslation(oppTarget,true);p.body.setRotation(rot,true);}
+            else {oppDelta.clampLength(0,Math.max(12,Math.hypot(...v)+8)*step);p.body.setNextKinematicTranslation({x:old.x+oppDelta.x,y:old.y+oppDelta.y,z:old.z+oppDelta.z});p.body.setNextKinematicRotation(rot);}
         }
     }
     let vehicle = null;
@@ -853,6 +861,9 @@ function clearOrbitMomentum() {
         min: controls.minDistance, max: controls.maxDistance,
         polar: controls.maxPolarAngle,
         minPolar: controls.minPolarAngle,
+        minAzimuth: controls.minAzimuthAngle,
+        maxAzimuth: controls.maxAzimuthAngle,
+        dampingFactor: controls.dampingFactor,
         rotateSpeed: controls.rotateSpeed,
         zoomSpeed: controls.zoomSpeed,
         rotate: controls.enableRotate,
@@ -863,40 +874,46 @@ function clearOrbitMomentum() {
     let accumulator = 0;
     let steering = 0;
 
-    // VX_ARCADE_DRIFT_V5
+    // VX_NFS_NL_DRIFT_V6
     const DRIFT_CONFIG = Object.freeze({
 
         entrySpeed: 35 / 3.6,
         exitSpeed: 18 / 3.6,
 
-        entryResponse: 5,
-        recoveryResponse: 7,
-        directionResponse: 6,
+        entryResponse: 6.5,
+        recoveryResponse: 7.5,
+        directionResponse: 8,
 
-        minimumAngle: 16 * Math.PI / 180,
+        minimumAngle: 10 * Math.PI / 180,
         maximumAngle: 28 * Math.PI / 180,
 
-        maximumLateralAcceleration: 17,
-        headingResponse: 5,
-        yawResponse: 6,
+        maximumLateralAcceleration: 18,
+        headingResponse: 6,
+        yawResponse: 7,
 
-        frontGrip: 1.8,
+        frontGrip: 1.85,
         rearGrip: 1.15,
 
         frontStiffness: 1.0,
         rearStiffness: 0.65,
 
-        driftBrake: 8,
-        poweredDriftForce: 0.80
+        driftBrake: 2,
+        poweredDriftForce: 0.92,
+        brakeTapWindow: 0.24,
+        counterExitWindow: 0.28
     });
 
     let driftBlend = 0;
     let driftDirection = 0;
+    let driftSide = 0;
     let driftActive = false;
-
-    // VX_DRIFT_STATE_V5
     let driftConsumed = false;
     let driftNeutralTime = 0;
+    let driftCounterTime = 0;
+    let driftSlipFactor = 1;
+    let brakeHoldTime = 0;
+    let wasBrake = false;
+    let wasHandbrake = false;
     let travelled = 0;
 
     const step = 1 / 120;
@@ -915,6 +932,7 @@ function clearOrbitMomentum() {
     }
 
     function recoverMobility(pose) {
+        respawnGeneration++;
         body.setTranslation(pose.position, true);
         body.setRotation(pose.rotation, true);
         body.setLinvel({x:0,y:0,z:0}, true);
@@ -1050,13 +1068,50 @@ const currentPhysicsRotation = new THREE.Quaternion();
 const previousWheelRotation = new Float64Array(4);
 const currentWheelRotation = new Float64Array(4);
 
+const previousSuspensionLength = new Float64Array(4);
+const currentSuspensionLength = new Float64Array(4);
+
+let wheelRestLength = 0.35;
+let wheelStaticEq = 0.26;
+
 let previousPhysicsSteering = 0;
 let currentPhysicsSteering = 0;
+
+// Scratch math objects to avoid per-step allocations
+const physForward = new THREE.Vector3();
+const physQuat = new THREE.Quaternion();
+const physRoadUp = new THREE.Vector3();
+const physTmpN = new THREE.Vector3();
+const physTangent = new THREE.Vector3();
+const physSide = new THREE.Vector3();
+const physVel = new THREE.Vector3();
+const physAero = new THREE.Vector3();
+const physNormal = new THREE.Vector3();
+const physSurfaceVel = new THREE.Vector3();
+const physDir = new THREE.Vector3();
+const physNextDir = new THREE.Vector3();
+const physTargetVel = new THREE.Vector3();
+const physCorrectedVel = new THREE.Vector3();
+const physChassisFwd = new THREE.Vector3();
+const physDesiredHeading = new THREE.Vector3();
+const physCross = new THREE.Vector3();
+const physOmega = new THREE.Vector3();
+const physUp = new THREE.Vector3();
+const physYawRate = new THREE.Vector3();
+const physTiltRate = new THREE.Vector3();
+const physError = new THREE.Vector3();
+const physDelta = new THREE.Vector3();
 
 function synchronizePhysicsState() {
 
         driftConsumed = false;
         driftNeutralTime = 0;
+        driftCounterTime = 0;
+        driftSide = 0;
+        driftSlipFactor = 1;
+        brakeHoldTime = 0;
+        wasBrake = false;
+        wasHandbrake = false;
 
     driftBlend = 0;
     driftDirection = 0;
@@ -1090,6 +1145,12 @@ function synchronizePhysicsState() {
         previousWheelRotation[i] = angle;
         currentWheelRotation[i] = angle;
 
+        const susp =
+            controller.wheelSuspensionLength(i) ?? wheelStaticEq;
+
+        previousSuspensionLength[i] = susp;
+        currentSuspensionLength[i] = susp;
+
     }
 
 }
@@ -1109,6 +1170,10 @@ function capturePreviousPhysicsState() {
 
     previousWheelRotation.set(
         currentWheelRotation
+    );
+
+    previousSuspensionLength.set(
+        currentSuspensionLength
     );
 
 }
@@ -1132,6 +1197,9 @@ function captureCurrentPhysicsState() {
 
         currentWheelRotation[i] =
             controller.wheelRotation(i) || 0;
+
+        currentSuspensionLength[i] =
+            controller.wheelSuspensionLength(i) ?? wheelStaticEq;
 
     }
 
@@ -1162,6 +1230,9 @@ let selectedCar = VEHICLES[0].id;
         controls.maxPolarAngle = orbitLimits.polar;
         controls.enablePan = orbitLimits.pan;
         controls.minPolarAngle = orbitLimits.minPolar;
+        controls.minAzimuthAngle = orbitLimits.minAzimuth;
+        controls.maxAzimuthAngle = orbitLimits.maxAzimuth;
+        controls.dampingFactor = orbitLimits.dampingFactor;
         controls.rotateSpeed = orbitLimits.rotateSpeed;
         controls.zoomSpeed = orbitLimits.zoomSpeed;
         controls.enableRotate = orbitLimits.rotate;
@@ -1199,8 +1270,6 @@ let selectedCar = VEHICLES[0].id;
 
                     leaveParking();
 
-                    cameraMode = "chase";
-
                     resetAllInputs();
 
                     previousPosition.copy(
@@ -1208,7 +1277,7 @@ let selectedCar = VEHICLES[0].id;
                     );
 
                     touch.hidden = !matchMedia(
-                        "(pointer: coarse)"
+                        "(any-pointer: coarse)"
                     ).matches;
 
                     updateCamera(0, true);
@@ -1230,7 +1299,7 @@ let selectedCar = VEHICLES[0].id;
 
         }
 
-        parked = true; stuckTime = tippedTime = assistTime = 0; previousView = "chase";
+        parked = true; stuckTime = tippedTime = assistTime = 0; previousView = cameraMode;
 
         const wasCockpit = cameraMode === "cockpit";
 
@@ -1410,6 +1479,9 @@ document.body.appendChild(touch);
     window.addEventListener("keydown", event => {
 
         if (!active) return;
+        if (document.body.classList.contains("vx-menu-open")) return;
+        if (!document.getElementById("vx-loading")?.hidden) return;
+        if (!document.getElementById("vx-multiplayer")?.hidden) return;
 
         if (
             ["INPUT", "SELECT", "TEXTAREA"]
@@ -1511,8 +1583,14 @@ const heldPointers = new Map();
         driftActive = false;
         driftBlend = 0;
         driftDirection = 0;
+        driftSide = 0;
         driftConsumed = false;
         driftNeutralTime = 0;
+        driftCounterTime = 0;
+        driftSlipFactor = 1;
+        brakeHoldTime = 0;
+        wasBrake = false;
+        wasHandbrake = false;
     }
 
     for (const button of touchButtons) {
@@ -1673,6 +1751,7 @@ function removeCurrentVehicle() {
 
         yaw.setFromAxisAngle(yAxis, heading);
 
+        respawnGeneration++;
         body.setTranslation(position, true);
         body.setRotation(yaw, true);
 
@@ -1730,6 +1809,8 @@ function removeCurrentVehicle() {
             const comY = vehicle.wheels.reduce((sum,w)=>sum+w.position.y,0)/4 + size.y*0.08;
             const stiffness = THREE.MathUtils.clamp(26 + (size.y-1.4)*4, 24, 34);
             const rest = THREE.MathUtils.clamp(size.y*0.22,0.30,0.42);
+            wheelRestLength = rest;
+            wheelStaticEq = rest - (9.81 / (4 * stiffness));
             const inertia = {x:spec.mass*(size.y**2+size.z**2)/12*1.4,
                 y:spec.mass*(size.x**2+size.z**2)/12,
                 z:spec.mass*(size.x**2+size.y**2)/12*2.0};
@@ -1753,6 +1834,8 @@ function removeCurrentVehicle() {
                 .setContactForceEventThreshold(1000), body);
             audioImpact = null;
             audioBrake = 0;
+            lastPeerCollisionTime = -Infinity;
+            lastWallHitTime = -Infinity;
 
             controller = world.createVehicleController(body);
 
@@ -1812,7 +1895,7 @@ function removeCurrentVehicle() {
 
 
             touch.hidden = !matchMedia(
-                "(pointer: coarse)"
+                "(any-pointer: coarse)"
             ).matches;
 
             onStart();
@@ -1972,8 +2055,22 @@ function removeCurrentVehicle() {
     }
 
     function physicsStep() {
-        if (race?.locked) { if (keys.size || heldPointers.size || keyboardHeld.size) resetAllInputs(); race.tick(step,body.translation(),body.linvel()); return; }
         capturePreviousPhysicsState();
+        if (race?.locked) {
+            if (keys.size || heldPointers.size || keyboardHeld.size) resetAllInputs();
+            steering = 0;
+            for (let i = 0; i < 4; i++) {
+                controller.setWheelSteering(i, 0);
+                controller.setWheelEngineForce(i, 0);
+                controller.setWheelBrake(i, 180);
+            }
+            stepOpponents();
+            controller.updateVehicle(step, undefined, 0x00010001);
+            physics.world.step(audioQueue);
+            race.tick(step, body.translation(), body.linvel());
+            captureCurrentPhysicsState();
+            return;
+        }
 
         const spec = VEHICLE_SPECS[vehicle.config.id];
 
@@ -1981,15 +2078,8 @@ function removeCurrentVehicle() {
 
         const rotation = body.rotation();
 
-        const forward = new THREE.Vector3(0, 0, 1)
-            .applyQuaternion(
-                new THREE.Quaternion(
-                    rotation.x,
-                    rotation.y,
-                    rotation.z,
-                    rotation.w
-                )
-            );
+        physQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
+        const forward = physForward.set(0, 0, 1).applyQuaternion(physQuat);
 
         const signedSpeed =
             velocity.x * forward.x +
@@ -2031,7 +2121,7 @@ function removeCurrentVehicle() {
 
         }
 
-        // VX_ARCADE_V8 + trajectory-based arcade drift V5
+        // VX_ARCADE_V8 + NFS No Limits–style drift V6
 
         const planarSpeed = Math.hypot(
             velocity.x,
@@ -2060,7 +2150,7 @@ function removeCurrentVehicle() {
             )
         );
 
-        const roadUp = new THREE.Vector3();
+        const roadUp = physRoadUp.set(0, 0, 0);
         let grounded = 0;
 
         for (let i = 0; i < 4; i++) {
@@ -2074,9 +2164,7 @@ function removeCurrentVehicle() {
             if (n && n.y > 0.65) {
 
                 roadUp.add(
-                    new THREE.Vector3(
-                        n.x, n.y, n.z
-                    ).normalize()
+                    physTmpN.set(n.x, n.y, n.z).normalize()
                 );
 
                 grounded++;
@@ -2087,37 +2175,77 @@ function removeCurrentVehicle() {
             grounded >= 2 &&
             roadUp.lengthSq() > 0.01;
 
-        // VX_DRIFT_SESSION_V5: one session per intentional brake hold.
-        const driftButton = brake || handbrake;
+        // NFS No Limits drift session:
+        // - Handbrake (Space) or a quick Brake (S) tap while steering initiates drift.
+        // - Holding S alone past brakeTapWindow without throttle cancels drift and applies real brakes.
+        // - Locked driftSide allows counter-steering to widen the line without snapping sides.
+        const brakeJustPressed = brake && !wasBrake;
+        const handbrakeJustPressed = handbrake && !wasHandbrake;
+        brakeHoldTime = brake ? brakeHoldTime + step : 0;
+        wasBrake = brake;
+        wasHandbrake = handbrake;
+
+        const driftButton = handbrake || brake;
         if (!driftButton) driftConsumed = false;
 
-        const canEnter = supported && signedSpeed > 2 &&
-            planarSpeed >= DRIFT_CONFIG.entrySpeed && steerInput !== 0;
-        const canContinue = supported && signedSpeed > 0.8 &&
-            planarSpeed >= DRIFT_CONFIG.exitSpeed;
+        const brakeTapTrigger = brake && (brakeJustPressed || brakeHoldTime <= DRIFT_CONFIG.brakeTapWindow);
+        const intentionalBraking = brake && !handbrake && !accelerate && brakeHoldTime > DRIFT_CONFIG.brakeTapWindow;
+        const wallHitRecent = performance.now() - lastWallHitTime < 150;
 
-        if (!driftActive && driftButton && !driftConsumed && canEnter) {
+        const canEnter = supported && !wallHitRecent && signedSpeed > 2 &&
+            planarSpeed >= DRIFT_CONFIG.entrySpeed && steerInput !== 0;
+        const canContinue = supported && !wallHitRecent && signedSpeed > 0.8 &&
+            planarSpeed >= DRIFT_CONFIG.exitSpeed && !intentionalBraking;
+
+        if (!driftActive && !driftConsumed && canEnter && (handbrakeJustPressed || handbrake || brakeTapTrigger)) {
             driftActive = true;
             driftConsumed = true;
+            driftSide = Math.sign(steerInput);
             driftNeutralTime = 0;
+            driftCounterTime = 0;
         }
 
+        let targetDriftDir = 0;
+        let targetSlipFactor = 0.65;
+
         if (driftActive) {
-            driftNeutralTime = steerInput === 0 ? driftNeutralTime + step : 0;
-            if (!canContinue || driftNeutralTime >= 0.20) {
+            const intoDrift = steerInput * driftSide;
+            if (intoDrift > 0) {
+                driftNeutralTime = 0;
+                driftCounterTime = 0;
+                targetDriftDir = driftSide;
+                targetSlipFactor = 1.0;
+            } else if (intoDrift === 0) {
+                driftNeutralTime += step;
+                driftCounterTime = 0;
+                targetDriftDir = driftSide * 0.45;
+                targetSlipFactor = 0.60;
+            } else {
+                // Counter-steering widens the arc instead of snapping to the opposite side.
+                driftCounterTime += step;
+                driftNeutralTime = 0;
+                targetDriftDir = driftSide * 0.12;
+                targetSlipFactor = 0.25;
+            }
+
+            if (!canContinue || driftNeutralTime >= 0.22 || driftCounterTime >= DRIFT_CONFIG.counterExitWindow) {
                 driftActive = false;
                 driftNeutralTime = 0;
+                driftCounterTime = 0;
                 if (driftButton) driftConsumed = true;
             }
         }
 
         const response = driftActive ? DRIFT_CONFIG.entryResponse : DRIFT_CONFIG.recoveryResponse;
         driftBlend += ((driftActive ? 1 : 0) - driftBlend) * (1 - Math.exp(-response * step));
-        driftDirection += ((driftActive ? steerInput : 0) - driftDirection) *
+        driftDirection += (targetDriftDir - driftDirection) *
+            (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
+        driftSlipFactor += (targetSlipFactor - driftSlipFactor) *
             (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
         if (!canContinue || (!driftActive && driftBlend < 0.01)) {
             driftBlend = 0;
             driftDirection = 0;
+            driftSide = 0;
         }
 
         const driftWeight = driftBlend * driftBlend * (3 - 2 * driftBlend);
@@ -2143,15 +2271,15 @@ function removeCurrentVehicle() {
 
             roadUp.normalize();
 
-            const tangent = forward.clone()
+            const tangent = physTangent.copy(forward)
                 .projectOnPlane(roadUp)
                 .normalize();
 
-            const side = new THREE.Vector3()
+            const side = physSide
                 .crossVectors(roadUp, tangent)
                 .normalize();
 
-            const v = new THREE.Vector3(
+            const v = physVel.set(
                 velocity.x,
                 velocity.y,
                 velocity.z
@@ -2192,7 +2320,7 @@ function removeCurrentVehicle() {
                 grounded / 4;
 
             body.applyImpulse(
-                roadUp.clone().multiplyScalar(
+                physAero.copy(roadUp).multiplyScalar(
                     -aero * step
                 ),
                 true
@@ -2236,14 +2364,14 @@ function removeCurrentVehicle() {
             const rear = i >= 2;
 
             const normalBrake = driftTransition
-                ? (accelerate ? 0 : 2)
+                ? (accelerate ? 0 : (intentionalBraking ? braking : 2))
                 : handbrake && rear
                     ? 220
                     : braking;
 
             const wheelBrake = lerp(
                 normalBrake,
-                DRIFT_CONFIG.driftBrake,
+                intentionalBraking ? braking : (accelerate ? DRIFT_CONFIG.driftBrake : 12),
                 driftWeight
             );
 
@@ -2295,11 +2423,11 @@ function removeCurrentVehicle() {
         stepOpponents();
         controller.updateVehicle(step, undefined, 0x00010001);
 
-        // VX_DRIFT_TRAJECTORY_CONTROL_V5
+        // VX_NFS_NL_DRIFT_TRAJECTORY_V6
 
         if (drifting && supported) {
 
-            const normal = new THREE.Vector3();
+            const normal = physNormal.set(0, 0, 0);
             let contacts = 0;
 
             for (let i = 0; i < 4; i++) {
@@ -2313,9 +2441,7 @@ function removeCurrentVehicle() {
                 if (n && n.y > 0.65) {
 
                     normal.add(
-                        new THREE.Vector3(
-                            n.x, n.y, n.z
-                        ).normalize()
+                        physTmpN.set(n.x, n.y, n.z).normalize()
                     );
 
                     contacts++;
@@ -2328,14 +2454,14 @@ function removeCurrentVehicle() {
 
                 const current = body.linvel();
 
-                const worldVelocity = new THREE.Vector3(
+                const worldVelocity = physVel.set(
                     current.x,
                     current.y,
                     current.z
                 );
 
-                const surfaceVelocity = worldVelocity
-                    .clone()
+                const surfaceVelocity = physSurfaceVel
+                    .copy(worldVelocity)
                     .projectOnPlane(normal);
 
                 const surfaceSpeed =
@@ -2343,12 +2469,9 @@ function removeCurrentVehicle() {
 
                 if (surfaceSpeed > 3) {
 
-                    const direction = surfaceVelocity
-                        .clone()
+                    const direction = physDir
+                        .copy(surfaceVelocity)
                         .normalize();
-
-                    // Player input controls the actual
-                    // trajectory, not only chassis yaw.
 
                     const turnRate = clamp(
                         DRIFT_CONFIG.maximumLateralAcceleration /
@@ -2360,19 +2483,23 @@ function removeCurrentVehicle() {
                     const turn =
                         driftDirection * turnRate * driftWeight * step;
 
-                    const nextDirection = direction
-                        .clone()
+                    const nextDirection = physNextDir
+                        .copy(direction)
                         .applyAxisAngle(normal, turn);
 
-                    const targetVelocity = nextDirection
-                        .clone()
-                        .multiplyScalar(surfaceSpeed);
+                    // Subtle speed scrub proportional to slip tightness; preserves sweeping drift momentum.
+                    const scrubRate = 0.04 + 0.14 * Math.max(0, driftSlipFactor - 0.35);
+                    const targetSpeed = Math.max(
+                        DRIFT_CONFIG.exitSpeed,
+                        surfaceSpeed * (1 - scrubRate * driftWeight * step)
+                    );
 
-                    // Preserve velocity perpendicular
-                    // to the road surface.
+                    const targetVelocity = physTargetVel
+                        .copy(nextDirection)
+                        .multiplyScalar(targetSpeed);
 
-                    const correctedVelocity = worldVelocity
-                        .clone()
+                    const correctedVelocity = physCorrectedVel
+                        .copy(worldVelocity)
                         .sub(surfaceVelocity)
                         .add(targetVelocity);
 
@@ -2381,22 +2508,16 @@ function removeCurrentVehicle() {
                         true
                     );
 
-                    // Coordinate body heading with the
-                    // newly steered movement trajectory.
-
                     const q = body.rotation();
+                    physQuat.set(q.x, q.y, q.z, q.w);
 
-                    const chassisForward =
-                        new THREE.Vector3(0, 0, 1)
-                        .applyQuaternion(
-                            new THREE.Quaternion(
-                                q.x, q.y, q.z, q.w
-                            )
-                        )
+                    const chassisForward = physChassisFwd
+                        .set(0, 0, 1)
+                        .applyQuaternion(physQuat)
                         .projectOnPlane(normal)
                         .normalize();
 
-                    const angle = lerp(
+                    const baseAngle = lerp(
                         DRIFT_CONFIG.minimumAngle,
                         DRIFT_CONFIG.maximumAngle,
                         clamp(
@@ -2405,15 +2526,16 @@ function removeCurrentVehicle() {
                             1
                         )
                     );
+                    const angle = baseAngle * clamp(driftSlipFactor, 0.2, 1.0);
 
-                    const desiredHeading = nextDirection
-                        .clone()
+                    const desiredHeading = physDesiredHeading
+                        .copy(nextDirection)
                         .applyAxisAngle(
                             normal,
-                            driftDirection * angle * driftWeight
+                            driftSide * angle * driftWeight
                         );
 
-                    const cross = new THREE.Vector3()
+                    const cross = physCross
                         .crossVectors(
                             chassisForward,
                             desiredHeading
@@ -2440,7 +2562,7 @@ function removeCurrentVehicle() {
 
                     const angular = body.angvel();
 
-                    const omega = new THREE.Vector3(
+                    const omega = physOmega.set(
                         angular.x,
                         angular.y,
                         angular.z
@@ -2466,7 +2588,7 @@ function removeCurrentVehicle() {
                 }
             }
         }
-        audioBrake = driftActive ? .45 : handbrake ? 1 : braking >= 120 ? .65 : 0;
+        audioBrake = handbrake ? 1 : (braking >= 120 ? .65 : (driftActive ? .45 : 0));
         physics.world.step(audioQueue);
         audioQueue.drainContactForceEvents(event => {
             if (!audioCollider) return;
@@ -2475,12 +2597,25 @@ function removeCurrentVehicle() {
             if (a !== h && b !== h) return;
             const other = physics.world.getCollider(a === h ? b : a);
             const parent = other?.parent();
-            const peer = [...opponents.values()].some(p => p.body.handle === parent?.handle);
+            let peer = false;
+            if (parent) {
+                for (const p of opponents.values()) {
+                    if (p.body.handle === parent.handle) { peer = true; break; }
+                }
+            }
             const n = event.maxForceDirection();
             if (!peer && Math.abs(n.y) > .85) return;
             const strength = event.totalForceMagnitude() * step / Math.max(1, spec.mass);
-            if (strength < .35) return;
             const now = performance.now();
+            if (!peer && Math.abs(n.y) < 0.5 && strength >= 1.1) {
+                lastWallHitTime = now;
+                if (driftActive) {
+                    driftActive = false;
+                    driftConsumed = true;
+                }
+            }
+            if (strength < .35) return;
+            if (peer) lastPeerCollisionTime = now;
             if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength) return;
             audioImpact = {serial: ++audioSerial, strength, peer, time: now};
         });
@@ -2489,20 +2624,21 @@ function removeCurrentVehicle() {
         for(let i=0;i<4;i++) {
             if(!controller.wheelIsInContact(i)) continue;
             const n=controller.wheelContactNormal(i);
-            if(n && n.y>0.65) {roadUp.add(new THREE.Vector3(n.x,n.y,n.z).normalize()); grounded++;}
+            if(n && n.y>0.65) {roadUp.add(physTmpN.set(n.x,n.y,n.z).normalize()); grounded++;}
         }
         if(grounded>=2 && roadUp.lengthSq()>0.01) {
             roadUp.normalize();
             const q=body.rotation(), w=body.angvel();
-            const up=new THREE.Vector3(0,1,0).applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
-            const omega=new THREE.Vector3(w.x,w.y,w.z);
-            const yawRate=roadUp.clone().multiplyScalar(omega.dot(roadUp));
-            const tiltRate=omega.sub(yawRate);
-            const error=new THREE.Vector3().crossVectors(up,roadUp);
+            physQuat.set(q.x,q.y,q.z,q.w);
+            const up=physUp.set(0,1,0).applyQuaternion(physQuat);
+            const omega=physOmega.set(w.x,w.y,w.z);
+            const yawRate=physYawRate.copy(roadUp).multiplyScalar(omega.dot(roadUp));
+            const tiltRate=physTiltRate.copy(omega).sub(yawRate);
+            const error=physError.crossVectors(up,roadUp);
             const angle=Math.acos(THREE.MathUtils.clamp(up.dot(roadUp),-1,1));
             const risk=THREE.MathUtils.smoothstep(angle,0.10,0.55);
             // Critically damped-style angular feedback, bounded per physics step.
-            const delta=error.multiplyScalar(24*risk).addScaledVector(tiltRate,-(3+7*risk)).multiplyScalar(step).clampLength(0,0.16);
+            const delta=physDelta.copy(error).multiplyScalar(24*risk).addScaledVector(tiltRate,-(3+7*risk)).multiplyScalar(step).clampLength(0,0.16);
             const result=yawRate.add(tiltRate).add(delta);
             body.setAngvel(result,true);
         }
@@ -2587,6 +2723,24 @@ const visualSteering = THREE.MathUtils.lerp(
     alpha
 );
 
+            const suspLen = THREE.MathUtils.lerp(
+                previousSuspensionLength[i],
+                currentSuspensionLength[i],
+                alpha
+            );
+
+            const suspDelta = THREE.MathUtils.clamp(
+                wheelStaticEq - suspLen,
+                -wheelRestLength * 0.65,
+                wheelRestLength * 0.65
+            );
+
+            if (wheel.basePosition && wheel.upAxis) {
+                wheel.object.position
+                    .copy(wheel.basePosition)
+                    .addScaledVector(wheel.upAxis, suspDelta);
+            }
+
             yaw.setFromAxisAngle(
                 yAxis,
                 i < 2 ? visualSteering : 0
@@ -2630,7 +2784,7 @@ const visualSteering = THREE.MathUtils.lerp(
 
         const speed = Math.hypot(v.x, v.z) * 3.6;
 
-        const forward = new THREE.Vector3(0, 0, 1)
+        const forward = physForward.set(0, 0, 1)
             .applyQuaternion(vehicle.root.quaternion);
 
         const signedSpeed = v.x * forward.x +
@@ -2682,27 +2836,40 @@ updateCamera(dt);
         applyNetworkImpact(dv, yaw){
             if(!active||!body||race?.locked||!race?.online)return;
             if(parked) leaveParking();
+            const now = performance.now();
+            if (now - lastPeerCollisionTime < 220) return;
             const m=body.mass();body.applyImpulse({x:dv[0]*m,y:0,z:dv[1]*m},true);
-            const strength=Math.hypot(...dv);if(strength>=.35)audioImpact={serial:++audioSerial,strength,peer:true,time:performance.now()};
+            const strength=Math.hypot(...dv);if(strength>=.35)audioImpact={serial:++audioSerial,strength,peer:true,time:now};
             const a=body.angvel();body.setAngvel({x:a.x,y:THREE.MathUtils.clamp(a.y+yaw,-2.5,2.5),z:a.z},true);
         },
         get audioState(){
             if(!active||!vehicle||!body||!controller)return null;
             const v=body.linvel(),p=body.translation();
-            const f=new THREE.Vector3(0,0,1).applyQuaternion(vehicle.root.quaternion);
+            const f=physForward.set(0,0,1).applyQuaternion(vehicle.root.quaternion);
             const speed=Math.hypot(v.x,v.z)*3.6;
             const lateral=Math.abs(v.x*f.z-v.z*f.x);
-            let grounded=false;
-            for(let i=0;i<4;i++)if(controller.wheelIsInContact(i))grounded=true;
-            return {id:vehicle.config.id,running:!parked,interior:cameraMode==="cockpit",
+            let grounded=false, roadHits=0, contactHits=0;
+            for(let i=0;i<4;i++){
+                if(controller.wheelIsInContact(i)){
+                    grounded=true; contactHits++;
+                    const g=controller.wheelGroundObject(i);
+                    if(g && physics.roadColliders?.has(g.handle)) roadHits++;
+                }
+            }
+            const surface = grounded && contactHits > 0 && roadHits === 0 ? "offroad" : "asphalt";
+            return {id:vehicle.config.id,running:!parked,interior:cameraMode==="cockpit",surface,
                 speed,throttle:!parked&&!race?.locked&&(pressed("KeyW","ArrowUp")||pressed("KeyS","ArrowDown")&&speed<8),
                 brake:!parked&&!race?.locked?audioBrake:0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
                 position:[p.x,p.y,p.z],velocity:[v.x,v.y,v.z]};
         },
+        get rotation(){
+            return vehicle?.root.quaternion;
+        },
+        get respawnGeneration(){ return respawnGeneration; },
         get snapshot(){
             if(!active||!vehicle||!body||!controller)return null;
             const v=body.linvel();
-            return {p:[body.translation().x,body.translation().y,body.translation().z],q:[body.rotation().x,body.rotation().y,body.rotation().z,body.rotation().w],v:[v.x,v.y,v.z],size:vehicle.size.toArray(),steer:steering,spin:Array.from({length:4},(_,i)=>controller.wheelRotation(i)||0),headlights:!!effects?.headlightsEnabled,flags:parked?[false,false,false]:[pressed("KeyW","ArrowUp"),pressed("KeyS","ArrowDown"),pressed("Space")],contacts:Array.from({length:4},(_,i)=>{if(!controller.wheelIsInContact(i))return null;const p=controller.wheelContactPoint(i),n=controller.wheelContactNormal(i);return p&&n?[p.x,p.y,p.z,n.x,n.y,n.z]:null;})};
+            return {generation:respawnGeneration,p:[body.translation().x,body.translation().y,body.translation().z],q:[body.rotation().x,body.rotation().y,body.rotation().z,body.rotation().w],v:[v.x,v.y,v.z],size:vehicle.size.toArray(),steer:steering,spin:Array.from({length:4},(_,i)=>controller.wheelRotation(i)||0),headlights:!!effects?.headlightsEnabled,flags:parked?[false,false,false]:[pressed("KeyW","ArrowUp"),pressed("KeyS","ArrowDown"),pressed("Space")],contacts:Array.from({length:4},(_,i)=>{if(!controller.wheelIsInContact(i))return null;const p=controller.wheelContactPoint(i),n=controller.wheelContactNormal(i);return p&&n?[p.x,p.y,p.z,n.x,n.y,n.z]:null;})};
         },
         get position() {
             return vehicle?.root.position;
