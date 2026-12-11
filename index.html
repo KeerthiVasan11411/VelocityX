@@ -388,9 +388,173 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 </style>
 <!-- VX_VASS_DYNAMIC_END -->
 
+
+<!-- VX_VASS_CINEMATIC_FLIGHT_V4 -->
+<style>
+
+#vass-startup .vass-brand {
+    background: none !important;
+    animation: none !important;
+    line-height: 1 !important;
+}
+
+#vass-startup .vass-flight-logo {
+    display: block;
+    width: 2.65em;
+    max-width: 94%;
+    height: auto;
+    margin: auto;
+    overflow: visible;
+}
+
+#vass-startup .vass-flight-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+#vass-startup.vass-flight-active {
+    background: transparent !important;
+    transition: none !important;
+}
+
+#vass-startup.vass-flight-active .vass-signature,
+#vass-startup.vass-flight-active .vass-progress {
+    visibility: hidden !important;
+}
+
+</style>
+
+
+<!-- VX_VASS_CLEAN_ENTRANCE_V8 -->
+<style>
+#vass-startup .vass-flight-logo { opacity:1; }
+#vass-startup .vass-company { opacity:0; animation:vxCompanyIn .65s ease-in-out 1.15s forwards; }
+#vass-startup .vass-light-line { opacity:0; transform:scaleX(0); animation:vxLineIn .7s ease-in-out 1.5s forwards; }
+#vass-startup .vass-light-line span { opacity:0; animation:vxRedLightSweep 3s linear 2.1s infinite,vxCompanyIn .3s ease 2.1s forwards; }
+@keyframes vxCompanyIn { to { opacity:1; } }
+@keyframes vxLineIn { to { opacity:1; transform:scaleX(1); } }
+#vass-startup.vass-awakening-complete .vass-company,
+#vass-startup.vass-awakening-complete .vass-light-line { opacity:1; transform:none; animation:none; }
+@media(prefers-reduced-motion:reduce){
+#vass-startup .vass-company,#vass-startup .vass-light-line,#vass-startup .vass-light-line span {opacity:1;transform:none;animation:none;}
+}
+</style>
 <section id="vass-startup" role="status" aria-label="VASS Racing Games loading">
 <div class="vass-signature" aria-hidden="true">
-    <div class="vass-brand">VASS</div>
+    
+<div class="vass-brand">
+
+    <svg class="vass-flight-logo"
+         viewBox="217 145 386 106"
+         xmlns="http://www.w3.org/2000/svg">
+
+        <defs>
+
+            <linearGradient id="vx-flight-metal"
+                x1="0" y1="0" x2=".8" y2="1">
+
+                <stop offset="0%" stop-color="#8c929d"/>
+                <stop offset="35%" stop-color="#f3f5f8"/>
+                <stop offset="55%" stop-color="#d9dde4"/>
+                <stop offset="100%" stop-color="#9399a4"/>
+
+            </linearGradient>
+
+        
+<linearGradient id="vx-awakening-beam"><stop offset="0" stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+<mask id="vx-awakening-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="217" y="145" width="386" height="106" style="mask-type:alpha">
+<rect id="vx-reveal-base" x="217" y="145" width="386" height="106" fill="white" opacity="0"/>
+<rect id="vx-reveal-beam" x="50" y="100" width="160" height="220" fill="url(#vx-awakening-beam)" transform="skewX(-12)"/>
+</mask>
+
+
+
+</defs>
+
+        <g fill="url(#vx-flight-metal)" mask="url(#vx-awakening-mask)">
+
+            <!-- V -->
+
+            <path d="
+                M227 155
+                H251
+                L261 217
+                L298 155
+                H323
+                L269 241
+                H244
+                Z"/>
+
+            <!-- A -->
+
+            <path transform="translate(5 0)" fill-rule="evenodd" d="
+                M300 241
+                L354 155
+                H379
+                L399 241
+                H375
+                L370 224
+                H334
+                L323 241
+                Z
+
+                M345 207
+                H365
+                L360 181
+                Z"/>
+
+            <!-- S -->
+
+            <path transform="translate(15 0)" d="
+                M488 155
+                L483 176
+                H438
+                Q427 176 425 184
+                Q424 190 434 190
+                H454
+                Q481 190 476 216
+                Q471 241 440 241
+                H402
+                L407 221
+                H442
+                Q453 221 454 213
+                Q455 208 445 208
+                H427
+                Q400 208 406 182
+                Q412 155 439 155
+                Z"/>
+
+            <!-- S -->
+
+            <path transform="translate(8 0)" d="
+                M585 155
+                L580 176
+                H535
+                Q524 176 522 184
+                Q521 190 531 190
+                H551
+                Q578 190 573 216
+                Q568 241 537 241
+                H499
+                L504 221
+                H539
+                Q550 221 551 213
+                Q552 208 542 208
+                H524
+                Q497 208 503 182
+                Q509 155 536 155
+                Z"/>
+
+        </g>
+
+    </svg>
+
+</div>
+
     <div class="vass-company">RACING GAMES</div>
     <div class="vass-light-line">
         <span></span>
@@ -400,15 +564,415 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 <script>
 (()=>{
  const root=document.getElementById("vass-startup"),status=document.getElementById("vass-status"),fill=root.querySelector(".vass-fill"),retry=document.getElementById("vass-retry");
- let world=false,preview=false,finished=false;
+ 
+ function playVassCinematicFlight() {
+
+    const signature = root.querySelector(".vass-signature");
+    const logo = root.querySelector(".vass-flight-logo");
+
+    if (
+        !signature ||
+        !logo ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+        root.remove();
+        return;
+    }
+
+    const ns = "http://www.w3.org/2000/svg";
+
+    function create(tag, attributes = {}) {
+
+        const node = document.createElementNS(ns, tag);
+
+        for (const [key, value] of Object.entries(attributes)) {
+            node.setAttribute(key, String(value));
+        }
+
+        return node;
+
+    }
+
+    const bounds = root.getBoundingClientRect();
+
+    const width = bounds.width;
+    const height = bounds.height;
+
+    const matrix = logo.getScreenCTM();
+
+    if (!width || !height || !matrix) {
+        root.remove();
+        return;
+    }
+
+    function screenPoint(x, y) {
+
+        const point =
+            new DOMPoint(x, y).matrixTransform(matrix);
+
+        return {
+            x: point.x - bounds.left,
+            y: point.y - bounds.top
+        };
+
+    }
+
+    // Exact triangular opening of A.
+
+    const points = [
+        screenPoint(350, 207),
+        screenPoint(370, 207),
+        screenPoint(365, 181)
+    ];
+
+    const ax =
+        points.reduce((sum,p) => sum+p.x,0) / 3;
+
+    const ay =
+        points.reduce((sum,p) => sum+p.y,0) / 3;
+
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    const overlay = create("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        class: "vass-flight-overlay",
+        preserveAspectRatio: "none",
+        "aria-hidden": "true"
+    });
+
+    const defs = create("defs");
+
+    const mask = create("mask", {
+        id: "vx-flight-mask",
+        maskUnits: "userSpaceOnUse",
+        maskContentUnits: "userSpaceOnUse",
+        x: 0,
+        y: 0,
+        width,
+        height
+    });
+
+    mask.style.maskType = "luminance";
+
+    mask.append(create("rect", {
+        width,
+        height,
+        fill: "white"
+    }));
+
+    const hole = create("polygon", {
+        points: points.map(p => `${p.x},${p.y}`).join(" "),
+        fill: "white"
+    });
+
+    mask.append(hole);
+    defs.append(mask);
+    overlay.append(defs);
+
+    const masked = create("g", {
+        mask: "url(#vx-flight-mask)"
+    });
+
+    masked.append(create("rect", {
+        width,
+        height,
+        fill: "#050608"
+    }));
+
+    const world = create("g");
+
+    // Reproduce the stationary logo exactly.
+
+    const logoCopy = logo.cloneNode(true);
+    const lb = logo.getBoundingClientRect();
+
+    logoCopy.removeAttribute("class");
+
+    logoCopy.setAttribute("x", lb.left - bounds.left);
+    logoCopy.setAttribute("y", lb.top - bounds.top);
+    logoCopy.setAttribute("width", lb.width);
+    logoCopy.setAttribute("height", lb.height);
+
+    logoCopy.querySelector("#vx-flight-metal")
+        ?.setAttribute("id", "vx-flight-metal-copy");
+
+    logoCopy
+        .querySelectorAll('[fill="url(#vx-flight-metal)"]')
+        .forEach(node => {
+            node.setAttribute(
+                "fill",
+                "url(#vx-flight-metal-copy)"
+            );
+        });
+
+    world.append(logoCopy);
+
+    // Preserve the RACING GAMES signature.
+
+    const company = signature.querySelector(".vass-company");
+
+    const cb = company.getBoundingClientRect();
+    const cs = getComputedStyle(company);
+
+    const companyText = create("text", {
+        x: cb.left - bounds.left + cb.width / 2,
+        y: cb.top - bounds.top + cb.height / 2,
+        fill: "#d0d3d9",
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        "font-family": "Arial, sans-serif",
+        "font-size": parseFloat(cs.fontSize),
+        "font-weight": "800",
+        "letter-spacing": cs.letterSpacing
+    });
+
+    companyText.textContent = "RACING GAMES";
+
+    world.append(companyText);
+
+    // Preserve the red signature light.
+
+    const line = signature.querySelector(".vass-light-line");
+    const lineBounds = line.getBoundingClientRect();
+
+    const lineX = lineBounds.left - bounds.left;
+    const lineY = lineBounds.top - bounds.top;
+
+    world.append(create("rect", {
+        x: lineX,
+        y: lineY,
+        width: lineBounds.width,
+        height: 2,
+        fill: "#292b30"
+    }));
+
+    const redGradient = create("linearGradient", {
+        id: "vx-flight-red"
+    });
+
+    [
+        ["0%", "0"],
+        ["50%", "1"],
+        ["100%", "0"]
+    ].forEach(([offset, opacity]) => {
+
+        redGradient.append(create("stop", {
+            offset,
+            "stop-color": "#ff2045",
+            "stop-opacity": opacity
+        }));
+
+    });
+
+    defs.append(redGradient);
+
+    const sweep = create("rect", {
+        x: lineX,
+        y: lineY,
+        width: lineBounds.width * 0.25,
+        height: 2,
+        fill: "url(#vx-flight-red)"
+    });
+
+    world.append(sweep);
+
+    masked.append(world);
+    overlay.append(masked);
+
+    // Calculate a safe final perspective depth.
+
+    function edgeDistance(a, b) {
+
+        return Math.abs(
+            (b.y-a.y)*ax -
+            (b.x-a.x)*ay +
+            b.x*a.y -
+            b.y*a.x
+        ) / Math.hypot(b.y-a.y, b.x-a.x);
+
+    }
+
+    const radius = Math.min(
+        edgeDistance(points[0], points[1]),
+        edgeDistance(points[1], points[2]),
+        edgeDistance(points[2], points[0])
+    );
+
+    const requiredDepth = Math.max(
+        125,
+        (
+            Math.hypot(width,height) / 2 +
+            Math.hypot(centerX-ax,centerY-ay)
+        ) / Math.max(radius,0.01) * 1.15
+    );
+
+    root.append(overlay);
+
+    root.classList.add("vass-flight-active");
+
+    // ------------------------------------------------
+    // APPROVED CAMERA MOVEMENT
+    // ------------------------------------------------
+
+    const duration = 2600;
+    const start = performance.now();
+
+    let completed = false;
+    let frame = 0;
+    let watchdog;
+
+    function finish() {
+
+        if (completed) return;
+
+        completed = true;
+
+        cancelAnimationFrame(frame);
+        clearTimeout(watchdog);
+
+        window.removeEventListener("resize", finish);
+
+        root.remove();
+
+    }
+
+    window.addEventListener(
+        "resize",
+        finish,
+        { once: true }
+    );
+
+    function animate(now) {
+
+        if (completed) return;
+
+        const elapsed = now - start;
+
+        const p = Math.min(
+            1,
+            Math.max(0, elapsed / duration)
+        );
+
+        // Smooth continuous travel.
+
+        const travel = p*p*(3-2*p);
+
+        // Perspective depth, not linear enlargement.
+
+        const depth = 1 / (
+            1 - (1 - 1/requiredDepth)*travel
+        );
+
+        // No separate sideways alignment.
+        // Forward movement and targeting are unified.
+
+        const cameraX =
+            ax + (centerX-ax)/depth;
+
+        const cameraY =
+            ay + (centerY-ay)/depth;
+
+        const transform =
+            `translate(${centerX} ${centerY}) ` +
+            `scale(${depth}) ` +
+            `translate(${-cameraX} ${-cameraY})`;
+
+        world.setAttribute("transform", transform);
+        hole.setAttribute("transform", transform);
+
+        // Reveal the actual running garage.
+
+        hole.setAttribute(
+            "fill",
+            p > 0 ? "black" : "white"
+        );
+
+        // Keep the signature light moving.
+
+        sweep.setAttribute(
+            "x",
+            lineX +
+            ((elapsed / 3000) % 1) *
+            lineBounds.width
+        );
+
+        if (p < 1) {
+
+            frame = requestAnimationFrame(animate);
+
+        } else {
+
+            finish();
+
+        }
+
+    }
+
+    watchdog = setTimeout(
+        finish,
+        duration + 800
+    );
+
+    frame = requestAnimationFrame(animate);
+
+ }
+
+
+ 
+const vxRevealLogo = root.querySelector('.vass-flight-logo');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vxCompleteLogoReveal(){
+    vxRevealLogo.querySelector(':scope > g').removeAttribute('mask');
+    vxRevealLogo.querySelector('#vx-awakening-mask')?.remove();
+    vxRevealLogo.querySelector('#vx-awakening-beam')?.remove();
+    root.classList.add('vass-awakening-complete');
+}
+function vxBeginFinalFlight(){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        try { playVassCinematicFlight(); }
+        catch(error){ console.error('VASS cinematic flight:',error); root.remove(); }
+    }));
+}
+function vxRunEntrance(){
+    return new Promise(resolve=>{
+        if(reduced){vxCompleteLogoReveal();resolve();return;}
+        const base = document.getElementById('vx-reveal-base');
+        const beam = document.getElementById('vx-reveal-beam');
+        const smooth = x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+        let start;
+        function draw(now){
+            start ??= now;
+            const t=(now-start)/1000;
+            base.setAttribute('opacity',smooth((t-.35)/1.4));
+            beam.setAttribute('x',50+700*smooth((t-.25)/1.35));
+            beam.setAttribute('opacity',1-smooth((t-1.35)/.5));
+            if(t<2.4){requestAnimationFrame(draw);return;}
+            vxCompleteLogoReveal();
+            requestAnimationFrame(()=>requestAnimationFrame(resolve));
+        }
+        requestAnimationFrame(draw);
+    });
+}
+
+let world=false,preview=false,finished=false;
  const update=()=>{if(finished)return;fill.style.width=((Number(world)+Number(preview))*50)+"%";status.textContent=world?(preview?"READY":"LOADING VEHICLE..."):"LOADING CHAMONIX ALPS...";
- if(world&&preview){finished=true;clearTimeout(watchdog);requestAnimationFrame(()=>requestAnimationFrame(()=>{root.style.opacity="0";setTimeout(()=>root.remove(),450);}));}};
+ if(world&&preview){finished=true;clearTimeout(watchdog);vxBeginFinalFlight();}};
  window.addEventListener("vx:world-ready",()=>{world=true;update();},{once:true});
  window.addEventListener("vx:preview-ready",()=>{preview=true;update();},{once:true});
  retry.onclick=()=>location.reload();
- const watchdog=setTimeout(()=>{if(!finished){status.textContent="LOADING IS TAKING LONGER THAN EXPECTED";retry.hidden=false;}},90000);
+ let watchdog;
  update();
+ vxRunEntrance().then(()=>{
+ watchdog=setTimeout(()=>{if(!finished){status.textContent="LOADING IS TAKING LONGER THAN EXPECTED";retry.hidden=false;}},90000);
+ window.vxEntranceReady=true;
+ window.dispatchEvent(new Event("vx:entrance-ready"));
+ });
 })();
 </script>
-<script type="module" src="/src/chamonixDrive/main.js"></script></body></html>
-
+<script type="module">
+function vxLoadGame(){
+ import("/src/chamonixDrive/main.js").catch(error=>{console.error("VelocityX startup:",error);const retry=document.getElementById("vass-retry");if(retry)retry.hidden=false;});
+}
+if(window.vxEntranceReady)vxLoadGame();else window.addEventListener("vx:entrance-ready",vxLoadGame,{once:true});
+</script></body></html>
