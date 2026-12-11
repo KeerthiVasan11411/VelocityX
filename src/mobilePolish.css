@@ -1,0 +1,454 @@
+/* VelocityX Mobile UX V1 — landscape-first, desktop untouched.
+   Existing lobby, HUD, renderer and pointer handlers are preserved. */
+@media (pointer: coarse) and (orientation: landscape) {
+  :root {
+    --vxm-w: var(--vx-w, 100vw);
+    --vxm-h: var(--vx-h, 100dvh);
+    --vxm-left: max(10px, env(safe-area-inset-left));
+    --vxm-right: max(10px, env(safe-area-inset-right));
+    --vxm-bottom: max(8px, env(safe-area-inset-bottom));
+    --vxm-header: clamp(43px, 11dvh, 54px);
+    --vxm-control-size: clamp(47px, 12dvh, 62px);
+  }
+  html, body { overflow: hidden !important; overscroll-behavior: none !important; }
+  body { width: var(--vxm-w) !important; height: var(--vxm-h) !important; }
+  body > canvas { width: var(--vxm-w) !important; height: var(--vxm-h) !important; }
+  button, select, input { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid #ff8daa !important; outline-offset: 2px;
+  }
+
+  /* Garage — full-bleed scene, one header row, unobstructed centre car. */
+  #vx-multiplayer[data-screen]:not([hidden]) {
+    position: fixed !important; inset: 0 auto auto 0 !important;
+    display: block !important; width: var(--vxm-w) !important;
+    height: var(--vxm-h) !important; padding: 0 !important;
+    overflow: hidden !important; box-sizing: border-box !important;
+  }
+  #vx-multiplayer[data-screen] > header {
+    position: absolute !important; inset: 0 0 auto !important;
+    display: flex !important; flex-wrap: nowrap !important;
+    align-items: center !important; justify-content: flex-start !important;
+    height: var(--vxm-header) !important; min-height: 0 !important;
+    padding: 3px var(--vxm-right) 3px var(--vxm-left) !important;
+    gap: clamp(4px, 1vw, 9px) !important;
+    z-index: 40 !important;
+    background: linear-gradient(180deg,#100c19f5,#1a1026c9) !important;
+  }
+  #vx-multiplayer[data-screen] > header .vx-brand {
+    flex: 0 0 auto !important; margin: 0 clamp(4px, 1vw, 12px) 0 0 !important;
+    font-size: clamp(15px, 2.7vw, 26px) !important;
+    line-height: 1 !important; white-space: nowrap !important;
+  }
+  #vx-multiplayer[data-screen] > header .vx-brand small { display: none !important; }
+  #vx-multiplayer[data-screen] > header button,
+  #vx-multiplayer[data-screen] #vx-lobby-audio summary {
+    flex: 0 0 auto !important; min-width: 0 !important;
+    min-height: 34px !important; max-height: calc(var(--vxm-header) - 5px) !important;
+    margin: 0 !important; padding: 5px clamp(6px, 1.1vw, 12px) !important;
+    font-size: clamp(9px, 1.35vw, 12px) !important; line-height: 1.1 !important;
+    white-space: nowrap !important; touch-action: manipulation;
+  }
+  #vx-multiplayer[data-screen] #vx-connection {
+    flex: 1 1 45px !important; min-width: 0 !important;
+    max-width: 110px !important; margin-left: auto !important;
+    font-size: clamp(8px, 1.1vw, 11px) !important;
+    text-align: right !important; overflow: hidden !important;
+    text-overflow: ellipsis !important; white-space: nowrap !important;
+  }
+  #vx-multiplayer[data-screen] #vx-showroom {
+    position: absolute !important; inset: 0 !important; width: 100% !important;
+    height: 100% !important; min-height: 0 !important; padding: 0 !important;
+    margin: 0 !important; overflow: hidden !important;
+  }
+  #vx-multiplayer[data-screen] #vx-showroom [data-view] {
+    position: absolute !important; inset: 0 !important;
+    width: 100% !important; height: 100% !important;
+    min-height: 0 !important; touch-action: none !important;
+  }
+  #vx-multiplayer[data-screen="garage"] .vx-night-title {
+    position: absolute !important; left: var(--vxm-left) !important;
+    top: calc(var(--vxm-header) + clamp(7px, 2vh, 14px)) !important;
+    max-width: 42% !important; pointer-events: none !important;
+  }
+  #vx-multiplayer[data-screen="garage"] .vx-night-title h1 {
+    font-size: clamp(19px, 4vw, 40px) !important;
+    line-height: 1.02 !important; white-space: normal !important;
+    margin: 0 !important; text-wrap: balance;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-info] {
+    position: absolute !important; left: var(--vxm-left) !important;
+    top: auto !important; bottom: calc(var(--vxm-bottom) + 2px) !important;
+    width: clamp(100px, 22vw, 190px) !important;
+    max-height: min(33dvh, 118px) !important; margin: 0 !important;
+    overflow: hidden !important; pointer-events: none !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-stat] {
+    margin: 0 !important; padding: clamp(2px, .75dvh, 5px) 0 !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-stat] span {
+    font-size: clamp(8px, 1.15vw, 12px) !important;
+    gap: 4px !important; flex-wrap: nowrap !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name] {
+    position: absolute !important; top: auto !important;
+    bottom: calc(var(--vxm-bottom) + 6px) !important;
+    left: 52% !important; transform: translateX(-50%) !important;
+    max-width: 40% !important; width: max-content !important;
+    margin: 0 !important; text-align: center !important;
+    font-size: clamp(12px, 2.25vw, 24px) !important;
+    line-height: 1.15 !important; overflow-wrap: anywhere;
+    white-space: normal !important; pointer-events: none !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name]::after {
+    margin-top: 5px !important; height: 2px !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom :is([data-prev],[data-next]) {
+    position: absolute !important; top: 50% !important;
+    width: clamp(42px, 6.7vw, 60px) !important;
+    height: clamp(42px, 11dvh, 52px) !important;
+    min-width: 42px !important; min-height: 42px !important;
+    padding: 0 !important; touch-action: manipulation;
+    transform: translate(-50%,-50%) !important;
+    z-index: 12 !important; pointer-events: auto !important;
+  }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-prev] { left: clamp(48px, 15%, 140px) !important; }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-next] { left: calc(100% - clamp(48px, 15%, 140px)) !important; }
+  #vx-multiplayer[data-screen="garage"] #vx-free {
+    position: absolute !important; top: auto !important; left: auto !important;
+    right: var(--vxm-right) !important; bottom: var(--vxm-bottom) !important;
+    width: clamp(106px, 21vw, 200px) !important; min-width: 0 !important;
+    height: clamp(40px, 12dvh, 56px) !important;
+    padding: 5px 8px !important; margin: 0 !important;
+    font-size: clamp(12px, 2.2vw, 20px) !important;
+    line-height: 1.1 !important; white-space: nowrap !important;
+    border-radius: 4px !important;
+  }
+
+  /* Multiplayer — readable, scrollable left panel; stays away from cutouts. */
+  #vx-multiplayer[data-screen="multi"] #vx-console:not([hidden]) {
+    position: absolute !important;
+    left: var(--vxm-left) !important; right: auto !important;
+    top: calc(var(--vxm-header) + 8px) !important;
+    bottom: var(--vxm-bottom) !important;
+    width: clamp(226px, 40vw, 350px) !important;
+    max-width: calc(100% - var(--vxm-left) - var(--vxm-right)) !important;
+    max-height: none !important; min-height: 0 !important;
+    margin: 0 !important; padding: 10px !important;
+    display: block !important; overflow-x: hidden !important;
+    overflow-y: auto !important; overscroll-behavior: contain !important;
+    background: linear-gradient(145deg,#22152bed,#100d1aed) !important;
+    border: 1px solid #ff91ab66 !important; border-radius: 6px !important;
+    z-index: 20 !important; touch-action: pan-y;
+    scrollbar-width: thin;
+  }
+  #vx-multiplayer[data-screen="multi"] #vx-console::after { display: none !important; }
+  #vx-multiplayer[data-screen="multi"] #vx-entry,
+  #vx-multiplayer[data-screen="multi"] #vx-room {
+    gap: 5px !important; padding: 0 !important;
+  }
+  #vx-multiplayer[data-screen="multi"] #vx-console h2 {
+    font-size: clamp(17px, 2.2vw, 24px) !important;
+    line-height: 1.1 !important; margin: 2px 0 5px !important;
+  }
+  #vx-multiplayer[data-screen="multi"] #vx-console small,
+  #vx-multiplayer[data-screen="multi"] #vx-console label,
+  #vx-multiplayer[data-screen="multi"] #vx-console p {
+    font-size: clamp(10px, 1.25vw, 13px) !important;
+    line-height: 1.3 !important;
+  }
+  #vx-multiplayer[data-screen="multi"] #vx-console input,
+  #vx-multiplayer[data-screen="multi"] #vx-console select,
+  #vx-multiplayer[data-screen="multi"] #vx-console button {
+    box-sizing: border-box !important; width: 100% !important;
+    min-height: 40px !important; margin: 3px 0 !important;
+    padding: 7px 9px !important; line-height: 1.2 !important;
+    font-size: 14px !important; touch-action: manipulation;
+  }
+  #vx-multiplayer[data-screen="multi"] #vx-console input { font-size: 16px !important; }
+  #vx-multiplayer[data-screen="multi"] #vx-players { max-height: 24dvh !important; overflow-y: auto !important; }
+  #vx-multiplayer[data-screen="multi"] #vx-free,
+  #vx-multiplayer[data-screen="multi"] #vx-showroom :is([data-prev],[data-next],[data-name],[data-info],.vx-night-title) {
+    display: none !important;
+  }
+  #vx-multiplayer[data-screen] #vx-footer { display: none !important; }
+  #vx-multiplayer #vx-weather-dialog {
+    position: fixed !important; inset: 0 !important; margin: auto !important;
+    width: min(600px, calc(var(--vxm-w) - 32px)) !important;
+    max-width: calc(var(--vxm-w) - 32px) !important;
+    max-height: calc(var(--vxm-h) - 20px) !important;
+    overflow-y: auto !important; padding: clamp(10px, 2.5dvh, 18px) !important;
+    box-sizing: border-box !important; z-index: 100 !important;
+  }
+  #vx-weather-dialog .vx-weather-grid {
+    grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+    gap: clamp(5px, 1vw, 10px) !important;
+  }
+  #vx-weather-dialog [data-weather] { min-width: 0 !important; min-height: 56px !important; padding: 6px !important; }
+  #vx-weather-dialog [data-weather] small { font-size: 9px !important; }
+  #vx-weather-dialog [data-weather-close] { min-height: 40px !important; }
+
+  /* Driving — left steering, centred speedometer, right-hand pedals. */
+  body.vx-hud-active #drive-touch:not([hidden]) {
+    position: fixed !important; display: flex !important;
+    justify-content: space-between !important; align-items: flex-end !important;
+    left: var(--vxm-left) !important; right: var(--vxm-right) !important;
+    bottom: var(--vxm-bottom) !important; width: auto !important;
+    height: auto !important; padding: 0 !important;
+    z-index: 90 !important; pointer-events: none !important;
+    touch-action: none !important;
+  }
+  body.vx-hud-active #drive-touch > div {
+    display: flex !important; align-items: flex-end !important;
+    gap: clamp(5px, .9vw, 10px) !important;
+    pointer-events: none !important;
+  }
+  body.vx-hud-active #drive-touch .vx-steer { flex: 0 0 auto !important; }
+  body.vx-hud-active #drive-touch .vx-pedals { flex: 0 0 auto !important; }
+  body.vx-hud-active #drive-touch button {
+    width: var(--vxm-control-size) !important;
+    height: var(--vxm-control-size) !important;
+    min-width: 44px !important; min-height: 44px !important;
+    padding: 6px !important; border-radius: 50% !important;
+    box-sizing: border-box !important; pointer-events: auto !important;
+    touch-action: none !important; user-select: none !important;
+    -webkit-user-select: none !important; -webkit-touch-callout: none !important;
+  }
+  body.vx-hud-active #drive-touch [data-key="Space"] {
+    width: clamp(42px, 10dvh, 54px) !important;
+    height: clamp(42px, 10dvh, 54px) !important;
+    border-radius: 50% !important;
+  }
+  body.vx-hud-active #drive-touch [data-key="KeyS"] {
+    width: clamp(43px, 7vw, 56px) !important;
+    height: clamp(64px, 19dvh, 86px) !important;
+    border-radius: 11px !important;
+  }
+  body.vx-hud-active #drive-touch [data-key="KeyW"] {
+    width: clamp(43px, 7vw, 56px) !important;
+    height: clamp(88px, 28dvh, 116px) !important;
+    border-radius: 11px !important;
+  }
+  body.vx-hud-active #drive-touch button.vx-held { border-color: #ffffff !important; filter: brightness(1.22); }
+  body.vx-menu-open #drive-touch,
+  body:has(#vx-multiplayer:not([hidden])) #drive-touch,
+  body:has(#vx-loading:not([hidden])) #drive-touch {
+    display: none !important;
+  }
+
+  /* Head-up display: make quick action icons fit without wrapping or overlaps. */
+  #vx-motorsport .vx-quick {
+    position: absolute !important;
+    top: max(6px, env(safe-area-inset-top)) !important;
+    right: var(--vxm-right) !important; left: auto !important;
+    display: flex !important; flex-flow: row nowrap !important;
+    justify-content: flex-end !important; align-items: flex-start !important;
+    gap: clamp(1px, .45vw, 5px) !important;
+    max-width: min(73vw, 440px) !important;
+  }
+  #vx-motorsport .vx-quick button {
+    flex: 0 0 clamp(34px, 5.2vw, 48px) !important;
+    width: clamp(34px, 5.2vw, 48px) !important;
+    height: 47px !important; min-width: 0 !important;
+    padding: 0 !important; margin: 0 !important;
+    gap: 3px !important; background: transparent !important;
+  }
+  #vx-motorsport .vx-quick button svg {
+    width: clamp(31px, 4.6vw, 39px) !important;
+    height: clamp(31px, 4.6vw, 39px) !important;
+    padding: 6px !important;
+  }
+  #vx-motorsport .vx-icon-label { font-size: clamp(7px, .85vw, 9px) !important; line-height: 1 !important; }
+  #vx-motorsport .vx-location {
+    top: max(7px, env(safe-area-inset-top)) !important;
+    left: var(--vxm-left) !important; max-width: 30% !important;
+    gap: 2px !important;
+  }
+  #vx-motorsport .vx-location small { font-size: 8px !important; letter-spacing: 1px !important; }
+  #vx-motorsport .vx-location strong { font-size: clamp(11px, 1.65vw, 17px) !important; }
+  #vx-motorsport .vx-instrument {
+    position: absolute !important; top: auto !important;
+    left: 50% !important; right: auto !important;
+    bottom: var(--vxm-bottom) !important;
+    transform: translateX(-50%) !important;
+    --dial: clamp(88px, 24dvh, 122px) !important;
+    width: var(--dial) !important; height: var(--dial) !important;
+    aspect-ratio: 1 !important; border-radius: 50% !important;
+    background: radial-gradient(circle,#0b121bc4,transparent 75%) !important;
+    pointer-events: none !important;
+  }
+  #vx-motorsport .vx-instrument > svg { display: block !important; width: 100% !important; height: 100% !important; }
+  #vx-motorsport .vx-reading { inset: 24% 0 0 !important; gap: 0 !important; }
+  #vx-motorsport .vx-reading b { font-size: calc(var(--dial) * .22) !important; }
+  #vx-motorsport .vx-reading strong { font-size: calc(var(--dial) * .12) !important; }
+  #vx-motorsport .vx-reading small { font-size: calc(var(--dial) * .055) !important; letter-spacing: .4px !important; }
+  #vx-motorsport .vx-minimap {
+    left: var(--vxm-left) !important; right: auto !important;
+    bottom: calc(var(--vxm-bottom) + clamp(75px, 21dvh, 110px)) !important;
+    width: clamp(66px, 18dvh, 100px) !important;
+    height: clamp(66px, 18dvh, 100px) !important;
+  }
+  body.vx-hud-active .vx-old-race {
+    top: calc(max(7px, env(safe-area-inset-top)) + 53px) !important;
+    right: var(--vxm-right) !important;
+    max-width: 35% !important;
+  }
+  #vx-motorsport #vx-pause-overlay {
+    padding: 8px !important; overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+  #vx-motorsport #vx-pause-overlay article {
+    width: min(460px, calc(100vw - 28px)) !important;
+    max-height: calc(var(--vxm-h) - 20px) !important;
+    padding: clamp(10px, 2vw, 20px) !important;
+    overflow-y: auto !important;
+  }
+  #vx-motorsport #vx-menu-content { gap: 5px !important; }
+  #vx-motorsport #vx-menu-content h1 { font-size: clamp(18px, 3vw, 28px) !important; margin: 5px 0 !important; }
+  #vx-motorsport #vx-menu-content button,
+  #vx-motorsport #vx-menu-content select {
+    min-height: 42px !important; padding: 7px 9px !important;
+    font-size: 13px !important;
+  }
+  #vx-motorsport #vx-menu-content label { font-size: 12px !important; padding: 4px 0 !important; }
+  #vx-final-results:not([hidden]) { padding: max(12px, env(safe-area-inset-top)) var(--vxm-right) var(--vxm-bottom) var(--vxm-left) !important; overflow-y: auto !important; }
+}
+
+/* Very narrow landscape phones need extra room for the header and pedals. */
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 690px) {
+  #vx-multiplayer[data-screen] > header { gap: 3px !important; }
+  #vx-multiplayer[data-screen] > header .vx-brand { font-size: 14px !important; margin-right: 0 !important; }
+  #vx-multiplayer[data-screen] > header button { padding-inline: 5px !important; font-size: 9px !important; }
+  #vx-multiplayer[data-screen] #vx-connection { font-size: 8px !important; max-width: 64px !important; }
+  #vx-multiplayer[data-screen="garage"] .vx-night-title h1 { font-size: 19px !important; }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-info] { width: 20vw !important; }
+  #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name] { font-size: 12px !important; }
+  #vx-multiplayer[data-screen="multi"] #vx-console:not([hidden]) { width: min(270px, 48vw) !important; }
+  #vx-motorsport .vx-quick button { flex-basis: 32px !important; width: 32px !important; }
+  #vx-motorsport .vx-quick button svg { width: 30px !important; height: 30px !important; }
+  #vx-motorsport .vx-icon-label { font-size: 7px !important; }
+  #vx-motorsport .vx-minimap { bottom: calc(var(--vxm-bottom) + 64px) !important; width: 62px !important; height: 62px !important; }
+  #vx-motorsport .vx-instrument { --dial: 83px !important; }
+  body.vx-hud-active #drive-touch button { width: 44px !important; height: 44px !important; }
+  body.vx-hud-active #drive-touch [data-key="KeyS"] { height: 65px !important; width: 43px !important; }
+  body.vx-hud-active #drive-touch [data-key="KeyW"] { height: 88px !important; width: 43px !important; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  /* The existing rotate-to-landscape gate remains in control. */
+  #vx-mobile-gate { width: min(380px, 90vw); max-height: 88dvh; }
+  #vx-mobile-gate h2 { font-size: clamp(22px, 7vw, 34px); line-height: 1.05; }
+}
+
+
+/* VX_MOBILE_CONTROLS_V2 */
+
+@media (pointer: coarse) and (orientation: landscape) {
+
+  /* Comfortable inward positioning */
+
+  body.vx-hud-active #drive-touch:not([hidden]) {
+    left: max(5vw, env(safe-area-inset-left)) !important;
+    right: max(5vw, env(safe-area-inset-right)) !important;
+    bottom: max(12px, 3.5dvh, env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    justify-content: space-between !important;
+  }
+
+  body.vx-hud-active #drive-touch > div {
+    gap: clamp(8px, 1.5vw, 16px) !important;
+  }
+
+  /* Larger steering controls */
+
+  body.vx-hud-active #drive-touch
+  :is([data-key="KeyA"], [data-key="KeyD"]) {
+    width: clamp(64px, 19dvh, 86px) !important;
+    height: clamp(64px, 19dvh, 86px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 10px !important;
+  }
+
+  /* Bigger handbrake */
+
+  body.vx-hud-active #drive-touch
+  [data-key="Space"] {
+    width: clamp(54px, 16dvh, 68px) !important;
+    height: clamp(54px, 16dvh, 68px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    border-radius: 50% !important;
+  }
+
+  /* Larger brake pedal */
+
+  body.vx-hud-active #drive-touch
+  [data-key="KeyS"] {
+    width: clamp(56px, 7.5vw, 72px) !important;
+    height: clamp(78px, 24dvh, 106px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    border-radius: 12px !important;
+  }
+
+  /* Larger accelerator */
+
+  body.vx-hud-active #drive-touch
+  [data-key="KeyW"] {
+    width: clamp(56px, 7.5vw, 72px) !important;
+    height: clamp(104px, 32dvh, 140px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    border-radius: 12px !important;
+  }
+
+  /* Make touch interaction more responsive */
+
+  body.vx-hud-active #drive-touch button {
+    touch-action: none !important;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none !important;
+  }
+
+}
+
+/* Compact landscape phones */
+
+@media (pointer: coarse)
+and (orientation: landscape)
+and (max-width: 700px) {
+
+  body.vx-hud-active #drive-touch:not([hidden]) {
+    left: max(4vw, env(safe-area-inset-left)) !important;
+    right: max(4vw, env(safe-area-inset-right)) !important;
+  }
+
+  body.vx-hud-active #drive-touch > div {
+    gap: 7px !important;
+  }
+
+  body.vx-hud-active #drive-touch
+  :is([data-key="KeyA"], [data-key="KeyD"]) {
+    width: 62px !important;
+    height: 62px !important;
+  }
+
+  body.vx-hud-active #drive-touch
+  [data-key="Space"] {
+    width: 54px !important;
+    height: 54px !important;
+  }
+
+  body.vx-hud-active #drive-touch
+  [data-key="KeyS"] {
+    width: 54px !important;
+    height: 80px !important;
+  }
+
+  body.vx-hud-active #drive-touch
+  [data-key="KeyW"] {
+    width: 54px !important;
+    height: 110px !important;
+  }
+}

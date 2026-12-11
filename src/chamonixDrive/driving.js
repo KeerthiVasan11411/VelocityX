@@ -1645,7 +1645,8 @@ button.addEventListener("dragstart", event => {
     }
 
     // VX_TOUCH_RELIABILITY_V3
-    // Track each finger independently; retain Pointer Events for mouse/pen.
+    // Dedicated native multi-touch tracking for mobile browsers.
+
     const vxTouchId = id => "touch:" + id;
 
     function vxReleaseFinger(identifier) {
@@ -1661,51 +1662,81 @@ button.addEventListener("dragstart", event => {
     }
 
     for (const button of touchButtons) {
+
         button.addEventListener("touchstart", event => {
+
             if (!canUseTouch()) return;
+
             if (event.cancelable) event.preventDefault();
             event.stopPropagation();
 
             for (const finger of event.changedTouches) {
+
                 const id = vxTouchId(finger.identifier);
+
                 releasePointer(id);
+
                 heldPointers.set(id, button);
                 syncInput(button.dataset.key);
                 syncButton(button);
             }
+
         }, { passive: false });
+
     }
 
     function vxEndFingers(event) {
+
         for (const finger of event.changedTouches) {
             vxReleaseFinger(finger.identifier);
         }
-        if (event.cancelable && event.target?.closest?.("#drive-touch")) {
+
+        if (event.cancelable &&
+            Array.from(event.changedTouches).some(
+                finger => !Array.from(heldPointers.keys()).includes(
+                    vxTouchId(finger.identifier)
+                )
+            ) &&
+            event.target?.closest?.("#drive-touch")) {
             event.preventDefault();
         }
     }
 
-    window.addEventListener("touchend", vxEndFingers,
-        { capture: true, passive: false });
-    window.addEventListener("touchcancel", vxEndFingers,
-        { capture: true, passive: false });
+    window.addEventListener(
+        "touchend",
+        vxEndFingers,
+        { capture: true, passive: false }
+    );
 
-    // Clear orphaned fingers if a browser skips an end event.
+    window.addEventListener(
+        "touchcancel",
+        vxEndFingers,
+        { capture: true, passive: false }
+    );
+
+    // Reconcile active fingers to clear orphaned inputs.
     window.addEventListener("touchmove", event => {
+
         if (!canUseTouch()) {
             vxReleaseAllFingers();
             return;
         }
+
         const activeIds = new Set(
-            Array.from(event.touches, finger => vxTouchId(finger.identifier))
+            Array.from(event.touches,
+                finger => vxTouchId(finger.identifier))
         );
+
         for (const id of Array.from(heldPointers.keys())) {
+
             if (typeof id === "string" &&
                 id.startsWith("touch:") &&
                 !activeIds.has(id)) {
+
                 releasePointer(id);
             }
         }
+
     }, { capture: true, passive: true });
 
     window.addEventListener("pointerup", event => {
