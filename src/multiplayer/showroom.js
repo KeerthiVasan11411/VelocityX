@@ -28,17 +28,27 @@ export function installShowroom(host,onSelect){
   controls.update();
  }
  function init(){
-  renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.toneMapping=T.ACESFilmicToneMapping;renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);renderer.domElement.style.cssText="position:static;width:100%;height:100%;display:block;touch-action:none";
+  renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
+/* VX_VIVID_GARAGE */
+renderer.toneMappingExposure=0.85;
+renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);
+/* VX_GARAGE_GRADE */
+renderer.domElement.style.setProperty(
+    "filter",
+    "contrast(1.14) saturate(1.16)",
+    "important"
+);
+renderer.domElement.style.cssText="position:static;width:100%;height:100%;display:block;touch-action:none;filter:contrast(1.14) saturate(1.16)";
   scene=new T.Scene();scene.background=new T.Color(0x120d19);camera=new T.PerspectiveCamera(36,1,.05,100);
   const pm=new T.PMREMGenerator(renderer),env=new RoomEnvironment();scene.environment=pm.fromScene(env).texture;env.dispose();pm.dispose();
-  scene.add(new T.HemisphereLight(0xffffff,0x8899aa,2));const sun=new T.DirectionalLight(0xffffff,3);sun.position.set(5,8,4);sun.castShadow=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;sun.shadow.normalBias=.025;scene.add(sun);
+  scene.add(new T.HemisphereLight(0xffffff,0x667788,1.25));const sun=new T.DirectionalLight(0xffffff,2.1);sun.position.set(5,8,4);sun.castShadow=false;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;sun.shadow.normalBias=.025;scene.add(sun);
   const shadowCanvas=document.createElement("canvas");shadowCanvas.width=shadowCanvas.height=64;
   const ctx=shadowCanvas.getContext("2d"),g=ctx.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,"rgba(0,0,0,.65)");g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
   const shadow=new T.Mesh(new T.PlaneGeometry(7,7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.02;scene.add(shadow);
-  const rim=new T.DirectionalLight(0xff315a,2.55);rim.position.set(-4,3,-5);scene.add(rim);
-  const floor = new T.MeshStandardMaterial({color:0x302739,roughness:.58,metalness:.24});
-  const concrete = new T.MeshStandardMaterial({color:0x252434,roughness:.83});
-  const steel = new T.MeshStandardMaterial({color:0x272039,roughness:.62});
+  const rim=new T.DirectionalLight(0xff1744,1.35);rim.position.set(-4,3,-5);scene.add(rim);
+  const floor = new T.MeshStandardMaterial({color:0x1c1922,roughness:.58,metalness:.24});
+  const concrete = new T.MeshStandardMaterial({color:0x191b24,roughness:.83});
+  const steel = new T.MeshStandardMaterial({color:0x1b1823,roughness:.62});
   const door = new T.MeshStandardMaterial({color:0x181b29,roughness:.5,metalness:.37});
   const pink = new T.MeshBasicMaterial({color:0xff426c,toneMapped:false});
   const blue = new T.MeshBasicMaterial({color:0x8e8bff,toneMapped:false});

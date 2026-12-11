@@ -1,0 +1,66 @@
+﻿@import "@fontsource/barlow-condensed/400.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/barlow-condensed/800.css";
+@import "@fontsource/barlow-condensed/900.css";
+@import "@fontsource/barlow-condensed/700-italic.css";
+@import "@fontsource/barlow-condensed/800-italic.css";
+
+:root {
+    --vx-font: "Barlow Condensed", sans-serif;
+    --vx-font-heading: "Barlow Condensed", sans-serif;
+    --vx-font-body: "Barlow Condensed", sans-serif;
+}
+
+html,
+body {
+    font-family: var(--vx-font);
+    font-weight: 700;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: var(--vx-font);
+}
+
+button {
+    font-weight: 800;
+}
+
+h1 {
+    font-weight: 900;
+    font-style: italic;
+}
+
+h2,
+h3 {
+    font-weight: 900;
+}
+
+
+
+/* VX Bold Typography */
+body,
+body * {
+    font-weight: 800 !important;
+}
+
+button,
+button *,
+[role="button"],
+[role="button"] * {
+    font-weight: 900 !important;
+}
+
+h1, h2, h3,
+h1 *, h2 *, h3 * {
+    font-weight: 900 !important;
+}
+
+input, select, textarea {
+    font-weight: 800 !important;
+}
+

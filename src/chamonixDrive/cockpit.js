@@ -117,20 +117,248 @@ export function createCockpitSystem(vehicle, track) {
 
     }
 
+
+    // VX_VASS_COCKPIT_SHADER_V3
+
     const displays = [];
+    const animationTime = { value: 0 };
+
+    // Create the branding once.
+    // No canvas drawing during gameplay.
+
+    function paintBrand(ctx, x, y, w, h) {
+
+        ctx.save();
+
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+
+        ctx.fillStyle = "#050608";
+        ctx.fillRect(x, y, w, h);
+
+        const cx = x + w / 2;
+
+        const logoSize = Math.min(
+            w * 0.34,
+            h * 0.48
+        );
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.font = `italic 900 ${logoSize}px Arial`;
+        ctx.fillStyle = "#cbd0d6";
+
+        ctx.fillText(
+            "VASS",
+            cx,
+            y + h * 0.40
+        );
+
+        ctx.font = `bold ${Math.min(
+            w * 0.052,
+            h * 0.10
+        )}px Arial`;
+
+        ctx.fillStyle = "#d0d3d9";
+
+        ctx.fillText(
+            "R A C I N G   G A M E S",
+            cx,
+            y + h * 0.65,
+            w * 0.88
+        );
+
+        ctx.fillStyle = "#25272c";
+
+        ctx.fillRect(
+            x + w * 0.12,
+            y + h * 0.80,
+            w * 0.76,
+            Math.max(2, h * 0.012)
+        );
+
+        ctx.restore();
+
+    }
+
+    // Existing screen atlas coordinates.
+    // Preserve unrelated dashboard artwork.
+
+
+    function paintKinetic(ctx, x, y, w, h) {
+
+        ctx.save();
+
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+
+        // Normalized design coordinates
+        ctx.translate(x, y);
+        ctx.scale(w / 600, h / 205);
+
+        // Premium black background
+        ctx.fillStyle = "#030405";
+        ctx.fillRect(0, 0, 600, 205);
+
+        function line(points, color, width = 1.2) {
+
+            ctx.beginPath();
+
+            points.forEach(([px, py], i) => {
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            });
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.stroke();
+
+        }
+
+        // Perfectly symmetrical racing lines
+
+        line([
+            [24, 30],
+            [112, 30],
+            [146, 60],
+            [454, 60],
+            [488, 30],
+            [576, 30]
+        ], "#292d33");
+
+        line([
+            [24, 175],
+            [112, 175],
+            [146, 145],
+            [190, 145]
+        ], "#292d33");
+
+        line([
+            [576, 175],
+            [488, 175],
+            [454, 145],
+            [410, 145]
+        ], "#292d33");
+
+        // Metallic silver lettering
+
+        const gradient = ctx.createLinearGradient(
+            0, 78, 0, 128
+        );
+
+        gradient.addColorStop(0, "#f4f5f7");
+        gradient.addColorStop(0.55, "#d4d7dc");
+        gradient.addColorStop(1, "#9299a3");
+
+        ctx.font = "italic 900 40px Arial";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+
+        const first = "VELOCITY";
+        const last = "X";
+
+        const firstWidth = ctx.measureText(first).width;
+        const lastWidth = ctx.measureText(last).width;
+
+        const totalWidth = firstWidth + lastWidth;
+
+        const startX = 300 - totalWidth / 2;
+
+        ctx.fillStyle = gradient;
+        ctx.fillText(first, startX, 102.5);
+
+        ctx.fillStyle = "#ef233c";
+        ctx.fillText(
+            last,
+            startX + firstWidth,
+            102.5
+        );
+
+        // Mirrored racing chevrons
+
+        function chevron(px, direction) {
+
+            ctx.save();
+
+            ctx.translate(px, 102.5);
+            ctx.scale(direction, 1);
+
+            ctx.beginPath();
+            ctx.moveTo(-10, -12.5);
+            ctx.lineTo(-1, -12.5);
+            ctx.lineTo(10, 0);
+            ctx.lineTo(-1, 12.5);
+            ctx.lineTo(-10, 12.5);
+            ctx.lineTo(1, 0);
+            ctx.closePath();
+
+            ctx.fillStyle = "#b51b30";
+            ctx.fill();
+
+            ctx.restore();
+
+        }
+
+        chevron(58, 1);
+        chevron(76, 1);
+
+        chevron(542, -1);
+        chevron(524, -1);
+
+        // Minimal central light track
+
+        line([
+            [215, 145],
+            [385, 145]
+        ], "#292d33", 1.4);
+
+        ctx.restore();
+
+    }
+
+    const regions = [
+        [0,   0,   512, 256],
+        [512, 0,   512, 256],
+        [0,   256, 512, 256],
+        [512, 256, 512, 256],
+        [0,   512, 512, 256],
+        [512, 512, 512, 256],
+        [0,   768, 512, 256],
+        [512, 768, 512, 256]
+    ];
 
     for (const material of screens) {
 
         const original = material.map;
 
         const canvas = document.createElement("canvas");
-
         canvas.width = 1024;
         canvas.height = 1024;
 
         const ctx = canvas.getContext("2d");
 
-        ctx.drawImage(original.image, 0, 0, 1024, 1024);
+        ctx.fillStyle = "#050608";
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        for (let i = 0; i < regions.length; i++) {
+
+            const [x, y, w, h] = regions[i];
+
+            // Navigation / infotainment screen
+            if (i === 1) {
+
+                paintBrand(ctx, x, y, w, h);
+
+            } else {
+
+                paintKinetic(ctx, x, y, w, h);
+
+            }
+
+        }
 
         const texture = original.clone();
 
@@ -138,411 +366,256 @@ export function createCockpitSystem(vehicle, track) {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.needsUpdate = true;
 
-        displays.push({
+        const entry = {
             material,
             original,
+            texture,
             originalEmissiveMap: material.emissiveMap,
             originalEmissive: material.emissive.clone(),
             originalIntensity: material.emissiveIntensity,
-            canvas,
-            ctx,
-            texture
-        });
+            originalCompile: material.onBeforeCompile,
+            originalCacheKey: material.customProgramCacheKey
+        };
+
+        displays.push(entry);
 
         material.map = texture;
         material.emissiveMap = texture;
         material.emissive.setHex(0xffffff);
-        material.emissiveIntensity = 1.0;
-        material.needsUpdate = true;
+        material.emissiveIntensity = 0.85;
 
-    }
+        material.onBeforeCompile = function(shader, renderer) {
 
-    const forward = new THREE.Vector3();
-
-
-    let elapsed = 1;
-
-    function text(ctx, value, x, y, size, color) {
-
-        ctx.fillStyle = color;
-        ctx.font = `bold ${size}px Arial`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(value), x, y);
-
-    }
-
-    // VX_COCKPIT_CACHE_V1: rasterize the actual road geometry once.
-    let roadMap = null;
-    function getRoadMap() {
-        if (roadMap) return roadMap;
-        let minX=Infinity, minZ=Infinity, maxX=-Infinity, maxZ=-Infinity;
-        for (const tri of track.roadTriangles) for (const p of tri) {
-            minX=Math.min(minX,p.x); minZ=Math.min(minZ,p.z);
-            maxX=Math.max(maxX,p.x); maxZ=Math.max(maxZ,p.z);
-        }
-        if (!Number.isFinite(minX)) return null;
-        minX-=5; minZ-=5; maxX+=5; maxZ+=5;
-        const density=Math.min(0.6, 2048/(maxX-minX), 2048/(maxZ-minZ));
-        const canvas=document.createElement("canvas");
-        canvas.width=Math.ceil((maxX-minX)*density);
-        canvas.height=Math.ceil((maxZ-minZ)*density);
-        const c=canvas.getContext("2d");
-        c.fillStyle="#318cff";
-        c.beginPath();
-        for (const tri of track.roadTriangles) {
-            c.moveTo((tri[0].x-minX)*density,(tri[0].z-minZ)*density);
-            c.lineTo((tri[1].x-minX)*density,(tri[1].z-minZ)*density);
-            c.lineTo((tri[2].x-minX)*density,(tri[2].z-minZ)*density);
-            c.closePath();
-        }
-        c.fill();
-        roadMap={canvas,minX,minZ,density};
-        return roadMap;
-    }
-    const dialCache = document.createElement("canvas");
-    dialCache.width=512; dialCache.height=256;
-    let dialReady=false;
-    let lastDisplayKey="";
-    let lastNavPosition=null, lastNavHeading=0;
-    let navElapsed=1;
-
-    function drawNavigation(ctx, position, heading) {
-
-        // Navigation artwork occupies the top-right
-        // section of the original 1024px atlas.
-
-        const x = 596;
-        const y = 0;
-        const width = 428;
-        const height = 256;
-
-        const cx = x + width / 2;
-        const cy = 155;
-
-        const scale = 0.30;
-
-        const sin = Math.sin(heading);
-        const cos = Math.cos(heading);
-
-        function project(p) {
-
-            const dx = p.x - position.x;
-            const dz = p.z - position.z;
-
-            return {
-                x: cx - (dx * cos - dz * sin) * scale,
-                y: cy - (dx * sin + dz * cos) * scale
-            };
-
-        }
-
-        ctx.save();
-
-        ctx.beginPath();
-        ctx.rect(x, y, width, height);
-        ctx.clip();
-
-        ctx.fillStyle = "#111d29";
-        ctx.fillRect(x, y, width, height);
-
-        const map=getRoadMap();
-        if (map) {
-            ctx.save();
-            ctx.translate(cx,cy);
-            ctx.transform(-cos*scale,-sin*scale,sin*scale,-cos*scale,0,0);
-            ctx.translate(map.minX-position.x,map.minZ-position.z);
-            ctx.scale(1/map.density,1/map.density);
-            ctx.drawImage(map.canvas,0,0);
-            ctx.restore();
-        }
-
-        // Actual checkpoint locations.
-
-        for (const checkpoint of track.checkpoints) {
-
-            const p = project(checkpoint.position);
-
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = "#ffd166";
-            ctx.fill();
-
-        }
-
-        // Current vehicle position.
-
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 13);
-        ctx.lineTo(cx + 10, cy + 11);
-        ctx.lineTo(cx, cy + 6);
-        ctx.lineTo(cx - 10, cy + 11);
-        ctx.closePath();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fill();
-
-        ctx.strokeStyle = "#318cff";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.fillStyle = "#09131de8";
-        ctx.fillRect(x, 0, width, 30);
-
-        text(
-            ctx, "VELOCITY X  |  LIVE GPS",
-            cx, 16, 15, "#c3ddff"
-        );
-
-        ctx.fillStyle = "#09131de8";
-        ctx.fillRect(x, 224, width, 32);
-
-        text(
-            ctx, "CHAMONIX ALPS",
-            cx, 240, 15, "#ffffff"
-        );
-
-        ctx.restore();
-
-    }
-
-    function drawInstruments(ctx, speed, gear, travelled) {
-
-        const value = Math.round(speed);
-
-        // SINGLE_SPEEDOMETER_V1
-
-        ctx.save();
-
-        ctx.beginPath();
-        ctx.rect(0, 0, 512, 256);
-        ctx.clip();
-
-        ctx.fillStyle = "#080b10";
-        ctx.fillRect(0, 0, 512, 256);
-
-        const cx = 256;
-        const cy = 123;
-        const radius = 112;
-
-        const limits = {
-            "executive-sedan": 240,
-            "sport-sedan": 260,
-            "luxury-limousine": 220,
-            "boxy-off-roader": 180,
-            "muscle-coupe": 280,
-            "retro-city-car": 150,
-            "electric-fastback": 250,
-            "mid-engine-supercar": 320,
-            "rear-engine-sports-coupe": 300
-        };
-
-        const maxSpeed =
-            limits[vehicle.config.id] || 240;
-
-        const startAngle = Math.PI * 0.75;
-        const sweep = Math.PI * 1.5;
-
-        const ratio = THREE.MathUtils.clamp(
-            speed / maxSpeed, 0, 1
-        );
-
-        const needleAngle =
-            startAngle + ratio * sweep;
-
-        if (!dialReady) {
-            const ctx=dialCache.getContext("2d");
-            ctx.fillStyle="#080b10";
-            ctx.fillRect(0,0,512,256);
-        // Circular dial background.
-
-        const gradient = ctx.createRadialGradient(
-            cx, cy, 0,
-            cx, cy, radius
-        );
-
-        gradient.addColorStop(0, "#17212c");
-        gradient.addColorStop(1, "#080b10");
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.fillStyle = gradient;
-        ctx.fill();
-
-        ctx.strokeStyle = "#65717d";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Tick marks and speed labels.
-
-        const majorSteps = maxSpeed / 20;
-        const totalTicks = majorSteps * 4;
-
-        for (let i = 0; i <= totalTicks; i++) {
-
-            const angle =
-                startAngle + i / totalTicks * sweep;
-
-            const major = i % 4 === 0;
-
-            const outer = radius - 14;
-            const inner = outer - (major ? 13 : 6);
-
-            ctx.beginPath();
-
-            ctx.moveTo(
-                cx + Math.cos(angle) * outer,
-                cy + Math.sin(angle) * outer
+            entry.originalCompile.call(
+                this, shader, renderer
             );
 
-            ctx.lineTo(
-                cx + Math.cos(angle) * inner,
-                cy + Math.sin(angle) * inner
-            );
+            shader.uniforms.vassTime = animationTime;
 
-            ctx.strokeStyle = "#e2e8ef";
-            ctx.lineWidth = major ? 2 : 1;
-            ctx.stroke();
+            shader.fragmentShader =
+                "uniform float vassTime;\n" +
+                shader.fragmentShader;
 
-            if (major) {
+            shader.fragmentShader =
+                shader.fragmentShader.replace(
+                    "#include <emissivemap_fragment>",
+                    `
+                    #include <emissivemap_fragment>
 
-                text(
-                    ctx,
-                    i / 4 * 20,
-                    cx + Math.cos(angle) * 70,
-                    cy + Math.sin(angle) * 70,
-                    13,
-                    "#e2e8ef"
+                    #ifdef USE_EMISSIVEMAP
+
+                    vec2 atlas = vEmissiveMapUv;
+
+                    // Convert texture UV to canvas coordinates.
+                    #ifdef VX_VASS_FLIP_Y
+                        atlas.y = 1.0 - atlas.y;
+                    #endif
+
+                    vec2 pixel = atlas * 1024.0;
+                    vec2 local = fract(
+                        pixel / vec2(512.0, 256.0)
+                    );
+
+                    if (
+                        local.x >= 0.0 &&
+                        local.y >= 0.0
+                    ) {
+
+                        
+                        bool infotainment =
+                            pixel.x >= 512.0 &&
+                            pixel.y < 256.0;
+
+                        if (!infotainment) {
+
+                            // Synchronized chevron pulses
+
+                            float leftZone =
+                                step(0.07, local.x) *
+                                step(local.x, 0.15);
+
+                            float rightZone =
+                                step(0.85, local.x) *
+                                step(local.x, 0.93);
+
+                            float middleZone =
+                                step(0.42, local.y) *
+                                step(local.y, 0.58);
+
+                            float redMask = smoothstep(
+                                0.08,
+                                0.30,
+                                totalEmissiveRadiance.r -
+                                totalEmissiveRadiance.g
+                            );
+
+                            float pulse =
+                                0.65 + 0.35 *
+                                sin(vassTime * 2.618);
+
+                            totalEmissiveRadiance +=
+                                vec3(0.65, 0.006, 0.018)
+                                * (leftZone + rightZone)
+                                * middleZone
+                                * redMask
+                                * pulse;
+
+                            // Flowing upper racing line
+
+                            float px = local.x * 600.0;
+                            float py = local.y * 205.0;
+
+                            float edgeX = min(
+                                px, 600.0 - px
+                            );
+
+                            float upperY =
+                                30.0 + 30.0 *
+                                clamp(
+                                    (edgeX - 112.0) / 34.0,
+                                    0.0,
+                                    1.0
+                                );
+
+                            float upperMask =
+                                1.0 - smoothstep(
+                                    0.4,
+                                    1.8,
+                                    abs(py - upperY)
+                                );
+
+                            upperMask *=
+                                step(24.0, px) *
+                                step(px, 576.0);
+
+                            float flowPosition =
+                                fract(vassTime / 4.0)
+                                * 1.2 - 0.1;
+
+                            float flow = 1.0 -
+                                smoothstep(
+                                    0.0,
+                                    0.085,
+                                    abs(
+                                        local.x -
+                                        flowPosition
+                                    )
+                                );
+
+                            totalEmissiveRadiance +=
+                                vec3(1.0, 0.008, 0.035)
+                                * upperMask
+                                * flow;
+
+                            // Central red light sweep
+
+                            float centerMask =
+                                (1.0 - smoothstep(
+                                    0.5,
+                                    1.5,
+                                    abs(py - 145.0)
+                                ))
+                                * step(215.0, px)
+                                * step(px, 385.0);
+
+                            float centerPosition =
+                                180.0 +
+                                fract(vassTime / 3.0)
+                                * 240.0;
+
+                            float centerSweep =
+                                1.0 - smoothstep(
+                                    0.0,
+                                    28.0,
+                                    abs(px - centerPosition)
+                                );
+
+                            totalEmissiveRadiance +=
+                                vec3(1.0, 0.008, 0.035)
+                                * centerMask
+                                * centerSweep;
+
+                        } else {
+
+                        float phase =
+                            fract(vassTime / 5.0);
+
+                        float shinePosition =
+                            phase * 1.8 - 0.4;
+
+                        float shineDistance = abs(
+                            local.x + local.y * 0.18
+                            - shinePosition
+                        );
+
+                        float shine = 1.0 -
+                            smoothstep(
+                                0.0,
+                                0.16,
+                                shineDistance
+                            );
+
+                        float logoMask = smoothstep(
+                            0.12,
+                            0.55,
+                            max(
+                                totalEmissiveRadiance.r,
+                                max(
+                                    totalEmissiveRadiance.g,
+                                    totalEmissiveRadiance.b
+                                )
+                            )
+                        );
+
+                        totalEmissiveRadiance *=
+                            0.75 + shine * logoMask * 0.65;
+
+                        float lineMask =
+                            (1.0 - smoothstep(
+                                0.004,
+                                0.009,
+                                abs(local.y - 0.806)
+                            ))
+                            * step(0.12, local.x)
+                            * step(local.x, 0.88);
+
+                        float sweepPosition =
+                            fract(vassTime / 4.0)
+                            * 1.2 - 0.1;
+
+                        float sweep = 1.0 -
+                            smoothstep(
+                                0.0,
+                                0.13,
+                                abs(local.x - sweepPosition)
+                            );
+
+                        totalEmissiveRadiance +=
+                            vec3(1.0, 0.008, 0.035)
+                            * lineMask * sweep * 1.5;
+                        }
+
+                    }
+
+                    #endif
+                    `
                 );
 
+            if (texture.flipY) {
+                shader.fragmentShader =
+                    "#define VX_VASS_FLIP_Y\n" +
+                    shader.fragmentShader;
             }
 
-        }
+        };
 
-            dialReady=true;
-        }
-        ctx.drawImage(dialCache,0,0);
+        material.customProgramCacheKey = function() {
+            return entry.originalCacheKey.call(this)
+                + "|VX_VASS_COCKPIT_SHADER_V3|"
+                + texture.flipY;
+        };
 
-        // Speed progress arc.
-
-        ctx.beginPath();
-        ctx.arc(
-            cx, cy, radius - 7,
-            startAngle,
-            startAngle + sweep
-        );
-
-        ctx.strokeStyle = "#27323e";
-        ctx.lineWidth = 5;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(
-            cx, cy, radius - 7,
-            startAngle, needleAngle
-        );
-
-        ctx.strokeStyle = "#438fff";
-        ctx.lineWidth = 5;
-        ctx.stroke();
-
-        // Working analog needle.
-
-        ctx.beginPath();
-
-        ctx.moveTo(
-            cx - Math.cos(needleAngle) * 12,
-            cy - Math.sin(needleAngle) * 12
-        );
-
-        ctx.lineTo(
-            cx + Math.cos(needleAngle) * 88,
-            cy + Math.sin(needleAngle) * 88
-        );
-
-        ctx.strokeStyle = "#ff5148";
-        ctx.lineWidth = 4;
-        ctx.lineCap = "round";
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "#c6cdd5";
-        ctx.fill();
-
-        // Live digital speed.
-
-        text(ctx, value, cx, 166, 36, "#ffffff");
-        text(ctx, "KM/H", cx, 190, 12, "#aabccc");
-
-        // Live gear indicator.
-
-        ctx.fillStyle = "#17352e";
-        ctx.fillRect(cx - 17, 201, 34, 29);
-
-        text(ctx, gear, cx, 216, 23, "#64e4ae");
-
-        text(
-            ctx,
-            "VELOCITY X",
-            cx, 64, 10, "#91a8bf"
-        );
-
-        // Distance travelled.
-
-        text(
-            ctx,
-            (travelled / 1000).toFixed(2) + " km",
-            435, 230, 13, "#aabccc"
-        );
-
-        ctx.restore();
-
-        // Sports cluster trip distance.
-
-        ctx.fillStyle = "#17221e";
-        ctx.fillRect(222, 451, 68, 29);
-
-        text(
-            ctx,
-            (travelled / 1000).toFixed(1),
-            256, 465, 17, "#91d9aa"
-        );
-
-        // Performance cluster.
-
-        ctx.fillStyle = "#090b0e";
-        ctx.fillRect(24, 597, 110, 88);
-
-        text(ctx, value, 79, 633, 43, "#ffffff");
-        text(ctx, "km/h", 79, 670, 17, "#aabccc");
-
-        ctx.fillRect(235, 682, 43, 36);
-
-        text(ctx, gear, 256, 700, 29, "#ffdf55");
-
-        // Electric cluster.
-
-        ctx.fillStyle = "#090b0e";
-        ctx.fillRect(560, 570, 185, 135);
-
-        text(ctx, value, 642, 625, 62, "#ffffff");
-        text(ctx, "km/h", 642, 674, 20, "#aabccc");
-
-        ctx.fillRect(812, 680, 160, 37);
-
-        text(ctx, gear, 892, 698, 25, "#69c8ff");
-
-        // Retro cluster trip display.
-
-        ctx.fillStyle = "#282822";
-        ctx.fillRect(732, 435, 72, 25);
-
-        text(
-            ctx,
-            (travelled / 1000).toFixed(1),
-            768, 447, 16, "#eee9d7"
-        );
+        material.needsUpdate = true;
 
     }
 
@@ -550,34 +623,12 @@ export function createCockpitSystem(vehicle, track) {
 
         setCockpit(state.cockpit);
 
-        if (!state.cockpit) {
-            lastDisplayKey="";
-            lastNavPosition=null;
-            return;
-        }
-        elapsed += dt;
-        navElapsed += dt;
-        if (elapsed < 0.1) return;
-        elapsed = 0;
-        forward.set(0,0,1).applyQuaternion(vehicle.root.quaternion);
-        const heading=Math.atan2(forward.x,forward.z);
-        const position=vehicle.root.position;
-        const key=`${Math.round(state.speed)}|${state.gear}|${(state.travelled/1000).toFixed(2)}`;
-        const angle=Math.atan2(Math.sin(heading-lastNavHeading),Math.cos(heading-lastNavHeading));
-        const navChanged=!lastNavPosition || (navElapsed>=0.2 && (position.distanceToSquared(lastNavPosition)>1 || Math.abs(angle)>0.015));
-        const instrumentsChanged=key!==lastDisplayKey;
-        if (!navChanged && !instrumentsChanged) return;
-        for (const display of displays) {
-            if (navChanged) drawNavigation(display.ctx,position,heading);
-            if (instrumentsChanged) drawInstruments(display.ctx,state.speed,state.gear,state.travelled);
-            display.texture.needsUpdate=true;
-        }
-        if (navChanged) {
-            lastNavPosition=position.clone();
-            lastNavHeading=heading;
-            navElapsed=0;
-        }
-        lastDisplayKey=key;
+        if (!state.cockpit) return;
+
+        // Only one shared number changes each frame.
+        animationTime.value =
+            (animationTime.value + Math.max(0, dt)) % 60;
+
     }
 
     function dispose() {
@@ -586,28 +637,24 @@ export function createCockpitSystem(vehicle, track) {
 
         for (const display of displays) {
 
-            display.material.map = display.original;
+            const m = display.material;
 
-            display.material.emissiveMap =
-                display.originalEmissiveMap;
+            m.map = display.original;
+            m.emissiveMap = display.originalEmissiveMap;
 
-            display.material.emissive.copy(
-                display.originalEmissive
-            );
+            m.emissive.copy(display.originalEmissive);
+            m.emissiveIntensity = display.originalIntensity;
 
-            display.material.emissiveIntensity =
-                display.originalIntensity;
+            m.onBeforeCompile = display.originalCompile;
+            m.customProgramCacheKey = display.originalCacheKey;
 
-            display.material.needsUpdate = true;
+            m.needsUpdate = true;
 
             display.texture.dispose();
 
         }
 
     }
-
-    getRoadMap();
-
 
     return { update, dispose };
 

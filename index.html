@@ -165,6 +165,11 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
   #vx-multiplayer[data-screen="garage"] #vx-showroom [data-view] { height:100dvh!important; min-height:100dvh!important; }
 }
 </style>
+<link rel="stylesheet" href="/src/velocityTypography.css">
+
+
+
+
 </head><body>
 <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
     <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
@@ -226,14 +231,172 @@ body>canvas{position:fixed;inset:0;width:100vw!important;height:100dvh!important
 })();
 </script>
 <style>
-#vass-startup{position:fixed;inset:0;z-index:2147483647;background:#090e14 url('/assets/velocityx/vass-startup.webp') center/contain no-repeat;color:#fff;font:15px Orbitron Variable, sans-serif;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
+#vass-startup{position:fixed;inset:0;z-index:2147483647;background:#050608;color:#fff;font:15px Orbitron Variable, sans-serif;display:grid;place-items:end center;transition:opacity .4s ease;box-sizing:border-box;padding:0 16px 13vh}
 #vass-startup .vass-progress{width:min(48vw,650px);min-width:230px;text-align:center}
 #vass-startup .vass-track{height:8px;background:#ffffff26;border:1px solid #ffffff50;transform:skewX(-18deg);overflow:hidden;margin-top:16px}
 #vass-startup .vass-fill{height:100%;width:0;background:linear-gradient(90deg,#b90016,#ff3347);transition:width .35s ease}
 #vass-startup button{margin-top:16px;padding:8px 18px;color:white;background:#b90016;border:0;cursor:pointer}
 @media(prefers-reduced-motion:reduce){#vass-startup,#vass-startup .vass-fill{transition:none}}
 </style>
-<section id="vass-startup" role="status" aria-label="VASS Racing Games loading"><div class="vass-progress"><div id="vass-status">LOADING VELOCITYX...</div><div class="vass-track"><div class="vass-fill"></div></div><button id="vass-retry" hidden>RETRY</button></div></section>
+
+<!-- VX_VASS_DYNAMIC_START -->
+<style>
+
+#vass-startup {
+    background: #050608 !important;
+    background-image: none !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    isolation: isolate;
+}
+
+#vass-startup::before,
+#vass-startup::after {
+    content: none !important;
+    background-image: none !important;
+}
+
+#vass-startup .vass-signature {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(72vw, 1000px);
+    text-align: center;
+    pointer-events: none;
+}
+
+#vass-startup .vass-brand {
+    font-family: Arial, sans-serif !important;
+    font-size: clamp(65px, 13vw, 190px);
+    font-weight: 900 !important;
+    font-style: italic;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+
+    background: linear-gradient(
+        110deg,
+        #9298a1 0%,
+        #c9cdd3 35%,
+        #ffffff 48%,
+        #d8dce1 58%,
+        #9298a1 100%
+    );
+
+    background-size: 250% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+
+    animation: vxMetalShine 5s linear infinite;
+}
+
+#vass-startup .vass-company {
+    font-family: Arial, sans-serif !important;
+    font-size: clamp(11px, 1.8vw, 25px);
+    font-weight: 800 !important;
+    letter-spacing: .5em;
+    color: #d0d3d9;
+    margin-top: 14px;
+    padding-left: .5em;
+}
+
+#vass-startup .vass-light-line {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background: #25272c;
+    margin-top: clamp(20px, 4vh, 42px);
+    overflow: hidden;
+}
+
+#vass-startup .vass-light-line span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 25%;
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #b90019,
+        #ff2846,
+        #b90019,
+        transparent
+    );
+
+    animation: vxRedLightSweep 3s linear infinite;
+}
+
+#vass-startup #vass-status,
+#vass-startup .vass-track {
+    display: none !important;
+}
+
+#vass-startup .vass-progress {
+    position: absolute !important;
+    bottom: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+}
+
+#vass-startup #vass-retry[hidden] {
+    display: none !important;
+}
+
+@keyframes vxMetalShine {
+    from {
+        background-position: 100% 50%;
+    }
+    to {
+        background-position: -150% 50%;
+    }
+}
+
+@keyframes vxRedLightSweep {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(400%);
+    }
+}
+
+@media (max-height: 450px) {
+    #vass-startup .vass-brand {
+        font-size: min(25vh, 110px);
+    }
+
+    #vass-startup .vass-company {
+        font-size: 12px;
+    }
+
+    #vass-startup .vass-light-line {
+        margin-top: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #vass-startup .vass-brand,
+    #vass-startup .vass-light-line span {
+        animation: none;
+    }
+}
+
+</style>
+<!-- VX_VASS_DYNAMIC_END -->
+
+<section id="vass-startup" role="status" aria-label="VASS Racing Games loading">
+<div class="vass-signature" aria-hidden="true">
+    <div class="vass-brand">VASS</div>
+    <div class="vass-company">RACING GAMES</div>
+    <div class="vass-light-line">
+        <span></span>
+    </div>
+</div>
+<div class="vass-progress"><div id="vass-status">LOADING VELOCITYX...</div><div class="vass-track"><div class="vass-fill"></div></div><button id="vass-retry" hidden>RETRY</button></div></section>
 <script>
 (()=>{
  const root=document.getElementById("vass-startup"),status=document.getElementById("vass-status"),fill=root.querySelector(".vass-fill"),retry=document.getElementById("vass-retry");
