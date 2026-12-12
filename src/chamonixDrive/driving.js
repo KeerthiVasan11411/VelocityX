@@ -3007,7 +3007,24 @@ updateCamera(dt);
             const surface = grounded && contactHits > 0 && roadHits === 0 ? "offroad" : "asphalt";
             return {id:vehicle.config.id,running:!parked,interior:cameraMode==="cockpit",surface,
                 speed,throttle:!parked&&!race?.locked&&(pressed("KeyW","ArrowUp")||pressed("KeyS","ArrowDown")&&speed<8),
-                brake:!parked&&!race?.locked?audioBrake:0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
+                brake: !parked && !race?.locked
+                    ? (
+                        pressed("Space")
+                            ? 1
+                            : (
+                                (
+                                    pressed("KeyS", "ArrowDown") &&
+                                    v.x * f.x + v.z * f.z > 0.8
+                                ) ||
+                                (
+                                    pressed("KeyW", "ArrowUp") &&
+                                    v.x * f.x + v.z * f.z < -0.8
+                                )
+                            )
+                                ? 0.75
+                                : 0
+                    )
+                    : 0,impact:audioImpact,grounded,slip:grounded&&!parked?Math.min(1,lateral/7+(pressed("Space")?speed/80:0)):0,
                 position:[p.x,p.y,p.z],velocity:[v.x,v.y,v.z]};
         },
         get rotation(){
@@ -3030,4 +3047,3 @@ updateCamera(dt);
     };
 
 }
-
