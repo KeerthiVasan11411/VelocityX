@@ -1,8 +1,10 @@
 import {VEHICLE_SPECS} from "../vehicles/vehicleConfig.js";
 export function installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText}) {
  const $=id=>document.getElementById(id);
+ const isPacific = new URLSearchParams(location.search).get('vxMap') === 'pacific-rush';
+ if (isPacific) document.title = 'VelocityX - Pacific Rush';
  const root=document.createElement("section");root.id="vx-motorsport";root.hidden=true;
- root.innerHTML=`<div class="vx-location"><small>CHAMONIX ALPS</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
+ root.innerHTML=`<div class="vx-location"><small>${isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS"}</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from({length:21},(_,i)=>{const a=(140+i*13)*Math.PI/180;return `<line x1="${100+70*Math.cos(a)}" y1="${100+70*Math.sin(a)}" x2="${100+76*Math.cos(a)}" y2="${100+76*Math.sin(a)}" stroke="#ffffff90"/>`}).join("")}</svg><div class="vx-reading"><b id="vx-speed">0</b><small>KM/H</small><strong id="vx-gear">N</strong><small id="vx-distance">0.00 KM</small></div></div>
@@ -262,33 +264,366 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
   try{localStorage.setItem("vx-hud-settings",JSON.stringify({quality,fpsLimit,fps,mini}));}catch{}
  }
 
- const tris=track.roadTriangles;let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;
- for(const tri of tris)for(const p of tri){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
- const map=document.createElement("canvas");map.width=map.height=1024;const ctx=map.getContext("2d"),scale=1000/Math.max(maxX-minX,maxZ-minZ,1),ox=(1024-(maxX-minX)*scale)/2,oz=(1024-(maxZ-minZ)*scale)/2;
- const px=p=>ox+(p.x-minX)*scale,pz=p=>oz+(p.z-minZ)*scale;
- ctx.fillStyle="#b5c4cd";ctx.beginPath();for(const tri of tris){ctx.moveTo(px(tri[0]),pz(tri[0]));ctx.lineTo(px(tri[1]),pz(tri[1]));ctx.lineTo(px(tri[2]),pz(tri[2]));ctx.closePath();}ctx.fill();
- let mapHeading = 0;
+  let drawMap;
+let roadReady;
 
- function drawMap(canvas, full = false) {
-    const c = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
+if (track.pacificRoute) {
+// VX_PACIFIC_BOLD_GPS_V7_1
+
+const route = track.pacificRoute;
+const MAP_SIZE = 2048;
+
+const scale = MAP_SIZE / route.span;
+
+const px = p => (p.x - route.x) * scale;
+const pz = p => (p.z - route.z) * scale;
+
+const map = document.createElement("canvas");
+
+map.width = MAP_SIZE;
+map.height = MAP_SIZE;
+
+const ctx = map.getContext("2d");
+
+roadReady = false;
+
+const image = new Image();
+
+image.onload = () => {
+    ctx.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
+    ctx.drawImage(image, 0, 0, MAP_SIZE, MAP_SIZE);
+    roadReady = true;
+
+    
+};
+
+image.onerror = () => {
+    console.error("[VelocityX] V7 Bold map failed to load.");
+};
+
+image.src =
+    route.src;
+
+let renderedMarker = {
+    x: MAP_SIZE / 2,
+    y: MAP_SIZE / 2
+};
+
+let renderedHeading = 0;
+let headingReady = false;
+let previousTime = 0;
+
+function updateMarkerState() {
+
     const p = driving.position;
 
-    if (!p) return;
+    if (
+        !p ||
+        !Number.isFinite(p.x) ||
+        !Number.isFinite(p.z)
+    ) {
+        return false;
+    }
+
+    // Direct world-coordinate projection.
+    // No snapping, landmarks or position corrections.
+
+    renderedMarker.x = px(p);
+    renderedMarker.y = pz(p);
+
+    const now = performance.now();
+
+    const dt = previousTime
+        ? Math.min((now - previousTime) / 1000, 0.1)
+        : 0;
+
+    previousTime = now;
 
     const r = driving.rotation;
 
     if (r) {
-        const qx = r.x, qy = r.y, qz = r.z, qw = r.w;
 
-        const fx = 2 * (qx*qz + qw*qy);
-        const fz = 1 - 2 * (qx*qx + qy*qy);
+        const fx = 2 * (r.x * r.z + r.w * r.y);
+
+        const fz =
+            1 - 2 * (r.x * r.x + r.y * r.y);
 
         if (Math.hypot(fx, fz) > 0.001) {
-            mapHeading = Math.atan2(fx, fz);
+
+            const target = Math.atan2(fx, fz);
+
+            if (!headingReady) {
+
+                renderedHeading = target;
+                headingReady = true;
+
+            } else {
+
+                const difference = Math.atan2(
+                    Math.sin(target - renderedHeading),
+                    Math.cos(target - renderedHeading)
+                );
+
+                renderedHeading +=
+                    difference * (1 - Math.exp(-24 * dt));
+            }
         }
     }
+
+    return true;
+}
+
+drawMap = function(canvas, full = false) {
+
+    const c = canvas.getContext("2d");
+
+    const w = canvas.width;
+    const h = canvas.height;
+
+    if (!updateMarkerState()) return;
+
+    c.clearRect(0, 0, w, h);
+
+    if (route) {
+        c.fillStyle = "#000000";
+        c.fillRect(0, 0, w, h);
+    }
+
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = "high";
+
+    let x = w / 2;
+    let y = h / 2;
+
+    if (full) {
+
+        c.drawImage(map, 0, 0, w, h);
+
+        x = renderedMarker.x / MAP_SIZE * w;
+        y = renderedMarker.y / MAP_SIZE * h;
+
+    } else {
+
+        const span = 620 * scale;
+
+        c.save();
+
+        c.translate(x, y);
+
+        c.rotate(Math.PI + renderedHeading);
+
+        const zoom = Math.min(w, h) / span;
+
+        c.scale(zoom, zoom);
+
+        c.drawImage(
+            map,
+            -renderedMarker.x,
+            -renderedMarker.y
+        );
+
+        c.restore();
+    }
+
+    // Vehicle marker
+
+    c.save();
+    c.translate(x, y);
+
+    if (full) {
+        c.rotate(Math.PI - renderedHeading);
+    }
+
+    const markerSize = 0.85;
+
+    c.scale(markerSize, markerSize);
+
+    c.beginPath();
+    c.moveTo(0, -13);
+    c.lineTo(9, 10);
+    c.lineTo(0, 5);
+    c.lineTo(-9, 10);
+    c.closePath();
+
+    c.fillStyle = "#ff713a";
+    c.fill();
+
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 2;
+    c.lineJoin = "round";
+    c.stroke();
+
+    c.restore();
+
+    if (!full) {
+
+        const north =
+            root.querySelector(".vx-minimap span");
+
+        if (north) {
+
+            const radius = 42;
+            const angle = renderedHeading + Math.PI;
+
+            north.style.left =
+                (50 + radius * Math.sin(angle)) + "%";
+
+            north.style.top =
+                (50 - radius * Math.cos(angle)) + "%";
+
+            north.style.transform =
+                "translate(-50%, -50%)";
+        }
+    }
+}
+
+} else {
+// Chamonix geometry-based minimap
+
+const tris = track.roadTriangles;
+
+let minX = Infinity;
+let minZ = Infinity;
+let maxX = -Infinity;
+let maxZ = -Infinity;
+
+for (const tri of tris) {
+    for (const v of tri) {
+        minX = Math.min(minX, v.x);
+        minZ = Math.min(minZ, v.z);
+        maxX = Math.max(maxX, v.x);
+        maxZ = Math.max(maxZ, v.z);
+    }
+}
+
+const MAP_SIZE = 1024;
+
+const map = document.createElement("canvas");
+map.width = map.height = MAP_SIZE;
+
+const ctx = map.getContext("2d");
+
+const scale =
+    1000 / Math.max(maxX - minX, maxZ - minZ, 1);
+
+const ox =
+    (MAP_SIZE - (maxX - minX) * scale) / 2;
+
+const oz =
+    (MAP_SIZE - (maxZ - minZ) * scale) / 2;
+
+const px = p => ox + (p.x - minX) * scale;
+const pz = p => oz + (p.z - minZ) * scale;
+
+ctx.fillStyle = "#b5c4cd";
+ctx.beginPath();
+
+for (const tri of tris) {
+    ctx.moveTo(px(tri[0]), pz(tri[0]));
+    ctx.lineTo(px(tri[1]), pz(tri[1]));
+    ctx.lineTo(px(tri[2]), pz(tri[2]));
+    ctx.closePath();
+}
+
+ctx.fill();
+
+roadReady = true;
+
+let renderedMarker = { x: 512, y: 512 };
+let renderedHeading = 0;
+let previousRaw = null;
+let previousTime = 0;
+
+function updateMarkerState() {
+    const p = driving.position;
+
+    if (
+        !p ||
+        !Number.isFinite(p.x) ||
+        !Number.isFinite(p.z)
+    ) {
+        return false;
+    }
+
+    const raw = {
+        x: px(p),
+        y: pz(p)
+    };
+
+    if (
+        !Number.isFinite(raw.x) ||
+        !Number.isFinite(raw.y)
+    ) {
+        return false;
+    }
+
+    const now = performance.now();
+
+    const delta = previousRaw
+        ? Math.hypot(
+            raw.x - previousRaw.x,
+            raw.y - previousRaw.y
+        )
+        : Infinity;
+
+    const elapsed = previousTime
+        ? Math.max(
+            0,
+            Math.min(0.15, (now - previousTime) / 1000)
+        )
+        : 0;
+
+    if (
+        !previousRaw ||
+        delta > 32 ||
+        now - previousTime > 1000
+    ) {
+        renderedMarker = raw;
+    } else {
+        const blend = 1 - Math.exp(-35 * elapsed);
+
+        renderedMarker = {
+            x: renderedMarker.x +
+                (raw.x - renderedMarker.x) * blend,
+
+            y: renderedMarker.y +
+                (raw.y - renderedMarker.y) * blend
+        };
+    }
+
+    previousRaw = raw;
+    previousTime = now;
+
+    const r = driving.rotation;
+
+    if (r) {
+        const fx = 2 * (r.x * r.z + r.w * r.y);
+
+        const fz =
+            1 - 2 * (r.x * r.x + r.y * r.y);
+
+        if (Math.hypot(fx, fz) > 0.001) {
+            const target = Math.atan2(fx, fz);
+
+            const diff = Math.atan2(
+                Math.sin(target - renderedHeading),
+                Math.cos(target - renderedHeading)
+            );
+
+            renderedHeading +=
+                diff * (1 - Math.exp(-20 * (elapsed || 0.1)));
+        }
+    }
+
+    return true;
+}
+
+drawMap = function(canvas, full = false) {
+    const c = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+
+    if (!updateMarkerState()) return;
 
     c.clearRect(0, 0, w, h);
 
@@ -297,25 +632,31 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
 
     if (full) {
         c.drawImage(map, 0, 0, w, h);
-        x = px(p) / 1024 * w;
-        y = pz(p) / 1024 * h;
+
+        x = renderedMarker.x / MAP_SIZE * w;
+        y = renderedMarker.y / MAP_SIZE * h;
     } else {
         const span = 350 * scale;
 
         c.save();
         c.translate(x, y);
-        c.rotate(Math.PI + mapHeading);
+        c.rotate(Math.PI + renderedHeading);
         c.scale(w / span, h / span);
-        c.drawImage(map, -px(p), -pz(p));
+
+        c.drawImage(
+            map,
+            -renderedMarker.x,
+            -renderedMarker.y
+        );
+
         c.restore();
     }
 
-    // Vehicle direction arrow
     c.save();
     c.translate(x, y);
 
     if (full) {
-        c.rotate(Math.PI - mapHeading);
+        c.rotate(Math.PI - renderedHeading);
     }
 
     c.beginPath();
@@ -332,25 +673,33 @@ export function installMotorsportHUD({driving,race,track,renderer,audio,setRende
     c.lineWidth = 2;
     c.lineJoin = "round";
     c.stroke();
+
     c.restore();
 
-    // Rotate north indicator with minimap
     if (!full) {
-        const north = root.querySelector(".vx-minimap span");
-        const radius = 42;
+        const north =
+            root.querySelector(".vx-minimap span");
 
-        north.style.left =
-            `${50 + radius * Math.sin(mapHeading + Math.PI)}%`;
+        if (north) {
+            const radius = 42;
+            const angle = renderedHeading + Math.PI;
 
-        north.style.top =
-            `${50 - radius * Math.cos(mapHeading + Math.PI)}%`;
+            north.style.left =
+                (50 + radius * Math.sin(angle)) + "%";
 
-        north.style.transform = "translate(-50%, -50%)";
+            north.style.top =
+                (50 - radius * Math.cos(angle)) + "%";
+
+            north.style.transform =
+                "translate(-50%, -50%)";
+        }
     }
- }
- function close(){if(!opened)return;opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");}
+};
+}
+
+function close(){if(!opened)return;opened=false;overlay.hidden=true;document.body.classList.remove("vx-menu-open");}
  function page(name="main"){const online=!!race.online;const buttons=(items)=>items.map(([a,t])=>`<button data-action="${a}">${t}</button>`).join("");
- if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":"CHAMONIX ALPS"}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit",online?"LEAVE RACE":"RETURN TO LOBBY"]]);
+ if(name==="main")content.innerHTML=`<h1>${online?"RACE MENU":"GAME PAUSED"}</h1><small>${online?"Race continues while this menu is open.":(isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS")}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit",online?"LEAVE RACE":"RETURN TO LOBBY"]]);
  if(name==="settings"){content.innerHTML=`<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(k=>`<label>${k[0].toUpperCase()+k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);for(const k of ["master","engine","effects"])$("vx-audio-"+k).oninput=e=>audio.setVolume(k,Number(e.target.value)/100);$("vx-quality").value=quality;$("vx-quality").onchange=e=>{quality=e.target.value;setRenderQuality(quality);saveHudSettings();};$("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};$("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};$("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};}
  if(name==="controls")content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows Ã¢â‚¬â€ Drive<br>Space Ã¢â‚¬â€ Handbrake<br>C Ã¢â‚¬â€ Camera<br>T Ã¢â‚¬â€ Recover<br>R Ã¢â‚¬â€ Reset (Free Ride)<br>ESC Ã¢â‚¬â€ Menu</p>"+buttons([["main","BACK"]]);
  if(name==="map"){content.innerHTML='<h1>WORLD MAP</h1><canvas id="vx-full-map" width="480" height="480"></canvas>'+buttons([["resume","BACK TO GAME"]]);drawMap($("vx-full-map"),true);}

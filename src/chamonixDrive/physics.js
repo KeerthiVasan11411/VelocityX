@@ -4,6 +4,50 @@ export async function createPhysicsWorld(scene){
  await RAPIER.init();
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/120;
  const masks=new Map(); const roadColliders=new Set(); let colliderCount=0;
+ // PACIFIC_RUSH_COLLISION_V2: batch static geometry after full transform.
+ const pacificGroups = [[],[]]; // 0 road; 1 obstacles and terrain
+ function emitPacificBatches() {
+    const maxTriangles = 8000;
+    const v = new T.Vector3();
+    for (let groupIndex = 0; groupIndex < pacificGroups.length; groupIndex++) {
+      let vertices=[],indices=[],triangles=0;
+      function flush() {
+        if (!indices.length) return;
+        const F=RAPIER.TriMeshFlags;
+        const flags=(F?.FIX_INTERNAL_EDGES??0) |
+          (F?.MERGE_DUPLICATE_VERTICES??0) |
+          (F?.DELETE_DEGENERATE_TRIANGLES??0);
+        const collider=world.createCollider(RAPIER.ColliderDesc.trimesh(
+          Float32Array.from(vertices),Uint32Array.from(indices),flags).setFriction(1.2));
+        if(groupIndex===0) roadColliders.add(collider.handle);
+        colliderCount++;
+        vertices=[];indices=[];triangles=0;
+      }
+      for(const mesh of pacificGroups[groupIndex]) {
+        const g=mesh.geometry,position=g.attributes.position,idx=g.index;
+        if(!position || position.count<3) continue;
+        const count=idx?idx.count:position.count;
+        const validFaces=[];
+        for(let i=0;i+2<count;i+=3) {
+          const a=idx?idx.getX(i):i, b=idx?idx.getX(i+1):i+1,
+                c=idx?idx.getX(i+2):i+2;
+          if(a!==b && b!==c && a!==c) validFaces.push(a,b,c);
+        }
+        if(!validFaces.length) continue;
+        if(triangles && triangles+validFaces.length/3>maxTriangles) flush();
+        const start=vertices.length/3;
+        for(let i=0;i<position.count;i++) {
+          v.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+          vertices.push(v.x,v.y,v.z);
+        }
+        for(const id of validFaces) indices.push(start+id);
+        triangles+=validFaces.length/3;
+        if(triangles>=maxTriangles) flush();
+      }
+      flush();
+    }
+ }
+
  function mask(mat){
   const tex=mat.map;if(!tex || !mat.transparent)return null;
   if(masks.has(tex))return masks.get(tex);
@@ -19,6 +63,9 @@ export async function createPhysicsWorld(scene){
  try {
  scene.traverse(m=>{
   if(!m.isMesh||!m.userData.chamonixCollider)return;
+  if(m.userData.pacificCollisionV2) {
+    pacificGroups[m.userData.pacificRoad ? 0 : 1].push(m); return;
+  }
   const g=m.geometry,p=g.attributes.position,uv=g.attributes.uv,idx=g.index;
   const mat=m.material;const alpha=!Array.isArray(mat)&&uv?mask(mat):null;
   let vertices=[],indices=[];
@@ -42,7 +89,7 @@ export async function createPhysicsWorld(scene){
   }
   if(!indices.length)return;
   if(!vertices.every(Number.isFinite))throw Error('Invalid collider '+m.name);
-  const isRoad = /^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(m.name);
+  const isRoad = m.userData.pacificRoad === true || /^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(m.name);
 
 let flags = 0;
 
@@ -70,6 +117,12 @@ const collider=world.createCollider(
 if(isRoad)roadColliders.add(collider.handle);
   colliderCount++;
  });
+ if(pacificGroups[0].length || pacificGroups[1].length) {
+    emitPacificBatches();
+    console.info('[Pacific Rush V2] batched Rapier colliders:',colliderCount,
+      'road meshes:',pacificGroups[0].length,
+      'solid scenery:',pacificGroups[1].length);
+ }
  if(!colliderCount)throw Error('No map colliders');
 
  return {RAPIER,world,colliderCount,roadColliders};

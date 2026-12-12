@@ -6,3 +6,20 @@ dist/
 *.before-*
 *.bak
 *.tmp
+
+# Local development backups
+backups/
+.*-backup/
+.*-backups/
+
+# Temporary development tools
+public/pacific-route-editor.html
+
+# Generated files
+node_modules/
+dist/
+*.bak
+*.tmp
+*.log
+*.before-*
+

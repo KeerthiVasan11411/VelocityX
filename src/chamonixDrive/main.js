@@ -1,9 +1,10 @@
+import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import {createAudioEngine} from "../audio/audioEngine.js";
 import {installMotorsportHUD} from "./motorsportHUD.js";
 import { installLobby } from "../multiplayer/lobby.js";
 import { installNetworkRace } from "../multiplayer/networkRace.js";
-installLobby();
+installLobby(); installMapPicker();
 import {createRace} from "../racing/raceManager.js";
 import {installRoadSafety} from "./roadSafety.js";
 import * as T from "three";
@@ -12,6 +13,8 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {createDrivingSystem} from "./driving.js";
+import { PACIFIC_RUSH, identifyPacificSurfaces, installMapPicker } from "../maps/pacificRush.js"; // VX_PACIFIC_RUSH_V1
+import {findPacificSafeSpawn} from "../maps/pacificSpawn.js"; // VX_PACIFIC_SAFE_SPAWN_V3
 import {createEnvironmentManager} from "../environment/environmentManager.js";
 let performanceText="";
 try {
@@ -86,14 +89,13 @@ const ultraGraphics = createUltraGraphics(renderer);
 document.body.appendChild(renderer.domElement);
 
 // VX_VIVID_MOTORSPORT_V1
-renderer.domElement.style.filter =
-    "contrast(1.15) saturate(1.12)";
+renderer.domElement.style.filter = "contrast(1.15) saturate(1.12)";
 
 const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room).texture;room.dispose();pmrem.dispose();
 const ambient = new T.HemisphereLight(0xffffff, 0x555555, 1.25);
 scene.add(ambient);const sun=new T.DirectionalLight(0xffffff,1.65);sun.position.set(3000,6000,2000);scene.add(sun);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxDistance=30000;
-const root=(await new GLTFLoader().loadAsync('/assets/chamonix/map.glb')).scene;root.scale.setScalar(.01);scene.add(root);scene.updateMatrixWorld(true);
+const root=(await new GLTFLoader().loadAsync(PACIFIC_RUSH ? '/assets/maps/pacific-rush/tahiti_maze.glb' : '/assets/chamonix/map.glb')).scene;root.scale.setScalar(PACIFIC_RUSH ? 1 : .01);scene.add(root);scene.updateMatrixWorld(true);
 
 // High-quality environment texture filtering.
 const maxAnisotropy = Math.min(
@@ -135,6 +137,7 @@ root.traverse(object => {
 
 
 const roads=[];const terrain=[];const bounds=new T.Box3();
+if(PACIFIC_RUSH){ identifyPacificSurfaces(root,roads,terrain,bounds,T); }else{
 root.traverse(m=>{if(!m.isMesh)return;const n=m.name;
 if(/customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(n)){m.visible=false;return;}
 if(/^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(n)){roads.push(m);bounds.union(new T.Box3().setFromObject(m));m.userData.chamonixCollider=true;}
@@ -147,6 +150,7 @@ root.traverse(m=>{
  if(/water|GODRASY|customspline|CENTER_ROUTE|^traffic_|^Sun_sun|^holo|^arrow/i.test(m.name))return;
  m.userData.chamonixCollider=true;extraColliders++;
 });
+}
 if(!roads.length)throw Error('Road meshes not found');
 
 // VX_ENVIRONMENT_V1
@@ -165,22 +169,61 @@ const center=bounds.getCenter(new T.Vector3());root.position.set(-center.x,-boun
 const ray=new T.Raycaster();const down=new T.Vector3(0,-1,0);const samples=[];const roadTriangles=[];
 for(const m of roads){const g=m.geometry,p=g.attributes.position,idx=g.index;const count=idx?idx.count:p.count;
 for(let i=0;i+2<count;i+=3){const tri=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,idx?idx.getX(i+k):i+k).applyMatrix4(m.matrixWorld));roadTriangles.push(tri);
-const [a,b,c]=tri;const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(Math.abs(n.y)<.94)continue;
+const [a,b,c]=tri;const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(Math.abs(n.y)<(PACIFIC_RUSH ? .76 : .94))continue;
 const edges=[b.clone().sub(a),c.clone().sub(b),a.clone().sub(c)].sort((a,b)=>b.lengthSq()-a.lengthSq());const tangent=edges[0].normalize();tangent.y=0;tangent.normalize();if(tangent.lengthSq()<.5)continue;
 const point=a.clone().add(b).add(c).multiplyScalar(1/3);const normal=new T.Vector3(-tangent.z,0,tangent.x);
-let safe=true;for(const x of [-1.25,0,1.25])for(const z of [-3,0,3]){const q=point.clone().addScaledVector(normal,x).addScaledVector(tangent,z);ray.set(q.clone().add(new T.Vector3(0,2,0)),down);ray.far=4;const hit=ray.intersectObjects(roads,false)[0];if(!hit||Math.abs(hit.point.y-point.y)>.6)safe=false;}
+let safe=true;if(!PACIFIC_RUSH) for(const x of [-1.25,0,1.25])for(const z of [-3,0,3]){const q=point.clone().addScaledVector(normal,x).addScaledVector(tangent,z);ray.set(q.clone().add(new T.Vector3(0,2,0)),down);ray.far=4;const hit=ray.intersectObjects(roads,false)[0];if(!hit||Math.abs(hit.point.y-point.y)>.6)safe=false;}
 if(safe)samples.push({p:point,tangent,normal});
 }}
-if(!samples.length)throw Error('No sufficiently wide, level road spawn found at scale 0.01');
-const spawn=samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
+if(!samples.length)throw Error('No usable road spawn candidates in the selected map');
+const spawn=PACIFIC_RUSH ? findPacificSafeSpawn({root,samples,roadTriangles,T}) : samples[Math.floor(samples.length/2)];const track={samples,roadTriangles,checkpoints:[],getFrame:()=>spawn,minY:bounds.min.y,limit:Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x),Math.abs(bounds.min.z),Math.abs(bounds.max.z))+100};
+
+if (PACIFIC_RUSH) {
+  // VX_PACIFIC_ROUTE_FINAL: coordinates from the authored Tahiti GLB road network.
+  track.pacificRoute = { x: -526.4629736328126 + root.position.x, z: -644.6789160156251 + root.position.z, span: 1049.4176464843752, src: '/assets/maps/pacific-rush/pacific-rush-v7-bold.png?v=71' };
+}
+
+// VX_STATIC_WORLD_OPTIMIZATION_V1
+
+// Cache the transformation matrices of the static map.
+root.updateMatrixWorld(true);
+
+let staticMeshCount = 0;
+let staticObjectCount = 0;
+
+root.traverse(object => {
+    object.matrixAutoUpdate = false;
+    object.matrixWorldAutoUpdate = false;
+
+    staticObjectCount++;
+
+    if (object.isMesh) {
+        staticMeshCount++;
+    }
+});
+
+console.info(
+    "[VelocityX Performance]",
+    staticObjectCount + " static objects optimized,",
+    staticMeshCount + " static meshes."
+);
+
+
+// VX_SPATIAL_BATCHING_V1
+const pacificOptimization = PACIFIC_RUSH
+    ? optimizeStaticMap(root, scene)
+    : null;
+
 let driving;function overview(){driving?.stop();controls.enabled=true;const c=bounds.getCenter(new T.Vector3());const s=bounds.getSize(new T.Vector3());const d=Math.max(s.x,s.z);controls.target.copy(c);camera.position.copy(c).add(new T.Vector3(d*.6,d*.9,d*.6));controls.update();}
-installRoadSafety(scene);
+if(!PACIFIC_RUSH) installRoadSafety(scene);
 const race=createRace(scene,track); driving=createDrivingSystem({scene,camera,track,controls,race,onStart:()=>{}});overview();const net=installNetworkRace({scene,driving,race,environment});window.addEventListener('vx:lobby-open',()=>{if(!race.online)overview();});window.addEventListener('vx:free-drive',async e=>{const {car,weather,done}=e.detail;try{if(race.online||driving.active)throw Error('Driving session active');driving.selectCar(car);race.setFreeMode();environment.setMode(weather??"day");await driving.start();done(driving.active);}catch(err){console.error(err);done(false);}});// VX_WEATHER_LOCK_V1: Weather is selected before driving.
 
 const audio=createAudioEngine();const motorsportHUD=installMotorsportHUD({driving,race,track,renderer,audio,setRenderQuality,setFpsLimit,getPerformanceText:()=>performanceText});const audioRight=new T.Vector3();window.dispatchEvent(new Event('vx:world-ready'));
+
 let last=performance.now(),lastFrame=last,fpsStart=last,frames=0;renderer.setAnimationLoop(()=>{const now=performance.now();/* VX_FPS_ENGINE_V2: Simulation independent of render cap */const dt=Math.min((now-last)/1000,.05);last=now;if(!document.getElementById('vx-multiplayer')?.hidden&&!race.online){audio.update(dt,null);return;}if(driving.active){if(!motorsportHUD.paused)driving.update(dt);}else controls.update();net.update(dt);audioRight.set(1,0,0).applyQuaternion(camera.quaternion);audio.update(dt,driving.audioState,net.audioStates,{position:camera.position.toArray(),right:audioRight.toArray()},motorsportHUD.paused);motorsportHUD.update(dt);
 environment.update(dt);
 
+pacificOptimization?.update(camera, dt);
 const frameInterval = fpsLimit > 0
     ? 1000 / fpsLimit
     : 0;
