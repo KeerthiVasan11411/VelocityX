@@ -762,7 +762,20 @@ export function createVehicleEffects(scene, vehicle) {
         beams.add(visibleBeam);
     }
 
-    beams.visible = false;
+    beams.visible = true;
+
+    // VX_HEADLIGHT_INSTANT_V1
+    // Keep the hierarchy active and toggle its actual light
+    // components directly for immediate visual response.
+    for (const child of beams.children) {
+        if (
+            child.isSpotLight ||
+            child.name === "VelocityX Front LED Glow" ||
+            child.name?.startsWith("VelocityX Volumetric Headlight")
+        ) {
+            child.visible = false;
+        }
+    }
 
     const lightEntries = new Map();
 
@@ -834,7 +847,15 @@ export function createVehicleEffects(scene, vehicle) {
             }
         }
 
-        beams.visible = headlightsEnabled;
+        for (const child of beams.children) {
+            if (
+                child.isSpotLight ||
+                child.name === "VelocityX Front LED Glow" ||
+                child.name?.startsWith("VelocityX Volumetric Headlight")
+            ) {
+                child.visible = headlightsEnabled;
+            }
+        }
     }
 
     function setHeadlights(enabled) {
