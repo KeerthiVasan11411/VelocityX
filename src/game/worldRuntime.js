@@ -485,11 +485,27 @@ try {
         const { car, weather, done } = e.detail;
         try {
             if (race.online || driving.active) throw Error("Driving session active");
+            console.info("[VX FREE] 1 - free drive event received", car);
+
             driving.selectCar(car);
+            console.info("[VX FREE] 2 - car selected");
+
             race.setFreeMode();
             environment.setMode(weather ?? "day");
+
+            console.info("[VX FREE] 3 - starting driving system");
+
             await driving.start();
+
+            console.info(
+                "[VX FREE] 4 - driving start resolved",
+                "active:",
+                driving.active
+            );
+
             done(driving.active);
+
+            console.info("[VX FREE] 5 - completion callback sent");
         } catch (err) {
             console.error(err);
             done(false);

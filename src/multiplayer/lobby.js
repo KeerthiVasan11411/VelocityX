@@ -1498,20 +1498,40 @@ export function installLobby() {
             selectedWeather = pending.weather;
         }
 
+        let continueTraceLogged = false;
+
         const continueFreeRide = () => {
+            if (!continueTraceLogged) {
+                continueTraceLogged = true;
+
+                console.info(
+                    "[VX CONTINUE] started",
+                    "worldReady:", worldReady,
+                    "departing:", departing,
+                    "pendingCar:", pending.car,
+                    "selected:", selected
+                );
+            }
+
             if (!worldReady) {
                 requestAnimationFrame(continueFreeRide);
 
                 return;
             }
 
+            console.info("[VX CONTINUE] world is ready");
+
             const car = pending.car || selected;
 
             if (!car) {
+                console.info("[VX CONTINUE] waiting for car");
+
                 requestAnimationFrame(continueFreeRide);
 
                 return;
             }
+
+            console.info("[VX CONTINUE] car ready:", car);
 
             selected = car;
 
@@ -1523,12 +1543,20 @@ export function installLobby() {
 
             showGameplayLoading(selectedMap, car);
 
-            // World download/build is complete.
-            // Release the loading lock before entering gameplay.
             departing = false;
 
+            console.info(
+                "[VX CONTINUE] calling enterFreeRide",
+                "departing:", departing,
+                "car:", car
+            );
+
             enterFreeRide(car);
+
+            console.info("[VX CONTINUE] enterFreeRide returned");
         };
+
+        console.info("[VX CONTINUE] scheduling continuation");
 
         requestAnimationFrame(continueFreeRide);
     })();
