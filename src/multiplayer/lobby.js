@@ -985,6 +985,29 @@ export function installLobby() {
          */
         if (selectedMap === currentMap()) {
             screen("multi");
+
+            // VX_MULTIPLAYER_WORLD_REQUEST_V1
+            // Garage-first startup intentionally has no gameplay world.
+            // Multiplayer needs the selected track before READY can be used.
+            if (!worldReady) {
+                worldLoadPercent = 0;
+                render();
+
+                console.info(
+                    "[VelocityX] Multiplayer requesting world:",
+                    selectedMap
+                );
+
+                window.dispatchEvent(
+                    new CustomEvent("vx:load-world", {
+                        detail: {
+                            source: "multiplayer",
+                            map: selectedMap,
+                        },
+                    })
+                );
+            }
+
             return;
         }
 
@@ -1121,16 +1144,16 @@ export function installLobby() {
             visible: !panel.hidden && !resultsOpen && !hideShowroomOnMobile,
         });
         $("vx-entry").hidden = !!room;
-        $("vx-free").disabled = !!room || !worldReady || !selected || departing;
+        $("vx-free").disabled = !!room || !selected || departing;
         $("vx-free").textContent = departing
-            ? "PREPARING"
-            : !worldReady
-              ? `LOADING TRACK ${worldLoadPercent.toFixed(0)}%`
-              : !selected
-                ? "SELECT A CAR FIRST"
-                : parking
-                  ? "START PARKING"
-                  : "FREE RIDE";
+            ? worldReady
+                ? "PREPARING"
+                : `LOADING MAP ${worldLoadPercent.toFixed(0)}%`
+            : !selected
+              ? "SELECT A CAR FIRST"
+              : parking
+                ? "START PARKING"
+                : "FREE RIDE";
         $("vx-room").hidden = !room;
 
         $("vx-create").disabled = parking || busy || !socket.connected || !selected;
@@ -1371,7 +1394,36 @@ export function installLobby() {
          * no navigation required.
          */
         if (selectedMap === currentMap()) {
-            enterFreeRide(selected);
+            if (worldReady) {
+                enterFreeRide(selected);
+
+                return;
+            }
+
+            departing = true;
+            worldLoadPercent = 0;
+
+            sessionStorage.setItem(
+                "vx-free-after-map-load-v4",
+                JSON.stringify({
+                    map: selectedMap,
+                    car: selected,
+                    weather: selectedWeather,
+                })
+            );
+
+            render();
+
+            window.dispatchEvent(
+                new CustomEvent("vx:load-world", {
+                    detail: {
+                        mode: selectedMap === "parking" ? "parking" : "free",
+                        map: selectedMap,
+                        car: selected,
+                        weather: selectedWeather,
+                    },
+                })
+            );
 
             return;
         }
@@ -1470,6 +1522,10 @@ export function installLobby() {
             sessionStorage.removeItem("vx-free-after-map-load-v4");
 
             showGameplayLoading(selectedMap, car);
+
+            // World download/build is complete.
+            // Release the loading lock before entering gameplay.
+            departing = false;
 
             enterFreeRide(car);
         };

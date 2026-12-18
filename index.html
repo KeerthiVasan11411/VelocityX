@@ -1628,29 +1628,31 @@
                     });
                 }
 
-                let world = false,
+                let garage = false,
                     preview = false,
+                    entrance = false,
                     finished = false;
                 const update = () => {
                     if (finished) return;
-                    fill.style.width = (Number(world) + Number(preview)) * 50 + "%";
-                    status.textContent = world
+
+                    fill.style.width = (Number(garage) + Number(preview)) * 50 + "%";
+
+                    status.textContent = garage
                         ? preview
                             ? "READY"
                             : "LOADING VEHICLE..."
-                        : ({ parking: "LOADING PARKING LOT UF...", "pacific-rush": "LOADING PACIFIC RUSH..." }[
-                              new URLSearchParams(location.search).get("vxMap")
-                          ] ?? "LOADING CHAMONIX ALPS...");
-                    if (world && preview) {
+                        : "LOADING VELOCITYX...";
+
+                    if (garage && preview && entrance) {
                         finished = true;
                         clearTimeout(watchdog);
                         vxBeginFinalFlight();
                     }
                 };
                 window.addEventListener(
-                    "vx:world-ready",
+                    "vx:garage-ready",
                     () => {
-                        world = true;
+                        garage = true;
                         update();
                     },
                     { once: true }
@@ -1667,6 +1669,9 @@
                 let watchdog;
                 update();
                 vxRunEntrance().then(() => {
+                    entrance = true;
+                    update();
+
                     watchdog = setTimeout(() => {
                         if (!finished) {
                             status.textContent = "LOADING IS TAKING LONGER THAN EXPECTED";
@@ -1868,15 +1873,24 @@
             })();
         </script>
         <script type="module">
-            function vxLoadGame() {
-                import("/src/game/main.js").catch((error) => {
-                    console.error("VelocityX startup:", error);
-                    const retry = document.getElementById("vass-retry");
-                    if (retry) retry.hidden = false;
-                });
-            }
-            if (window.vxEntranceReady) vxLoadGame();
-            else window.addEventListener("vx:entrance-ready", vxLoadGame, { once: true });
+            // VX_GARAGE_BOOTSTRAP_EARLY_V1
+            //
+            // main.js is now the lightweight Garage bootstrap.
+            // Load it behind VASS immediately so showroom/core UI can prepare
+            // while the complete VASS cinematic continues.
+            //
+            // Gameplay maps are NOT loaded here. They remain lazy and are
+            // requested later through vx:load-world.
+
+            import("/src/game/main.js").catch((error) => {
+                console.error("VelocityX startup:", error);
+
+                const retry = document.getElementById("vass-retry");
+
+                if (retry) {
+                    retry.hidden = false;
+                }
+            });
         </script>
     </body>
 </html>
