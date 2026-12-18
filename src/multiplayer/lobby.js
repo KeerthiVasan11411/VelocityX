@@ -16,7 +16,6 @@ export function installLobby() {
     const maps = Object.freeze({
         chamonix: "CHAMONIX ALPS",
         "pacific-rush": "PACIFIC RUSH",
-        parking: "PARKING LOT UF",
     });
     const currentMap = () => {
         const map = new URLSearchParams(location.search).get("vxMap");
@@ -25,7 +24,7 @@ export function installLobby() {
 
     let selectedMap = sessionStorage.getItem("vx-selected-map") || currentMap();
 
-    if (currentMap() === "parking" || !Object.hasOwn(maps, selectedMap)) {
+    if (!Object.hasOwn(maps, selectedMap)) {
         selectedMap = currentMap();
     }
 
@@ -34,7 +33,7 @@ export function installLobby() {
     function mapUrl(map) {
         const url = new URL(location.href);
 
-        if (map === "pacific-rush" || map === "parking") {
+        if (map === "pacific-rush") {
             url.searchParams.set("vxMap", map);
         } else {
             url.searchParams.delete("vxMap");
@@ -70,9 +69,6 @@ export function installLobby() {
         </button>
         <button type="button" data-map="pacific-rush">
             <span>PACIFIC RUSH</span>
-        </button>
-        <button type="button" data-map="parking" title="Single-player parking practice">
-            <span>CAR PARKING</span>
         </button>
     </div>
 </div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
@@ -944,7 +940,6 @@ export function installLobby() {
         }
 
         rememberSelectedMap(nextMap);
-        if (nextMap === "parking") screen("garage");
 
         // Selection is now UI state only.
         // Do NOT reload or rebuild the Three.js world here.
@@ -973,7 +968,6 @@ export function installLobby() {
     $("vx-garage-tab").onclick = () => screen("garage");
     // VX_SINGLE_REAL_LOADER_MULTIPLAYER_V4
     $("vx-multi-tab").onclick = () => {
-        if (selectedMap === "parking") return;
         if (busy || departing) return;
         if (room) {
             screen("multi");
@@ -1071,10 +1065,65 @@ export function installLobby() {
     window.addEventListener("vx:world-ready", () => {
         worldReady = true;
 
+        // VX_LAZY_FREE_RESUME_V1
+        // Garage-first Free Ride can request the gameplay world without
+        // navigating/reloading the page. Resume that pending session now
+        // that worldRuntime has installed the vx:free-drive listener.
+        const pendingFreeRaw = sessionStorage.getItem("vx-free-after-map-load-v4");
+
+        if (pendingFreeRaw) {
+            try {
+                const pendingFree = JSON.parse(pendingFreeRaw);
+
+                if (pendingFree?.map === currentMap()) {
+                    if (
+                        ["day", "night", "evening", "snow", "rain"].includes(
+                            pendingFree.weather
+                        )
+                    ) {
+                        selectedWeather = pendingFree.weather;
+                    }
+
+                    const pendingCar = pendingFree.car || selected;
+
+                    if (pendingCar) {
+                        selected = pendingCar;
+                        selectedMap = currentMap();
+
+                        rememberSelectedMap(selectedMap);
+
+                        sessionStorage.removeItem("vx-free-after-map-load-v4");
+
+                        showGameplayLoading(selectedMap, pendingCar);
+
+                        // The loading branch deliberately set departing=true
+                        // while the world was being prepared. Clear that lock
+                        // before entering the now-ready gameplay world.
+                        departing = false;
+
+                        console.info(
+                            "[VX FREE RESUME] world ready - entering Free Ride",
+                            pendingCar
+                        );
+
+                        enterFreeRide(pendingCar);
+
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.error("[VX FREE RESUME] Invalid pending Free Ride state:", error);
+
+                sessionStorage.removeItem("vx-free-after-map-load-v4");
+
+                departing = false;
+            }
+        }
+
         const openMultiplayer =
             sessionStorage.getItem("vx-open-multiplayer-after-map-load") === "1";
 
-        if (openMultiplayer && currentMap() !== "parking") {
+        if (openMultiplayer) {
             sessionStorage.removeItem("vx-open-multiplayer-after-map-load");
 
             selectedMap = currentMap();
@@ -1120,8 +1169,7 @@ export function installLobby() {
         $("vx-map-button").disabled = !!room || busy || departing;
 
         const activeMapName = mapName(activeMap);
-        const parking = activeMap === "parking";
-        $("vx-multi-tab").disabled = parking || departing;
+        $("vx-multi-tab").disabled = departing;
 
         const brandMap = panel.querySelector(".vx-brand small");
 
@@ -1129,7 +1177,7 @@ export function installLobby() {
             brandMap.textContent = activeMapName;
         }
 
-        $("vx-current-map").textContent = parking ? "CAR PARKING / PARKING LOT UF" : activeMapName;
+        $("vx-current-map").textContent = activeMapName;
 
         // VX_LOADING_MAP_TITLE_LOCK_V1
         // The match loader owns its map title.
@@ -1151,13 +1199,11 @@ export function installLobby() {
                 : `LOADING MAP ${worldLoadPercent.toFixed(0)}%`
             : !selected
               ? "SELECT A CAR FIRST"
-              : parking
-                ? "START PARKING"
-                : "FREE RIDE";
+              : "FREE RIDE";
         $("vx-room").hidden = !room;
 
-        $("vx-create").disabled = parking || busy || !socket.connected || !selected;
-        $("vx-join").disabled = parking || busy || !socket.connected || !selected;
+        $("vx-create").disabled = busy || !socket.connected || !selected;
+        $("vx-join").disabled = busy || !socket.connected || !selected;
         $("vx-ready").disabled = busy || !socket.connected || !worldReady;
         $("vx-leave").disabled = busy || !socket.connected;
 
@@ -1252,7 +1298,7 @@ export function installLobby() {
         }
     });
     function request(event, data, success) {
-        if (currentMap() === "parking" || selectedMap === "parking" || busy || !socket.connected) {
+        if (busy || !socket.connected) {
             return;
         }
 
@@ -1309,7 +1355,7 @@ export function installLobby() {
         window.dispatchEvent(new Event("vx:lobby-open"));
         render();
 
-        if (currentMap() !== "parking" && !panel.hidden && !socket.connected) {
+        if (!panel.hidden && !socket.connected) {
             socket.connect();
         }
     });
@@ -1325,7 +1371,7 @@ export function installLobby() {
         loading.querySelector("h1").textContent = mapName(map);
 
         loading.querySelector("[data-race-info]").textContent =
-            (map === "parking" ? "CAR PARKING / " : "FREE RIDE / ") + showroom.name(car);
+            "FREE RIDE / " + showroom.name(car);
 
         loading.querySelector("[data-loading-text]").textContent = "Preparing your vehicle...";
     }
@@ -1417,7 +1463,7 @@ export function installLobby() {
             window.dispatchEvent(
                 new CustomEvent("vx:load-world", {
                     detail: {
-                        mode: selectedMap === "parking" ? "parking" : "free",
+                        mode: "free",
                         map: selectedMap,
                         car: selected,
                         weather: selectedWeather,
@@ -1439,7 +1485,7 @@ export function installLobby() {
         sessionStorage.setItem(
             "vx-gameplay-transition-v4",
             JSON.stringify({
-                mode: selectedMap === "parking" ? "parking" : "free",
+                mode: "free",
                 map: selectedMap,
                 car: selected,
                 carName: showroom.name(selected),
@@ -1469,97 +1515,9 @@ export function installLobby() {
         });
     };
 
-    // ========================================================
-    // CONTINUE FREE RIDE AFTER DESTINATION WORLD IS READY
-    // ========================================================
-
-    (() => {
-        const raw = sessionStorage.getItem("vx-free-after-map-load-v4");
-
-        if (!raw) return;
-
-        let pending;
-
-        try {
-            pending = JSON.parse(raw);
-        } catch {
-            sessionStorage.removeItem("vx-free-after-map-load-v4");
-
-            sessionStorage.removeItem("vx-gameplay-transition-v4");
-
-            return;
-        }
-
-        if (!pending || pending.map !== currentMap()) {
-            return;
-        }
-
-        if (["day", "night", "evening", "snow", "rain"].includes(pending.weather)) {
-            selectedWeather = pending.weather;
-        }
-
-        let continueTraceLogged = false;
-
-        const continueFreeRide = () => {
-            if (!continueTraceLogged) {
-                continueTraceLogged = true;
-
-                console.info(
-                    "[VX CONTINUE] started",
-                    "worldReady:", worldReady,
-                    "departing:", departing,
-                    "pendingCar:", pending.car,
-                    "selected:", selected
-                );
-            }
-
-            if (!worldReady) {
-                requestAnimationFrame(continueFreeRide);
-
-                return;
-            }
-
-            console.info("[VX CONTINUE] world is ready");
-
-            const car = pending.car || selected;
-
-            if (!car) {
-                console.info("[VX CONTINUE] waiting for car");
-
-                requestAnimationFrame(continueFreeRide);
-
-                return;
-            }
-
-            console.info("[VX CONTINUE] car ready:", car);
-
-            selected = car;
-
-            selectedMap = currentMap();
-
-            rememberSelectedMap(selectedMap);
-
-            sessionStorage.removeItem("vx-free-after-map-load-v4");
-
-            showGameplayLoading(selectedMap, car);
-
-            departing = false;
-
-            console.info(
-                "[VX CONTINUE] calling enterFreeRide",
-                "departing:", departing,
-                "car:", car
-            );
-
-            enterFreeRide(car);
-
-            console.info("[VX CONTINUE] enterFreeRide returned");
-        };
-
-        console.info("[VX CONTINUE] scheduling continuation");
-
-        requestAnimationFrame(continueFreeRide);
-    })();
+    // VX_SINGLE_FREE_RIDE_CONTINUATION_V1
+    // Free Ride continuation is handled only by the vx:world-ready
+    // VX_LAZY_FREE_RESUME_V1 handler above.
     socket.on("connect", () => {
         $("vx-connection").textContent = "Server connected";
         $("vx-connection").style.color = "#66e6a5";
@@ -1725,24 +1683,9 @@ export function installLobby() {
 
     updateFullscreenButton();
 
-    // Browsers require a user gesture before fullscreen is allowed.
-    // Therefore the first click/tap anywhere in the lobby attempts
-    // to put VelocityX into fullscreen automatically.
-    const autoFullscreen = async () => {
-        if (!document.fullscreenElement) {
-            await enterFullscreen();
-        }
-
-        document.removeEventListener("pointerdown", autoFullscreen);
-    };
-
-    document.addEventListener("pointerdown", autoFullscreen, { once: true });
+    // VX_FULLSCREEN_MANUAL_ONLY_V1
+    // Garage interaction never forces fullscreen.
+    // The fullscreen button remains available to the player.
     installLobbyAudio(panel, socket);
-    if (currentMap() === "parking") {
-        $("vx-connection").textContent = "Single player";
-        sessionStorage.removeItem("vx-open-multiplayer-after-map-load");
-        sessionStorage.removeItem("vx-pending-room-join");
-    } else {
-        socket.connect();
-    }
+    socket.connect();
 }

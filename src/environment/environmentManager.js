@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { ENVIRONMENTS } from "./environmentConfig.js";
 
-export function createEnvironmentManager({ scene, camera, ambient, sun, parkingEnvironment = null }) {
+export function createEnvironmentManager({ scene, camera, ambient, sun }) {
     let current = "day";
     let elapsed = 0;
 
@@ -119,7 +119,7 @@ export function createEnvironmentManager({ scene, camera, ambient, sun, parkingE
 
         current = mode;
 
-        if (!parkingEnvironment) scene.background.setHex(config.sky);
+        scene.background.setHex(config.sky);
 
         ambient.color.setHex(config.ambient);
         ambient.groundColor.setHex(config.ground);
@@ -133,20 +133,6 @@ export function createEnvironmentManager({ scene, camera, ambient, sun, parkingE
 
         scene.fog = config.fog ? new THREE.Fog(...config.fog) : null;
 
-        parkingEnvironment?.setMode(mode);
-
-        // VX_V1413_PARKING_LIGHTING
-        if (parkingEnvironment && mode === "day") {
-            ambient.color.setHex(0xf1f5ff);
-            ambient.groundColor.setHex(0x777568);
-            ambient.intensity = 1.05;
-
-            sun.color.setHex(0xfff3df);
-            sun.intensity = 2.35;
-            sun.position.set(3000, 4500, 2200);
-
-            scene.environmentIntensity = 0.65;
-        }
 
         snowfall.visible = mode === "snow";
 

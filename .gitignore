@@ -28,3 +28,5 @@ public/pacific-route-editor.html
 /coverage/
 /.vite/
 *.tsbuildinfo
+
+.vx-backups/

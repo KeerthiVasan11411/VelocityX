@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export function optimizeStaticMap(root, scene) {
@@ -6,7 +6,6 @@ export function optimizeStaticMap(root, scene) {
     const MAX_BATCH_VERTICES = 480000;
 
     const groups = new Map();
-
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
@@ -88,7 +87,6 @@ export function optimizeStaticMap(root, scene) {
         const signature = getSignature(geometry);
 
         if (!signature) return;
-
         const cellX = Math.floor(center.x / CELL_SIZE);
         const cellZ = Math.floor(center.z / CELL_SIZE);
 
@@ -154,7 +152,6 @@ export function optimizeStaticMap(root, scene) {
             batch.matrixAutoUpdate = false;
 
             renderRoot.add(batch);
-
             for (const mesh of meshes) {
                 mesh.visible = false;
             }

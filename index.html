@@ -631,7 +631,7 @@
                 try {
                     const transition = JSON.parse(raw);
 
-                    if (!transition || !["chamonix", "pacific-rush", "parking"].includes(transition.map)) {
+                    if (!transition || !["chamonix", "pacific-rush"].includes(transition.map)) {
                         throw new Error("Invalid gameplay transition");
                     }
 
@@ -734,16 +734,14 @@
                 if (!loading) return;
 
                 const mapName =
-                    transition.map === "parking"
-                        ? "PARKING LOT UF"
-                        : transition.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
+                    transition.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
 
                 loading.querySelector("h1").textContent = mapName;
 
                 loading.querySelector("[data-race-info]").textContent =
                     transition.mode === "multiplayer"
                         ? "MULTIPLAYER"
-                        : (transition.map === "parking" ? "CAR PARKING" : "FREE RIDE") +
+                        : "FREE RIDE" +
                           (transition.carName ? " / " + transition.carName : "");
 
                 loading.querySelector("[data-loading-text]").textContent =
@@ -1690,7 +1688,7 @@
                 if (!switching) return;
 
                 const mapName =
-                    ({ parking: "PARKING LOT UF", "pacific-rush": "PACIFIC RUSH" }[
+                    ({ "pacific-rush": "PACIFIC RUSH" }[
                         new URLSearchParams(location.search).get("vxMap")
                     ] ?? "CHAMONIX ALPS");
 

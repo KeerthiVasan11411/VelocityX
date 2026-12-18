@@ -15,7 +15,6 @@ export function createDrivingSystem({
     track,
     controls,
     race,
-    parkingTraffic = null,
     onStart,
 }) {
     let physics = null;
@@ -113,15 +112,15 @@ export function createDrivingSystem({
     let loading = false;
 
     let cameraMode = "chase";
-    let parked = false;
+    let inspectionMode = false;
 
-    // FINAL_PARKING_CAMERA
+    // VX_ENGINE_INSPECTION_CAMERA
 
-    let parkingAnimation = null;
+    let inspectionAnimation = null;
 
-    const parkingDuration = 1.2;
+    const inspectionDuration = 1.2;
 
-    function getParkingTarget() {
+    function getInspectionTarget() {
         return vehicle.root.position.clone().add(new THREE.Vector3(0, vehicle.size.y * 0.55, 0));
     }
 
@@ -543,12 +542,12 @@ export function createDrivingSystem({
         controls.enableDamping = damping;
     }
 
-    function animateParkingCamera(destination, destinationTarget, orbit, complete) {
+    function animateInspectionCamera(destination, destinationTarget, orbit, complete) {
         const position = camera.position.clone();
 
         const direction = camera.getWorldDirection(new THREE.Vector3());
 
-        const center = getParkingTarget();
+        const center = getInspectionTarget();
 
         const fromTarget = position.clone().addScaledVector(direction, position.distanceTo(center));
 
@@ -565,7 +564,7 @@ export function createDrivingSystem({
         camera.up.set(0, 1, 0);
         camera.lookAt(fromTarget);
 
-        parkingAnimation = {
+        inspectionAnimation = {
             elapsed: 0,
 
             position,
@@ -586,14 +585,14 @@ export function createDrivingSystem({
         };
     }
 
-    function updateParkingAnimation(dt) {
-        const a = parkingAnimation;
+    function updateInspectionAnimation(dt) {
+        const a = inspectionAnimation;
 
         if (!a) return false;
 
         a.elapsed += dt;
 
-        const t = THREE.MathUtils.clamp(a.elapsed / parkingDuration, 0, 1);
+        const t = THREE.MathUtils.clamp(a.elapsed / inspectionDuration, 0, 1);
 
         const eased = t * t * (3 - 2 * t);
 
@@ -629,7 +628,7 @@ export function createDrivingSystem({
             camera.position.copy(a.destination);
             camera.lookAt(a.destinationTarget);
 
-            parkingAnimation = null;
+            inspectionAnimation = null;
 
             a.complete();
         }
@@ -798,7 +797,7 @@ export function createDrivingSystem({
         };
     }
     function recoverTrack() {
-        if (!active || !body || parked || parkingAnimation || race?.locked || !recoveryPose) return;
+        if (!active || !body || inspectionMode || inspectionAnimation || race?.locked || !recoveryPose) return;
         resetTransientDrivingState();
         recoverMobility(recoveryPose);
         race?.onRecovery(body.translation(), recoveryPose.token);
@@ -1000,7 +999,7 @@ export function createDrivingSystem({
     let selectedCar = VEHICLES[0].id;
     let telemetry = { speed: 0, gear: "N", distance: "0.00 km" };
     function stationary() {
-        // ENGINE_PARKING_V2
+        // VX_ENGINE_INSPECTION_V2
 
         if (!body) return false;
 
@@ -1010,9 +1009,9 @@ export function createDrivingSystem({
 
         return horizontalSpeed <= 1.0;
     }
-    function leaveParking() {
-        if (!parked) return;
-        parked = false;
+    function leaveInspectionMode() {
+        if (!inspectionMode) return;
+        inspectionMode = false;
         controls.enabled = false;
         controls.minDistance = orbitLimits.min;
         controls.maxDistance = orbitLimits.max;
@@ -1035,20 +1034,20 @@ export function createDrivingSystem({
     function toggleEngine() {
         if (race?.locked || race?.online) return;
 
-        if (!active || loading || !body || parkingAnimation) return;
+        if (!active || loading || !body || inspectionAnimation) return;
 
-        if (parked) {
+        if (inspectionMode) {
             const pose = getThirdPersonPose();
 
             resetAllInputs();
 
-            animateParkingCamera(
+            animateInspectionCamera(
                 pose.position,
                 pose.target,
                 true,
 
                 () => {
-                    leaveParking();
+                    leaveInspectionMode();
 
                     resetAllInputs();
 
@@ -1069,7 +1068,7 @@ export function createDrivingSystem({
             return;
         }
 
-        parked = true;
+        inspectionMode = true;
         stuckTime = tippedTime = assistTime = 0;
         previousView = cameraMode;
 
@@ -1101,9 +1100,9 @@ export function createDrivingSystem({
 
         const inspectionPosition = wasCockpit ? pose.position : camera.position.clone();
 
-        const inspectionTarget = getParkingTarget();
+        const inspectionTarget = getInspectionTarget();
 
-        animateParkingCamera(
+        animateInspectionCamera(
             inspectionPosition,
             inspectionTarget,
             false,
@@ -1271,7 +1270,7 @@ export function createDrivingSystem({
     function canUseTouch() {
         return (
             active &&
-            !parked &&
+            !inspectionMode &&
             !touch.hidden &&
             !document.hidden &&
             !document.body.classList.contains("vx-menu-open")
@@ -1637,7 +1636,7 @@ export function createDrivingSystem({
 
     function reset(initial = false) {
         if (race?.online && initial !== true) return;
-        if (!body || !vehicle || parked) return;
+        if (!body || !vehicle || inspectionMode) return;
         clearMobility();
 
         recoveryPose = null;
@@ -1674,20 +1673,16 @@ export function createDrivingSystem({
         previousPosition.copy(position);
         synchronizePhysicsState();
         effects?.reset();
-
-        // Resolve the mission and synchronize parked vehicles only after
-        // the player is safely back at the entrance, before the next step.
-        if (track.parking) race?.prepare(vehicle.size);
         updateCamera(0, true);
     }
 
     async function start(network = false) {
         if (race?.online && network !== true) return;
 
-        if (parkingAnimation) return;
+        if (inspectionAnimation) return;
 
         if (loading) return;
-        leaveParking();
+        leaveInspectionMode();
 
         loading = true;
 
@@ -1696,7 +1691,6 @@ export function createDrivingSystem({
         try {
             if (!physics) {
                 physics = await createPhysicsWorld(scene);
-                parkingTraffic?.attachPhysics(physics);
             }
 
             next = await loadVehicle(selectedCar);
@@ -1747,9 +1741,9 @@ export function createDrivingSystem({
                 chassis
                     .setActiveEvents(
                         RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS |
-                            (parkingTraffic ? RAPIER.ActiveEvents.COLLISION_EVENTS : 0),
+                            0,
                     )
-                    .setContactForceEventThreshold(track.parking ? 100 : 1000),
+                    .setContactForceEventThreshold(1000),
                 body
             );
             audioImpact = null;
@@ -1828,8 +1822,8 @@ export function createDrivingSystem({
         clearOpponents();
         race?.stop();
 
-        parkingAnimation = null;
-        leaveParking();
+        inspectionAnimation = null;
+        leaveInspectionMode();
         effects?.hide();
 
         active = false;
@@ -1858,7 +1852,7 @@ export function createDrivingSystem({
     }
 
     function toggleCamera() {
-        if (parked) return;
+        if (inspectionMode) return;
 
         if (!active) return;
 
@@ -1875,9 +1869,9 @@ export function createDrivingSystem({
     const headView = new THREE.Quaternion();
     let headReady = false;
     function updateCamera(dt, snap = false) {
-        if (cameraMode !== "cockpit" || parked) headReady = false;
+        if (cameraMode !== "cockpit" || inspectionMode) headReady = false;
 
-        if (parked && !snap) return;
+        if (inspectionMode && !snap) return;
 
         if (!vehicle) return;
 
@@ -2020,7 +2014,7 @@ export function createDrivingSystem({
             braking = 2;
         }
 
-        // VX_ARCADE_V8 + NFS No LimitsÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œstyle drift V6
+        // VX_ARCADE_V8 - arcade handling / drift tuning
 
         const planarSpeed = Math.hypot(velocity.x, velocity.z);
 
@@ -2639,20 +2633,6 @@ export function createDrivingSystem({
             }
         }
         physics.world.step(audioQueue);
-        if (parkingTraffic && audioCollider) {
-            // Contact-start events catch even gentle bumps with parked cars,
-            // independent of the force threshold used for ordinary road hits.
-            audioQueue.drainCollisionEvents((a, b, started) => {
-                if (!started) return;
-                const h = audioCollider.handle;
-                if (
-                    (a === h && parkingTraffic.isParkedCollider(b)) ||
-                    (b === h && parkingTraffic.isParkedCollider(a))
-                ) {
-                    race?.onParkedCarContact();
-                }
-            });
-        }
         audioQueue.drainContactForceEvents((event) => {
             if (!audioCollider) return;
             const h = audioCollider.handle;
@@ -2673,9 +2653,6 @@ export function createDrivingSystem({
             const n = event.maxForceDirection();
             if (!peer && Math.abs(n.y) > 0.85) return;
             const strength = (event.totalForceMagnitude() * step) / Math.max(1, spec.mass);
-            if (track.parking && !peer && Math.abs(n.y) < 0.55) {
-                race?.onContact(strength * Math.hypot(n.x, n.z));
-            }
             const now = performance.now();
             if (!peer && Math.abs(n.y) < 0.5 && strength >= 1.1) {
                 lastWallHitTime = now;
@@ -2734,9 +2711,9 @@ export function createDrivingSystem({
         document.documentElement.classList.toggle("vx-driving-touch-active", canUseTouch());
         if (!canUseTouch() && vxFingers.size) vxReleaseAllFingers();
         vxApplyFingers();
-        if (updateParkingAnimation(dt)) return;
+        if (updateInspectionAnimation(dt)) return;
 
-        if (parked) {
+        if (inspectionMode) {
             controls.enabled = true;
             controls.update();
             telemetry = { speed: 0, gear: "P", distance: (travelled / 1000).toFixed(2) + " km" };
@@ -2759,10 +2736,6 @@ export function createDrivingSystem({
             physicsStep();
 
             accumulator -= step;
-            if (track.parking && race?.locked) {
-                accumulator = 0;
-                break;
-            }
         }
 
         const position = body.translation();
@@ -2899,32 +2872,21 @@ export function createDrivingSystem({
             return !!effects?.headlightsEnabled;
         },
         get engineLabel() {
-            return parkingAnimation
-                ? parked
-                    ? "PARKING..."
+            return inspectionAnimation
+                ? inspectionMode
+                    ? "STOPPING..."
                     : "STARTING..."
-                : parked
+                : inspectionMode
                   ? "START ENGINE"
                   : "STOP ENGINE";
         },
         actionDisabled(action) {
             return (
                 !active ||
-                (action === "engine-toggle" && (loading || !!parkingAnimation || !!race?.online)) ||
-                (["camera", "reset"].includes(action) && parked) ||
+                (action === "engine-toggle" && (loading || !!inspectionAnimation || !!race?.online)) ||
+                (["camera", "reset"].includes(action) && inspectionMode) ||
                 (action === "reset" && !!race?.online)
             );
-        },
-        respawnParkingMission(advance = false) {
-            if (!track.parking || !active || !body || !vehicle || loading) return false;
-            if (advance && !race.next()) return false;
-            parkingAnimation = null;
-            leaveParking();
-            resetAllInputs();
-            audioQueue?.clear();
-            audioImpact = null;
-            reset();
-            return true;
         },
         performAction(action) {
             if (this.actionDisabled(action)) return;
@@ -2938,7 +2900,7 @@ export function createDrivingSystem({
         },
         applyNetworkImpact(dv, yaw) {
             if (!active || !body || race?.locked || !race?.online) return;
-            if (parked) leaveParking();
+            if (inspectionMode) leaveInspectionMode();
             const now = performance.now();
             if (now - lastPeerCollisionTime < 220) return;
             const m = body.mass();
@@ -2973,16 +2935,16 @@ export function createDrivingSystem({
             const surface = grounded && contactHits > 0 && roadHits === 0 ? "offroad" : "asphalt";
             return {
                 id: vehicle.config.id,
-                running: !parked,
+                running: !inspectionMode,
                 interior: cameraMode === "cockpit",
                 surface,
                 speed,
                 throttle:
-                    !parked &&
+                    !inspectionMode &&
                     !race?.locked &&
                     (pressed("KeyW", "ArrowUp") || (pressed("KeyS", "ArrowDown") && speed < 8)),
                 brake:
-                    !parked && !race?.locked
+                    !inspectionMode && !race?.locked
                         ? pressed("Space")
                             ? 1
                             : (pressed("KeyS", "ArrowDown") && v.x * f.x + v.z * f.z > 0.8) ||
@@ -2993,30 +2955,14 @@ export function createDrivingSystem({
                 impact: audioImpact,
                 grounded,
                 slip:
-                    grounded && !parked
+                    grounded && !inspectionMode
                         ? Math.min(1, lateral / 7 + (pressed("Space") ? speed / 80 : 0))
                         : 0,
                 position: [p.x, p.y, p.z],
                 velocity: [v.x, v.y, v.z],
             };
         },
-        get parkingPose() {
-            if (!track.parking || !active || !body || !vehicle || !controller) return null;
-            let groundedWheels = 0;
-            for (let i = 0; i < 4; i++) {
-                if (controller.wheelIsInContact(i) && controller.wheelContactNormal(i)?.y > 0.65) {
-                    groundedWheels++;
-                }
-            }
-            return {
-                position: body.translation(),
-                rotation: body.rotation(),
-                velocity: body.linvel(),
-                angularVelocity: body.angvel(),
-                size: vehicle.size,
-                groundedWheels,
-            };
-        },
+
         get renderProtectionRoot() {
             return vehicle?.root ?? null;
         },
@@ -3039,7 +2985,7 @@ export function createDrivingSystem({
                 steer: steering,
                 spin: Array.from({ length: 4 }, (_, i) => controller.wheelRotation(i) || 0),
                 headlights: !!effects?.headlightsEnabled,
-                flags: parked
+                flags: inspectionMode
                     ? [false, false, false]
                     : [pressed("KeyW", "ArrowUp"), pressed("KeyS", "ArrowDown"), pressed("Space")],
                 contacts: Array.from({ length: 4 }, (_, i) => {

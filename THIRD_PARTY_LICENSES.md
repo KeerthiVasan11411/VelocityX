@@ -1,4 +1,4 @@
-# VelocityX — Third-Party Asset Credits and Licenses
+# VelocityX â€” Third-Party Asset Credits and Licenses
 
 VelocityX uses third-party 3D assets provided by their respective creators.
 
@@ -175,22 +175,3 @@ is provided, and modifications are indicated where applicable.
 VelocityX does not claim ownership of these third-party assets.
 
 All rights to the original assets remain with their respective creators.
-
----
-
-## Parking Lot UF
-
-- **Asset:** Parking Lot UF
-- **Original Creator:** hkang2
-- **Creator Profile:** https://sketchfab.com/hkang2
-- **Source:** https://sketchfab.com/3d-models/parking-lot-uf-b820496c29b94bf3986fe6223d44fc8c
-- **License:** Creative Commons Attribution 4.0 International (CC BY 4.0)
-- **License URL:** https://creativecommons.org/licenses/by/4.0/
-- **Purpose:** VelocityX Car Parking Mode
-- **Modifications:** None at the time of asset acquisition.
-
-The original asset remains subject to CC BY 4.0.
-Use, adaptation, and redistribution are permitted
-subject to the applicable license terms.
-
-No endorsement by the original creator is implied.

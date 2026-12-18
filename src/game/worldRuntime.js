@@ -5,7 +5,7 @@ import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 import { installNetworkRace } from "../multiplayer/networkRace.js";
-import { PARKING_MODE } from "../maps/parking/parking.js";
+
 
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
@@ -20,66 +20,36 @@ import {
     installMapPicker,
 } from "../maps/pacificRush/pacificRush.js"; // VX_PACIFIC_RUSH_V1
 import { createEnvironmentManager } from "../environment/environmentManager.js";
-if (!PARKING_MODE) installMapPicker();
+installMapPicker();
 let performanceText = "";
 
-let parkingModules = null;
 let selectedMapModules = null;
 
-if (!PARKING_MODE) {
-    if (PACIFIC_RUSH) {
-        const [
-            pacificMap,
-            pacificSpawn,
-        ] = await Promise.all([
-            import("../maps/pacificRush/pacificRush.js"),
-            import("../maps/pacificRush/spawn.js"),
-        ]);
-
-        selectedMapModules = {
-            identifySurfaces: pacificMap.identifyPacificSurfaces,
-            findSpawn: pacificSpawn.findPacificSafeSpawn,
-        };
-    } else {
-        const [
-            chamonixMap,
-            chamonixSpawn,
-        ] = await Promise.all([
-            import("../maps/chamonix/chamonix.js"),
-            import("../maps/chamonix/spawn.js"),
-        ]);
-
-        selectedMapModules = {
-            identifySurfaces: chamonixMap.identifyChamonixSurfaces,
-            findSpawn: chamonixSpawn.findChamonixSpawn,
-        };
-    }
-}
-
-if (PARKING_MODE) {
+if (PACIFIC_RUSH) {
     const [
-        parkingMap,
-        parkingEnvironmentModule,
-        parkingSessionModule,
-        parkingGuideModule,
-        parkingTrafficModule,
+        pacificMap,
+        pacificSpawn,
     ] = await Promise.all([
-        import("../maps/parking/parking.js"),
-        import("../maps/parking/parkingEnvironment.js"),
-        import("../parking/parkingSession.js"),
-        import("../parking/parkingGuide.js"),
-        import("../parking/parkingTraffic.js"),
+        import("../maps/pacificRush/pacificRush.js"),
+        import("../maps/pacificRush/spawn.js"),
     ]);
 
-    parkingModules = {
-        PARKING_ASSET: parkingMap.PARKING_ASSET,
-        scaleParkingMap: parkingMap.scaleParkingMap,
-        identifyParkingSurfaces: parkingMap.identifyParkingSurfaces,
-        buildParkingTrack: parkingMap.buildParkingTrack,
-        createParkingEnvironment: parkingEnvironmentModule.createParkingEnvironment,
-        createParkingSession: parkingSessionModule.createParkingSession,
-        createParkingGuide: parkingGuideModule.createParkingGuide,
-        createParkingTraffic: parkingTrafficModule.createParkingTraffic,
+    selectedMapModules = {
+        identifySurfaces: pacificMap.identifyPacificSurfaces,
+        findSpawn: pacificSpawn.findPacificSafeSpawn,
+    };
+} else {
+    const [
+        chamonixMap,
+        chamonixSpawn,
+    ] = await Promise.all([
+        import("../maps/chamonix/chamonix.js"),
+        import("../maps/chamonix/spawn.js"),
+    ]);
+
+    selectedMapModules = {
+        identifySurfaces: chamonixMap.identifyChamonixSurfaces,
+        findSpawn: chamonixSpawn.findChamonixSpawn,
     };
 }
 
@@ -96,7 +66,7 @@ try {
             Low: 0.6,
             Medium: 0.8,
             High: 1,
-            Ultra: PARKING_MODE ? 1.15 : 1,
+            Ultra: 1,
         },
     };
 
@@ -164,13 +134,12 @@ try {
 
     applyRenderQuality();
     renderer.toneMapping = T.NeutralToneMapping;
-    renderer.toneMappingExposure = PARKING_MODE ? 0.95 : 0.8;
+    renderer.toneMappingExposure = 0.8;
     renderer.outputColorSpace = T.SRGBColorSpace;
 
-    const ultraGraphics = createUltraGraphics(renderer, PARKING_MODE);
+    const ultraGraphics = createUltraGraphics(renderer, false);
     document.body.appendChild(renderer.domElement);
-
-    renderer.domElement.style.filter = PARKING_MODE ? "none" : "contrast(1.15) saturate(1.12)";
+    renderer.domElement.style.filter = "contrast(1.15) saturate(1.12)";
 
     const pmrem = new T.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
@@ -185,22 +154,33 @@ try {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.maxDistance = 30000;
+    // VX_PARALLEL_PHYSICS_PRELOAD_V1
+    // Start gameplay code + Rapier transfer while the selected map downloads.
+    // Physics world creation remains deferred until driving.start().
+    const drivingModulePromise = import("../physics/driving.js");
+
+    const rapierPreloadPromise = import("../physics/vehiclePhysics.js")
+        .then(({ preloadRapier }) => preloadRapier())
+        .catch((error) => {
+            console.warn("[VX PRELOAD] Rapier preload failed; normal startup will retry.", error);
+            return null;
+        });
+
+    console.info("[VX PRELOAD] Driving + Rapier preload started");
     console.info("[VX WORLD] 2 - starting map GLB load");
 
     const root = (
-        await loadSmartGLB(new GLTFLoader(),
-            PARKING_MODE
-                ? parkingModules.PARKING_ASSET
-                : PACIFIC_RUSH
-                  ? "/assets/maps/pacific-rush/tahiti_maze.glb"
-                  : "/assets/maps/chamonix/map.glb"
+        await loadSmartGLB(
+            new GLTFLoader(),
+            PACIFIC_RUSH
+                ? "/assets/maps/pacific-rush/tahiti_maze.glb"
+                : "/assets/maps/chamonix/map.glb"
         )
     ).scene;
 
     console.info("[VX WORLD] 3 - map GLB loaded");
 
-    if (PARKING_MODE) parkingModules.scaleParkingMap(root);
-    else root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
+    root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     scene.add(root);
     scene.updateMatrixWorld(true);
 
@@ -239,11 +219,7 @@ try {
     const roads = [];
     const terrain = [];
     const bounds = new T.Box3();
-    if (PARKING_MODE) {
-        parkingModules.identifyParkingSurfaces(root, roads, terrain, bounds, T);
-    } else {
-        selectedMapModules.identifySurfaces(root, roads, terrain, bounds, T);
-    }
+    selectedMapModules.identifySurfaces(root, roads, terrain, bounds, T);
     if (!roads.length) throw Error("Road meshes not found");
 
     const center = bounds.getCenter(new T.Vector3());
@@ -251,14 +227,11 @@ try {
     scene.updateMatrixWorld(true);
     bounds.makeEmpty();
     for (const m of roads) bounds.union(new T.Box3().setFromObject(m));
-
-    const parkingEnvironment = PARKING_MODE ? parkingModules.createParkingEnvironment({ scene, root }) : null;
     const environment = createEnvironmentManager({
         scene,
         camera,
         ambient,
         sun,
-        parkingEnvironment,
     });
     environment.setMode("day");
     environmentRef = environment;
@@ -334,9 +307,7 @@ try {
                 ) + 100,
         };
     }
-    const track = PARKING_MODE
-        ? parkingModules.buildParkingTrack({ root, roads, bounds, T })
-        : buildRacingTrack();
+    const track = buildRacingTrack();
 
     if (PACIFIC_RUSH) {
         track.pacificRoute = {
@@ -445,24 +416,18 @@ try {
         camera.position.copy(c).add(new T.Vector3(d * 0.6, d * 0.9, d * 0.6));
         controls.update();
     }
-    if (!PACIFIC_RUSH && !PARKING_MODE) installRoadSafety(scene);
-    const parkingTraffic = PARKING_MODE ? await parkingModules.createParkingTraffic(scene, root, track) : null;
-    let race;
+    if (!PACIFIC_RUSH) installRoadSafety(scene);
+    const { createRace } = await import("../racing/raceManager.js");
+    const race = createRace(scene, track);
+    console.info("[VX WORLD] 4 - waiting for preloaded driving system");
 
-    if (PARKING_MODE) {
-        race = parkingModules.createParkingSession(track, {
-            traffic: parkingTraffic,
-        });
-    } else {
-        const { createRace } = await import("../racing/raceManager.js");
-        race = createRace(scene, track);
-    }
-    const parkingGuide = PARKING_MODE ? parkingModules.createParkingGuide(scene, T) : null;
-    console.info("[VX WORLD] 4 - importing driving system");
+    const { createDrivingSystem } = await drivingModulePromise;
 
-    const { createDrivingSystem } = await import("../physics/driving.js");
+    // Rapier preload is intentionally not awaited here.
+    // createPhysicsWorld() will reuse the cached module promise when driving starts.
+    void rapierPreloadPromise;
 
-    console.info("[VX WORLD] 5 - driving system imported");
+    console.info("[VX WORLD] 5 - driving system ready");
 
     const driving = createDrivingSystem({
         scene,
@@ -470,14 +435,11 @@ try {
         track,
         controls,
         race,
-        parkingTraffic,
         onStart: () => {},
     });
 
     overview();
-    const net = PARKING_MODE
-        ? { update() {}, audioStates: [] }
-        : installNetworkRace({ scene, driving, race, environment });
+    const net = installNetworkRace({ scene, driving, race, environment });
     window.addEventListener("vx:lobby-open", () => {
         if (!race.online) overview();
     });
@@ -544,12 +506,12 @@ try {
             audio.update(dt, null);
             return;
         }
+
+
         if (driving.active) {
             if (!motorsportHUD.paused) {
                 driving.update(dt);
-                if (PARKING_MODE) race.update(dt, driving.parkingPose);
             }
-            if (parkingGuide) parkingGuide.update(race.state);
         } else controls.update();
         net.update(dt);
         audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -577,8 +539,6 @@ try {
                 lastFrame = now;
             }
 
-            parkingTraffic?.updateLOD(camera);
-
             ultraGraphics.render(scene, camera, renderQuality, {
                 active: driving.active,
                 paused: motorsportHUD.paused,
@@ -589,8 +549,7 @@ try {
                 blurQuality: motionBlurQuality,
                 protectionRoot: driving.renderProtectionRoot,
                 fpsLimit,
-            });
-            frames++;
+            });frames++;
         }
         const wallElapsed = (now - fpsStart) / 1000;
         if (wallElapsed >= 0.5) {

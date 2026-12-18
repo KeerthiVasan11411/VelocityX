@@ -10,6 +10,12 @@ async function loadRapier() {
     return rapierPromise;
 }
 
+// VX_PARALLEL_PHYSICS_PRELOAD_V1
+// Starts downloading/parsing Rapier without creating a physics world.
+export function preloadRapier() {
+    return loadRapier();
+}
+
 export async function createPhysicsWorld(scene) {
     const RAPIER = await loadRapier();
     await RAPIER.init();

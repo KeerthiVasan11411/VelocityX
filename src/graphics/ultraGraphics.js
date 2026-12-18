@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function createUltraGraphics(renderer, parkingMode = false) {
+export function createUltraGraphics(renderer) {
     let target = null;
     let lastSceneCalls = 0;
 
@@ -212,25 +212,6 @@ export function createUltraGraphics(renderer, parkingMode = false) {
         }
 
         uniforms.uBlurSamples.value = Math.max(1, sampleCount);
-
-        // VX_MOTION_BLUR_DIAGNOSTICS_V3
-        if (window.VX_MOTION_BLUR_DEBUG === true) {
-            if (!window.__vxBlurDebugTime || now - window.__vxBlurDebugTime >= 1000) {
-                window.__vxBlurDebugTime = now;
-
-                console.table({
-                    quality,
-                    blurQuality,
-                    samples: uniforms.uBlurSamples.value,
-                    speed: Math.round(speed),
-                    fps: Math.round(fps),
-                    cockpit: state.interior,
-                    speedFactor: speedFactor.toFixed(3),
-                    performanceScale: performanceScale.toFixed(3),
-                    blurStrength: blurStrength.toFixed(3),
-                });
-            }
-        }
     }
     let framebufferCopyFailed = false;
 
@@ -725,10 +706,7 @@ export function createUltraGraphics(renderer, parkingMode = false) {
 
         if (vxAverageFrameTime > targetFrameTime * 1.12 && now - vxLastAdjustment >= 1500) {
             const reduction = vxAverageFrameTime > targetFrameTime * 1.45 ? 0.1 : 0.05;
-
-            const minimumScale = parkingMode
-    ? ({ Low: 0.65, Medium: 0.70, High: 0.75, Ultra: 0.85 }[quality] ?? 0.75)
-    : 0.7;
+            const minimumScale = 0.7;
 
 nextScale = Math.max(
     minimumScale,
@@ -762,15 +740,6 @@ nextScale = Math.max(
 
         vxLastAdjustment = now;
         vxStableSince = 0;
-
-        if (window.VX_RESOLUTION_DEBUG === true) {
-            console.table({
-                quality,
-                fps: Math.round(1000 / vxAverageFrameTime),
-                resolution: Math.round(vxResolutionScale * 100) + "%",
-                pixelRatio: vxAppliedPixelRatio.toFixed(2),
-            });
-        }
     }
 
         function render(scene, camera, quality, motionState) {
