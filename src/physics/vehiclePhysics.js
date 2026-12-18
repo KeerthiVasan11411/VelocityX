@@ -1,6 +1,17 @@
-import RAPIER from "@dimforge/rapier3d-compat";
+
 import * as T from "three";
+let rapierPromise = null;
+
+async function loadRapier() {
+    rapierPromise ??= import("@dimforge/rapier3d-compat").then(
+        (module) => module.default ?? module
+    );
+
+    return rapierPromise;
+}
+
 export async function createPhysicsWorld(scene) {
+    const RAPIER = await loadRapier();
     await RAPIER.init();
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.timestep = 1 / 120;

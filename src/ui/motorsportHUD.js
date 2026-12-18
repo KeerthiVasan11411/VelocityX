@@ -1,6 +1,6 @@
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
-import { installParkingHUD, parkingMenu, parkingResultMenu, drawParkingMapTarget } from "../parking/parkingHUD.js";
-export function installMotorsportHUD({
+
+export async function installMotorsportHUD({
     driving,
     race,
     track,
@@ -14,6 +14,21 @@ export function installMotorsportHUD({
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
     const isParking = track.parking === true;
+
+    let installParkingHUD = null;
+    let parkingMenu = null;
+    let parkingResultMenu = null;
+    let drawParkingMapTarget = null;
+
+    if (isParking) {
+        ({
+            installParkingHUD,
+            parkingMenu,
+            parkingResultMenu,
+            drawParkingMapTarget,
+        } = await import("../parking/parkingHUD.js"));
+    }
+
     const mapName = isParking ? "PARKING LOT UF" : isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS";
     const localMode = isParking ? "CAR PARKING" : "FREE RIDE";
     if (isParking) document.title = "VelocityX - Car Parking";
@@ -772,7 +787,7 @@ export function installMotorsportHUD({
         }
         if (name === "controls")
             content.innerHTML =
-                "<h1>CONTROLS</h1><p>WASD / arrows ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Drive<br>Space ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Handbrake<br>C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Camera<br>T ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Recover<br>R ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Reset (Free Ride)<br>ESC ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Menu</p>" +
+                "<h1>CONTROLS</h1><p>WASD / arrows ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Drive<br>Space ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Handbrake<br>C ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Camera<br>T ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Recover<br>R ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Reset (Free Ride)<br>ESC ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Menu</p>" +
                 buttons([["main", "BACK"]]);
         if (name === "map") {
             content.innerHTML =

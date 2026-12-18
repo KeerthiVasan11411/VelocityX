@@ -694,7 +694,21 @@
             }
         </style>
         <!-- /VX_MATCH_LOADING_FONT_FIX_V1 -->
-    </head>
+    <style id="vx-online-loading-feedback">
+    #vass-startup #vass-status {
+        display: block !important;
+        color: #ffffff !important;
+        font-size: 13px !important;
+        letter-spacing: 1.5px;
+        text-align: center;
+        margin-bottom: 12px;
+    }
+
+    #vass-startup .vass-track {
+        display: block !important;
+    }
+</style>
+</head>
     <body>
         <!-- VX_REAL_MATCH_LOADER_BODY_V4 -->
         <section id="vx-loading" hidden>
@@ -1658,7 +1672,7 @@
                             status.textContent = "LOADING IS TAKING LONGER THAN EXPECTED";
                             retry.hidden = false;
                         }
-                    }, 90000);
+                    }, 900000);
                     window.vxEntranceReady = true;
                     window.dispatchEvent(new Event("vx:entrance-ready"));
                 });

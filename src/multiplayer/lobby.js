@@ -1028,6 +1028,23 @@ export function installLobby() {
     let selected = null;
     let worldReady = false,
         departing = false;
+
+    let worldLoadPercent = 0;
+
+    window.addEventListener("vx:asset-progress", (event) => {
+        if (worldReady) return;
+
+        const percent = Number(event.detail?.percent);
+
+        if (!Number.isFinite(percent)) return;
+
+        worldLoadPercent = Math.max(
+            worldLoadPercent,
+            Math.min(100, percent)
+        );
+
+        render();
+    });
     window.addEventListener("vx:world-ready", () => {
         worldReady = true;
 
@@ -1107,11 +1124,13 @@ export function installLobby() {
         $("vx-free").disabled = !!room || !worldReady || !selected || departing;
         $("vx-free").textContent = departing
             ? "PREPARING"
-            : !selected
-              ? "SELECT A CAR FIRST"
-              : parking
-                ? "START PARKING"
-                : "FREE RIDE";
+            : !worldReady
+              ? `LOADING TRACK ${worldLoadPercent.toFixed(0)}%`
+              : !selected
+                ? "SELECT A CAR FIRST"
+                : parking
+                  ? "START PARKING"
+                  : "FREE RIDE";
         $("vx-room").hidden = !room;
 
         $("vx-create").disabled = parking || busy || !socket.connected || !selected;

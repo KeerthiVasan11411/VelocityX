@@ -1,13 +1,7 @@
 import * as THREE from "three";
 
-import {
-    initializeVehicleLOD,
-    createSimplifiedGeometry,
-    VEHICLE_LOD_PROFILES,
-    selectVehicleLOD
-} from "./parkingVehicleLOD.js";
-
 // VX_V1417_VEHICLE_LOD
+// Loaded on demand so Meshoptimizer is not part of normal startup.
 
 import {
     VEHICLES,
@@ -30,6 +24,13 @@ export async function createParkingTraffic(
         ...track.parkingBays,
         ...track.residentBays,
     ];
+
+    const {
+        initializeVehicleLOD,
+        createSimplifiedGeometry,
+        VEHICLE_LOD_PROFILES,
+        selectVehicleLOD
+    } = await import("./parkingVehicleLOD.js");
 
     await initializeVehicleLOD();
 

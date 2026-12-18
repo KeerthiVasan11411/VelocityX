@@ -1,40 +1,89 @@
+import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 import { installLobby } from "../multiplayer/lobby.js";
 import { installNetworkRace } from "../multiplayer/networkRace.js";
-import {
-    PARKING_MODE,
-    PARKING_ASSET,
-    scaleParkingMap,
-    identifyParkingSurfaces,
-    buildParkingTrack,
-} from "../maps/parking/parking.js";
-import { createParkingEnvironment } from "../maps/parking/parkingEnvironment.js";
-import { createParkingSession } from "../parking/parkingSession.js";
-import { createParkingGuide } from "../parking/parkingGuide.js";
-import { createParkingTraffic } from "../parking/parkingTraffic.js";
-import { createRace } from "../racing/raceManager.js";
+import { PARKING_MODE } from "../maps/parking/parking.js";
+
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
 import { createUltraGraphics } from "../graphics/ultraGraphics.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { createDrivingSystem } from "../physics/driving.js";
-import { identifyChamonixSurfaces } from "../maps/chamonix/chamonix.js";
-import { findChamonixSpawn } from "../maps/chamonix/spawn.js";
+
+
 import {
     PACIFIC_RUSH,
-    identifyPacificSurfaces,
     installMapPicker,
 } from "../maps/pacificRush/pacificRush.js"; // VX_PACIFIC_RUSH_V1
-import { findPacificSafeSpawn } from "../maps/pacificRush/spawn.js"; // VX_PACIFIC_SAFE_SPAWN_V3
 import { createEnvironmentManager } from "../environment/environmentManager.js";
 installLobby();
 if (!PARKING_MODE) installMapPicker();
 let performanceText = "";
+
+let parkingModules = null;
+let selectedMapModules = null;
+
+if (!PARKING_MODE) {
+    if (PACIFIC_RUSH) {
+        const [
+            pacificMap,
+            pacificSpawn,
+        ] = await Promise.all([
+            import("../maps/pacificRush/pacificRush.js"),
+            import("../maps/pacificRush/spawn.js"),
+        ]);
+
+        selectedMapModules = {
+            identifySurfaces: pacificMap.identifyPacificSurfaces,
+            findSpawn: pacificSpawn.findPacificSafeSpawn,
+        };
+    } else {
+        const [
+            chamonixMap,
+            chamonixSpawn,
+        ] = await Promise.all([
+            import("../maps/chamonix/chamonix.js"),
+            import("../maps/chamonix/spawn.js"),
+        ]);
+
+        selectedMapModules = {
+            identifySurfaces: chamonixMap.identifyChamonixSurfaces,
+            findSpawn: chamonixSpawn.findChamonixSpawn,
+        };
+    }
+}
+
+if (PARKING_MODE) {
+    const [
+        parkingMap,
+        parkingEnvironmentModule,
+        parkingSessionModule,
+        parkingGuideModule,
+        parkingTrafficModule,
+    ] = await Promise.all([
+        import("../maps/parking/parking.js"),
+        import("../maps/parking/parkingEnvironment.js"),
+        import("../parking/parkingSession.js"),
+        import("../parking/parkingGuide.js"),
+        import("../parking/parkingTraffic.js"),
+    ]);
+
+    parkingModules = {
+        PARKING_ASSET: parkingMap.PARKING_ASSET,
+        scaleParkingMap: parkingMap.scaleParkingMap,
+        identifyParkingSurfaces: parkingMap.identifyParkingSurfaces,
+        buildParkingTrack: parkingMap.buildParkingTrack,
+        createParkingEnvironment: parkingEnvironmentModule.createParkingEnvironment,
+        createParkingSession: parkingSessionModule.createParkingSession,
+        createParkingGuide: parkingGuideModule.createParkingGuide,
+        createParkingTraffic: parkingTrafficModule.createParkingTraffic,
+    };
+}
+
 try {
     const scene = new T.Scene();
     scene.background = new T.Color(0x91b9d6);
@@ -138,15 +187,15 @@ try {
     controls.enableDamping = true;
     controls.maxDistance = 30000;
     const root = (
-        await new GLTFLoader().loadAsync(
+        await loadSmartGLB(new GLTFLoader(),
             PARKING_MODE
-                ? PARKING_ASSET
+                ? parkingModules.PARKING_ASSET
                 : PACIFIC_RUSH
                   ? "/assets/maps/pacific-rush/tahiti_maze.glb"
                   : "/assets/maps/chamonix/map.glb"
         )
     ).scene;
-    if (PARKING_MODE) scaleParkingMap(root);
+    if (PARKING_MODE) parkingModules.scaleParkingMap(root);
     else root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     scene.add(root);
     scene.updateMatrixWorld(true);
@@ -187,11 +236,9 @@ try {
     const terrain = [];
     const bounds = new T.Box3();
     if (PARKING_MODE) {
-        identifyParkingSurfaces(root, roads, terrain, bounds, T);
-    } else if (PACIFIC_RUSH) {
-        identifyPacificSurfaces(root, roads, terrain, bounds, T);
+        parkingModules.identifyParkingSurfaces(root, roads, terrain, bounds, T);
     } else {
-        identifyChamonixSurfaces(root, roads, terrain, bounds, T);
+        selectedMapModules.identifySurfaces(root, roads, terrain, bounds, T);
     }
     if (!roads.length) throw Error("Road meshes not found");
 
@@ -201,7 +248,7 @@ try {
     bounds.makeEmpty();
     for (const m of roads) bounds.union(new T.Box3().setFromObject(m));
 
-    const parkingEnvironment = PARKING_MODE ? createParkingEnvironment({ scene, root }) : null;
+    const parkingEnvironment = PARKING_MODE ? parkingModules.createParkingEnvironment({ scene, root }) : null;
     const environment = createEnvironmentManager({
         scene,
         camera,
@@ -262,9 +309,12 @@ try {
             }
         }
         if (!samples.length) throw Error("No usable road spawn candidates in the selected map");
-        const spawn = PACIFIC_RUSH
-            ? findPacificSafeSpawn({ root, samples, roadTriangles, T })
-            : findChamonixSpawn({ samples });
+        const spawn = selectedMapModules.findSpawn({
+            root,
+            samples,
+            roadTriangles,
+            T,
+        });
         return {
             samples,
             roadTriangles,
@@ -281,7 +331,7 @@ try {
         };
     }
     const track = PARKING_MODE
-        ? buildParkingTrack({ root, roads, bounds, T })
+        ? parkingModules.buildParkingTrack({ root, roads, bounds, T })
         : buildRacingTrack();
 
     if (PACIFIC_RUSH) {
@@ -392,11 +442,20 @@ try {
         controls.update();
     }
     if (!PACIFIC_RUSH && !PARKING_MODE) installRoadSafety(scene);
-    const parkingTraffic = PARKING_MODE ? await createParkingTraffic(scene, root, track) : null;
-    const race = PARKING_MODE
-        ? createParkingSession(track, { traffic: parkingTraffic })
-        : createRace(scene, track);
-    const parkingGuide = PARKING_MODE ? createParkingGuide(scene, T) : null;
+    const parkingTraffic = PARKING_MODE ? await parkingModules.createParkingTraffic(scene, root, track) : null;
+    let race;
+
+    if (PARKING_MODE) {
+        race = parkingModules.createParkingSession(track, {
+            traffic: parkingTraffic,
+        });
+    } else {
+        const { createRace } = await import("../racing/raceManager.js");
+        race = createRace(scene, track);
+    }
+    const parkingGuide = PARKING_MODE ? parkingModules.createParkingGuide(scene, T) : null;
+    const { createDrivingSystem } = await import("../physics/driving.js");
+
     const driving = createDrivingSystem({
         scene,
         camera,
@@ -430,7 +489,7 @@ try {
     }); // VX_WEATHER_LOCK_V1: Weather is selected before driving.
 
     const audio = createAudioEngine();
-    const motorsportHUD = installMotorsportHUD({
+    const motorsportHUD = await installMotorsportHUD({
         driving,
         race,
         track,

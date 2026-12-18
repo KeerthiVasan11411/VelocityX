@@ -1,3 +1,4 @@
+import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -28,7 +29,7 @@ export async function loadVehicle(id) {
         throw new Error(`Unknown vehicle: ${id}`);
     }
 
-    const gltf = await loader.loadAsync(config.url);
+    const gltf = await loadSmartGLB(loader, config.url);
 
     const root = new THREE.Group();
     const model = gltf.scene;
