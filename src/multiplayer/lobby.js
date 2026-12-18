@@ -966,81 +966,16 @@ export function installLobby() {
         if (typeof showroom !== "undefined") render();
     }
     $("vx-garage-tab").onclick = () => screen("garage");
-    // VX_SINGLE_REAL_LOADER_MULTIPLAYER_V4
+    // VX_MULTIPLAYER_TAB_UI_ONLY_V1
+    // Opening the Multiplayer tab is UI navigation only.
+    // Changing maps in the lobby must never trigger a gameplay-world load
+    // merely because the player enters or re-enters Multiplayer.
     $("vx-multi-tab").onclick = () => {
         if (busy || departing) return;
-        if (room) {
-            screen("multi");
-            return;
-        }
 
-        /*
-         * Same world already active.
-         */
-        if (selectedMap === currentMap()) {
-            screen("multi");
+        if (panel.dataset.screen === "multi") return;
 
-            // VX_MULTIPLAYER_WORLD_REQUEST_V1
-            // Garage-first startup intentionally has no gameplay world.
-            // Multiplayer needs the selected track before READY can be used.
-            if (!worldReady) {
-                worldLoadPercent = 0;
-                render();
-
-                console.info(
-                    "[VelocityX] Multiplayer requesting world:",
-                    selectedMap
-                );
-
-                window.dispatchEvent(
-                    new CustomEvent("vx:load-world", {
-                        detail: {
-                            source: "multiplayer",
-                            map: selectedMap,
-                        },
-                    })
-                );
-            }
-
-            return;
-        }
-
-        departing = true;
-        render();
-        ++revealToken;
-
-        loading.classList.remove("vx-loading-fade");
-
-        loading.hidden = false;
-
-        loading.querySelector("h1").textContent = mapName(selectedMap);
-
-        loading.querySelector("[data-race-info]").textContent = "MULTIPLAYER";
-
-        loading.querySelector("[data-loading-text]").textContent = "Preparing multiplayer world...";
-
-        sessionStorage.setItem(
-            "vx-gameplay-transition-v4",
-            JSON.stringify({
-                mode: "multiplayer",
-                map: selectedMap,
-            })
-        );
-
-        sessionStorage.setItem("vx-open-multiplayer-after-map-load", "1");
-
-        const url = mapUrl(selectedMap);
-
-        /*
-         * Loader is already visible.
-         *
-         * Wait for a paint before changing document.
-         */
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                location.replace(url.href);
-            });
-        });
+        screen("multi");
     };
     let selected = null;
     let worldReady = false,
