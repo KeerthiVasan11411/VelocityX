@@ -1,4 +1,5 @@
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
+import { installParkingHUD, parkingMenu, parkingResultMenu, drawParkingMapTarget } from "../parking/parkingHUD.js";
 export function installMotorsportHUD({
     driving,
     race,
@@ -12,11 +13,15 @@ export function installMotorsportHUD({
 }) {
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
-    if (isPacific) document.title = "VelocityX - Pacific Rush";
+    const isParking = track.parking === true;
+    const mapName = isParking ? "PARKING LOT UF" : isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS";
+    const localMode = isParking ? "CAR PARKING" : "FREE RIDE";
+    if (isParking) document.title = "VelocityX - Car Parking";
+    else if (isPacific) document.title = "VelocityX - Pacific Rush";
     const root = document.createElement("section");
     root.id = "vx-motorsport";
     root.hidden = true;
-    root.innerHTML = `<div class="vx-location"><small>${isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS"}</small><strong id="vx-session">FREE RIDE</strong><small id="vx-fps"></small></div>
+    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><small id="vx-fps"></small></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -279,6 +284,7 @@ export function installMotorsportHUD({
  }
 `;
     document.head.append(style);
+    const parkingHUD = isParking ? installParkingHUD(root) : null;
     const overlay = $("vx-pause-overlay"),
         content = $("vx-menu-content");
     let opened = false,
@@ -323,7 +329,6 @@ export function installMotorsportHUD({
     }
 
     let drawMap;
-    let roadReady;
 
     if (track.pacificRoute) {
         const route = track.pacificRoute;
@@ -341,14 +346,12 @@ export function installMotorsportHUD({
 
         const ctx = map.getContext("2d");
 
-        roadReady = false;
 
         const image = new Image();
 
         image.onload = () => {
             ctx.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
             ctx.drawImage(image, 0, 0, MAP_SIZE, MAP_SIZE);
-            roadReady = true;
         };
 
         image.onerror = () => {
@@ -357,7 +360,7 @@ export function installMotorsportHUD({
 
         image.src = route.src;
 
-        let renderedMarker = {
+        const renderedMarker = {
             x: MAP_SIZE / 2,
             y: MAP_SIZE / 2,
         };
@@ -548,7 +551,6 @@ export function installMotorsportHUD({
 
         ctx.fill();
 
-        roadReady = true;
 
         let renderedMarker = { x: 512, y: 512 };
         let renderedHeading = 0;
@@ -632,11 +634,20 @@ export function installMotorsportHUD({
 
             if (full) {
                 c.drawImage(map, 0, 0, w, h);
+                if (isParking) {
+                    c.save();
+                    c.scale(w / MAP_SIZE, h / MAP_SIZE);
+                    drawParkingMapTarget(c, race.state, px, pz, scale);
+                    c.restore();
+                }
 
                 x = (renderedMarker.x / MAP_SIZE) * w;
                 y = (renderedMarker.y / MAP_SIZE) * h;
             } else {
-                const span = 350 * scale;
+                const parkingSpan = isParking
+                    ? Math.max(45, Math.min(110, 2 * ((race.state.pose?.distance ?? 0) + 5)))
+                    : 350;
+                const span = parkingSpan * scale;
 
                 c.save();
                 c.translate(x, y);
@@ -644,6 +655,10 @@ export function installMotorsportHUD({
                 c.scale(w / span, h / span);
 
                 c.drawImage(map, -renderedMarker.x, -renderedMarker.y);
+                if (isParking) {
+                    c.translate(-renderedMarker.x, -renderedMarker.y);
+                    drawParkingMapTarget(c, race.state, px, pz, scale);
+                }
 
                 c.restore();
             }
@@ -689,6 +704,15 @@ export function installMotorsportHUD({
         };
     }
 
+    let shownParkingResult = null;
+    let nextMissionTime = 0;
+
+    function finishParkingResult() {
+        if (!driving.respawnParkingMission(true)) return;
+        shownParkingResult = null;
+        close();
+    }
+
     function close() {
         if (!opened) return;
         opened = false;
@@ -701,13 +725,15 @@ export function installMotorsportHUD({
             items.map(([a, t]) => `<button data-action="${a}">${t}</button>`).join("");
         if (name === "main")
             content.innerHTML =
-                `<h1>${online ? "RACE MENU" : "GAME PAUSED"}</h1><small>${online ? "Race continues while this menu is open." : isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS"}</small>` +
+                `<h1>${online ? "RACE MENU" : "GAME PAUSED"}</h1><small>${online ? "Race continues while this menu is open." : mapName}</small>` +
                 buttons([
                     ["resume", "RESUME GAME"],
+                    ...(isParking ? [["parking", "PARKING MISSIONS"]] : []),
                     ["settings", "SETTINGS"],
                     ["controls", "CONTROLS"],
                     ["exit", online ? "LEAVE RACE" : "RETURN TO LOBBY"],
                 ]);
+        if (name === "parking" && isParking) content.innerHTML = parkingMenu(race);
         if (name === "settings") {
             content.innerHTML =
                 `<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>Motion Blur<select id="vx-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
@@ -746,7 +772,7 @@ export function installMotorsportHUD({
         }
         if (name === "controls")
             content.innerHTML =
-                "<h1>CONTROLS</h1><p>WASD / arrows Ã¢â‚¬â€ Drive<br>Space Ã¢â‚¬â€ Handbrake<br>C Ã¢â‚¬â€ Camera<br>T Ã¢â‚¬â€ Recover<br>R Ã¢â‚¬â€ Reset (Free Ride)<br>ESC Ã¢â‚¬â€ Menu</p>" +
+                "<h1>CONTROLS</h1><p>WASD / arrows ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Drive<br>Space ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Handbrake<br>C ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Camera<br>T ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Recover<br>R ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Reset (Free Ride)<br>ESC ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Menu</p>" +
                 buttons([["main", "BACK"]]);
         if (name === "map") {
             content.innerHTML =
@@ -763,7 +789,7 @@ export function installMotorsportHUD({
                 ]);
         if (name === "exit")
             content.innerHTML =
-                `<h1>${online ? "LEAVE RACE?" : "RETURN TO LOBBY?"}</h1><p>${online ? "You will forfeit your current multiplayer race." : "Your current Free Ride session will end."}</p>` +
+                `<h1>${online ? "LEAVE RACE?" : "RETURN TO LOBBY?"}</h1><p>${online ? "You will forfeit your current multiplayer race." : isParking ? "Your current Car Parking session will end." : "Your current Free Ride session will end."}</p>` +
                 buttons([
                     ["confirm-exit", "CONFIRM"],
                     ["main", "CANCEL"],
@@ -774,15 +800,45 @@ export function installMotorsportHUD({
         opened = true;
         overlay.hidden = false;
         document.body.classList.add("vx-menu-open");
-        $("vx-pause-mode").textContent = race.online ? "MULTIPLAYER" : "FREE RIDE";
+        $("vx-pause-mode").textContent = race.online ? "MULTIPLAYER" : localMode;
         window.dispatchEvent(new Event("blur"));
         page();
     }
     root.addEventListener("click", (e) => {
         const a = e.target.closest("[data-action]")?.dataset.action;
         if (!a || a === "pause") return;
+        if (isParking && race.state.result) {
+            if (a === "parking-next" && race.state.result.outcome === "success") {
+                finishParkingResult();
+            } else if (a === "parking-retry" && race.state.result.outcome === "failed") {
+                if (driving.respawnParkingMission()) {
+                    shownParkingResult = null;
+                    close();
+                }
+            } else if (a === "parking-quit") {
+                shownParkingResult = null;
+                close();
+                root.hidden = true;
+                shown = false;
+                document.body.classList.remove("vx-hud-active", "vx-hud-free");
+                window.dispatchEvent(new Event("vx:return-lobby"));
+            }
+            return;
+        }
         if (a === "resume") close();
-        else if (a === "confirm-exit") {
+        else if (isParking && a === "parking") {
+            open();
+            page("parking");
+        } else if (isParking && a === "parking-start") {
+            if (
+                race.select($("vx-parking-type").value, $("vx-parking-difficulty").value) &&
+                driving.respawnParkingMission()
+            ) {
+                close();
+            }
+        } else if (isParking && a === "parking-practice") {
+            if (race.select("practice") && driving.respawnParkingMission()) close();
+        } else if (a === "confirm-exit") {
             close();
             window.dispatchEvent(new Event(race.online ? "vx:leave-race" : "vx:return-lobby"));
         } else if (["camera", "recover", "reset", "engine-toggle", "lights"].includes(a)) {
@@ -793,7 +849,10 @@ export function installMotorsportHUD({
             page(a);
         } else page(a);
     });
-    $("vx-pause").onclick = () => (opened ? close() : open());
+    $("vx-pause").onclick = () => {
+        if (isParking && race.state.result) return;
+        opened ? close() : open();
+    };
     window.addEventListener(
         "keydown",
         (e) => {
@@ -801,7 +860,7 @@ export function installMotorsportHUD({
             if (e.code === "Escape") {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                if (!e.repeat) opened ? close() : open();
+                if (!e.repeat && !(isParking && race.state.result)) opened ? close() : open();
             } else if (
                 opened &&
                 [
@@ -829,7 +888,7 @@ export function installMotorsportHUD({
     );
     return {
         get paused() {
-            return opened && !race.online;
+            return (opened || (isParking && !!race.state.result)) && !race.online;
         },
         update(dt) {
             const active =
@@ -841,7 +900,29 @@ export function installMotorsportHUD({
                 if (!active) close();
             }
             document.body.classList.toggle("vx-hud-free", active && !race.online);
-            if (!active) return;
+            if (!active) {
+                shownParkingResult = null;
+                return;
+            }
+            if (parkingHUD) {
+                parkingHUD.update(dt, race.state);
+                const result = race.state.result;
+                if (result && result !== shownParkingResult) {
+                    shownParkingResult = result;
+                    nextMissionTime = 3;
+                    open();
+                    content.innerHTML = parkingResultMenu(result);
+                    content.querySelector(".vx-result-primary")?.focus();
+                } else if (result?.outcome === "success") {
+                    nextMissionTime -= Math.max(0, dt);
+                    const countdown = $("vx-next-countdown");
+                    if (countdown) {
+                        const value = `Next mission in ${Math.max(1, Math.ceil(nextMissionTime))} s`;
+                        if (countdown.textContent !== value) countdown.textContent = value;
+                    }
+                    if (nextMissionTime <= 0) finishParkingResult();
+                }
+            }
             for (const b of root.querySelectorAll(".vx-quick button")) {
                 if (
                     !["camera", "recover", "reset", "engine-toggle", "lights"].includes(
@@ -872,7 +953,7 @@ export function installMotorsportHUD({
                 ? "MULTIPLAYER"
                 : race.mode === "race"
                   ? "GRAND CIRCUIT"
-                  : "FREE RIDE";
+                  : localMode;
             $("vx-fps").textContent = fps ? getPerformanceText() : "";
             root.querySelector(".vx-minimap").hidden = !mini;
             const speed = driving.telemetry.speed;

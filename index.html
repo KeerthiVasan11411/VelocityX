@@ -631,7 +631,7 @@
                 try {
                     const transition = JSON.parse(raw);
 
-                    if (!transition || !["chamonix", "pacific-rush"].includes(transition.map)) {
+                    if (!transition || !["chamonix", "pacific-rush", "parking"].includes(transition.map)) {
                         throw new Error("Invalid gameplay transition");
                     }
 
@@ -720,14 +720,17 @@
                 if (!loading) return;
 
                 const mapName =
-                    transition.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
+                    transition.map === "parking"
+                        ? "PARKING LOT UF"
+                        : transition.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
 
                 loading.querySelector("h1").textContent = mapName;
 
                 loading.querySelector("[data-race-info]").textContent =
                     transition.mode === "multiplayer"
                         ? "MULTIPLAYER"
-                        : "FREE RIDE" + (transition.carName ? " / " + transition.carName : "");
+                        : (transition.map === "parking" ? "CAR PARKING" : "FREE RIDE") +
+                          (transition.carName ? " / " + transition.carName : "");
 
                 loading.querySelector("[data-loading-text]").textContent =
                     transition.mode === "multiplayer"
@@ -1621,7 +1624,9 @@
                         ? preview
                             ? "READY"
                             : "LOADING VEHICLE..."
-                        : "LOADING CHAMONIX ALPS...";
+                        : ({ parking: "LOADING PARKING LOT UF...", "pacific-rush": "LOADING PACIFIC RUSH..." }[
+                              new URLSearchParams(location.search).get("vxMap")
+                          ] ?? "LOADING CHAMONIX ALPS...");
                     if (world && preview) {
                         finished = true;
                         clearTimeout(watchdog);
@@ -1666,9 +1671,9 @@
                 if (!switching) return;
 
                 const mapName =
-                    new URLSearchParams(location.search).get("vxMap") === "pacific-rush"
-                        ? "PACIFIC RUSH"
-                        : "CHAMONIX ALPS";
+                    ({ parking: "PARKING LOT UF", "pacific-rush": "PACIFIC RUSH" }[
+                        new URLSearchParams(location.search).get("vxMap")
+                    ] ?? "CHAMONIX ALPS");
 
                 /*
                  * Internal map switching:

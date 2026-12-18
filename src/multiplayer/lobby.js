@@ -13,24 +13,29 @@ export function installLobby() {
     // VX_MAP_SELECTION_ARCHITECTURE_V1
     // currentMap = world currently loaded by Three.js.
     // selectedMap = map chosen in the lobby.
-    const currentMap = () =>
-        new URLSearchParams(location.search).get("vxMap") === "pacific-rush"
-            ? "pacific-rush"
-            : "chamonix";
+    const maps = Object.freeze({
+        chamonix: "CHAMONIX ALPS",
+        "pacific-rush": "PACIFIC RUSH",
+        parking: "PARKING LOT UF",
+    });
+    const currentMap = () => {
+        const map = new URLSearchParams(location.search).get("vxMap");
+        return Object.hasOwn(maps, map) ? map : "chamonix";
+    };
 
     let selectedMap = sessionStorage.getItem("vx-selected-map") || currentMap();
 
-    if (!["chamonix", "pacific-rush"].includes(selectedMap)) {
+    if (currentMap() === "parking" || !Object.hasOwn(maps, selectedMap)) {
         selectedMap = currentMap();
     }
 
-    const mapName = (map) => (map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS");
+    const mapName = (map) => maps[map] ?? maps.chamonix;
 
     function mapUrl(map) {
         const url = new URL(location.href);
 
-        if (map === "pacific-rush") {
-            url.searchParams.set("vxMap", "pacific-rush");
+        if (map === "pacific-rush" || map === "parking") {
+            url.searchParams.set("vxMap", map);
         } else {
             url.searchParams.delete("vxMap");
         }
@@ -65,6 +70,9 @@ export function installLobby() {
         </button>
         <button type="button" data-map="pacific-rush">
             <span>PACIFIC RUSH</span>
+        </button>
+        <button type="button" data-map="parking" title="Single-player parking practice">
+            <span>CAR PARKING</span>
         </button>
     </div>
 </div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
@@ -241,7 +249,7 @@ export function installLobby() {
 }
 
 #vx-map-menu::before{
-    content:"SELECT RACING MAP";
+    content:"SELECT MAP / MODE";
     display:block;
 
     padding:7px 9px 9px;
@@ -931,11 +939,12 @@ export function installLobby() {
 
         closeMapMenu();
 
-        if (room || busy || departing || !["chamonix", "pacific-rush"].includes(nextMap)) {
+        if (room || busy || departing || !Object.hasOwn(maps, nextMap)) {
             return;
         }
 
         rememberSelectedMap(nextMap);
+        if (nextMap === "parking") screen("garage");
 
         // Selection is now UI state only.
         // Do NOT reload or rebuild the Three.js world here.
@@ -964,7 +973,9 @@ export function installLobby() {
     $("vx-garage-tab").onclick = () => screen("garage");
     // VX_SINGLE_REAL_LOADER_MULTIPLAYER_V4
     $("vx-multi-tab").onclick = () => {
-        if (room || busy || departing) {
+        if (selectedMap === "parking") return;
+        if (busy || departing) return;
+        if (room) {
             screen("multi");
             return;
         }
@@ -977,6 +988,8 @@ export function installLobby() {
             return;
         }
 
+        departing = true;
+        render();
         ++revealToken;
 
         loading.classList.remove("vx-loading-fade");
@@ -1021,7 +1034,7 @@ export function installLobby() {
         const openMultiplayer =
             sessionStorage.getItem("vx-open-multiplayer-after-map-load") === "1";
 
-        if (openMultiplayer) {
+        if (openMultiplayer && currentMap() !== "parking") {
             sessionStorage.removeItem("vx-open-multiplayer-after-map-load");
 
             selectedMap = currentMap();
@@ -1066,15 +1079,17 @@ export function installLobby() {
 
         $("vx-map-button").disabled = !!room || busy || departing;
 
-        const mapName = activeMap === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
+        const activeMapName = mapName(activeMap);
+        const parking = activeMap === "parking";
+        $("vx-multi-tab").disabled = parking || departing;
 
         const brandMap = panel.querySelector(".vx-brand small");
 
         if (brandMap) {
-            brandMap.textContent = mapName;
+            brandMap.textContent = activeMapName;
         }
 
-        $("vx-current-map").textContent = mapName;
+        $("vx-current-map").textContent = parking ? "CAR PARKING / PARKING LOT UF" : activeMapName;
 
         // VX_LOADING_MAP_TITLE_LOCK_V1
         // The match loader owns its map title.
@@ -1094,11 +1109,13 @@ export function installLobby() {
             ? "PREPARING"
             : !selected
               ? "SELECT A CAR FIRST"
-              : "FREE RIDE";
+              : parking
+                ? "START PARKING"
+                : "FREE RIDE";
         $("vx-room").hidden = !room;
 
-        $("vx-create").disabled = busy || !socket.connected || !selected;
-        $("vx-join").disabled = busy || !socket.connected || !selected;
+        $("vx-create").disabled = parking || busy || !socket.connected || !selected;
+        $("vx-join").disabled = parking || busy || !socket.connected || !selected;
         $("vx-ready").disabled = busy || !socket.connected || !worldReady;
         $("vx-leave").disabled = busy || !socket.connected;
 
@@ -1193,7 +1210,9 @@ export function installLobby() {
         }
     });
     function request(event, data, success) {
-        if (busy || !socket.connected) return;
+        if (currentMap() === "parking" || selectedMap === "parking" || busy || !socket.connected) {
+            return;
+        }
 
         busy = true;
         render();
@@ -1248,7 +1267,7 @@ export function installLobby() {
         window.dispatchEvent(new Event("vx:lobby-open"));
         render();
 
-        if (!panel.hidden && !socket.connected) {
+        if (currentMap() !== "parking" && !panel.hidden && !socket.connected) {
             socket.connect();
         }
     });
@@ -1263,7 +1282,8 @@ export function installLobby() {
 
         loading.querySelector("h1").textContent = mapName(map);
 
-        loading.querySelector("[data-race-info]").textContent = "FREE RIDE / " + showroom.name(car);
+        loading.querySelector("[data-race-info]").textContent =
+            (map === "parking" ? "CAR PARKING / " : "FREE RIDE / ") + showroom.name(car);
 
         loading.querySelector("[data-loading-text]").textContent = "Preparing your vehicle...";
     }
@@ -1343,10 +1363,12 @@ export function installLobby() {
          * Save only the gameplay continuation state.
          * There is NO second/fake loading screen.
          */
+        departing = true;
+        render();
         sessionStorage.setItem(
             "vx-gameplay-transition-v4",
             JSON.stringify({
-                mode: "free",
+                mode: selectedMap === "parking" ? "parking" : "free",
                 map: selectedMap,
                 car: selected,
                 carName: showroom.name(selected),
@@ -1613,5 +1635,11 @@ export function installLobby() {
 
     document.addEventListener("pointerdown", autoFullscreen, { once: true });
     installLobbyAudio(panel, socket);
-    socket.connect();
+    if (currentMap() === "parking") {
+        $("vx-connection").textContent = "Single player";
+        sessionStorage.removeItem("vx-open-multiplayer-after-map-load");
+        sessionStorage.removeItem("vx-pending-room-join");
+    } else {
+        socket.connect();
+    }
 }

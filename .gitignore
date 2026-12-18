@@ -22,3 +22,9 @@ public/pacific-route-editor.html
 
 # Generated diagnostic reports
 /reports/
+
+/VelocityX_*.txt
+/VelocityX_*.json
+/coverage/
+/.vite/
+*.tsbuildinfo

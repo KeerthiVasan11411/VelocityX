@@ -101,8 +101,8 @@ export async function createPhysicsWorld(scene) {
                 idx = g.index;
             const mat = m.material;
             const alpha = !Array.isArray(mat) && uv ? mask(mat) : null;
-            let vertices = [],
-                indices = [];
+            const vertices = [];
+            let indices = [];
             if (!alpha) {
                 const v = new T.Vector3();
                 for (let i = 0; i < p.count; i++) {

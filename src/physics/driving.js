@@ -9,7 +9,15 @@ import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 import { createPhysicsWorld } from "./vehiclePhysics.js";
 
-export function createDrivingSystem({ scene, camera, track, controls, race, onStart }) {
+export function createDrivingSystem({
+    scene,
+    camera,
+    track,
+    controls,
+    race,
+    parkingTraffic = null,
+    onStart,
+}) {
     let physics = null;
     let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
     let audioQueue = null,
@@ -194,7 +202,7 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
         // ROAD INCLINATION
         // ====================================================
 
-        let desiredPitch = chase.pitch;
+        let desiredPitch;
 
         let contacts = 0;
 
@@ -830,7 +838,7 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
         } else if (assistTime > 0) assistTime += step;
         if (
             tippedTime > 1.5 ||
-            p.y < track.minY - 30 ||
+            p.y < track.minY - (track.recoveryDrop ?? 30) ||
             Math.abs(p.x) > track.limit ||
             Math.abs(p.z) > track.limit
         ) {
@@ -1333,12 +1341,8 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
         wasHandbrake = false;
     }
 
-    let vxLastInputReset = "startup";
-    let vxInputResetCount = 0;
     function resetAllInputs(reason = "explicit") {
         vxReleaseAllFingers();
-        vxLastInputReset = typeof reason === "string" ? reason : reason?.type || "explicit";
-        vxInputResetCount++;
         keyboardHeld.clear();
         releaseTouch();
         keys.clear();
@@ -1671,6 +1675,9 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
         synchronizePhysicsState();
         effects?.reset();
 
+        // Resolve the mission and synchronize parked vehicles only after
+        // the player is safely back at the entrance, before the next step.
+        if (track.parking) race?.prepare(vehicle.size);
         updateCamera(0, true);
     }
 
@@ -1689,6 +1696,7 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
         try {
             if (!physics) {
                 physics = await createPhysicsWorld(scene);
+                parkingTraffic?.attachPhysics(physics);
             }
 
             next = await loadVehicle(selectedCar);
@@ -1737,8 +1745,11 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
             audioQueue ??= new RAPIER.EventQueue(true);
             audioCollider = world.createCollider(
                 chassis
-                    .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
-                    .setContactForceEventThreshold(1000),
+                    .setActiveEvents(
+                        RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS |
+                            (parkingTraffic ? RAPIER.ActiveEvents.COLLISION_EVENTS : 0),
+                    )
+                    .setContactForceEventThreshold(track.parking ? 100 : 1000),
                 body
             );
             audioImpact = null;
@@ -2009,7 +2020,7 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
             braking = 2;
         }
 
-        // VX_ARCADE_V8 + NFS No LimitsÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“style drift V6
+        // VX_ARCADE_V8 + NFS No LimitsÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œstyle drift V6
 
         const planarSpeed = Math.hypot(velocity.x, velocity.z);
 
@@ -2628,6 +2639,20 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
             }
         }
         physics.world.step(audioQueue);
+        if (parkingTraffic && audioCollider) {
+            // Contact-start events catch even gentle bumps with parked cars,
+            // independent of the force threshold used for ordinary road hits.
+            audioQueue.drainCollisionEvents((a, b, started) => {
+                if (!started) return;
+                const h = audioCollider.handle;
+                if (
+                    (a === h && parkingTraffic.isParkedCollider(b)) ||
+                    (b === h && parkingTraffic.isParkedCollider(a))
+                ) {
+                    race?.onParkedCarContact();
+                }
+            });
+        }
         audioQueue.drainContactForceEvents((event) => {
             if (!audioCollider) return;
             const h = audioCollider.handle;
@@ -2648,6 +2673,9 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
             const n = event.maxForceDirection();
             if (!peer && Math.abs(n.y) > 0.85) return;
             const strength = (event.totalForceMagnitude() * step) / Math.max(1, spec.mass);
+            if (track.parking && !peer && Math.abs(n.y) < 0.55) {
+                race?.onContact(strength * Math.hypot(n.x, n.z));
+            }
             const now = performance.now();
             if (!peer && Math.abs(n.y) < 0.5 && strength >= 1.1) {
                 lastWallHitTime = now;
@@ -2731,6 +2759,10 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
             physicsStep();
 
             accumulator -= step;
+            if (track.parking && race?.locked) {
+                accumulator = 0;
+                break;
+            }
         }
 
         const position = body.translation();
@@ -2792,7 +2824,7 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
 
         vehicle.steering.quaternion.copy(vehicle.steeringBase).multiply(roll);
 
-        if (position.y < track.minY - 30) {
+        if (position.y < track.minY - (track.recoveryDrop ?? 30)) {
             recoverTrack();
             return;
         }
@@ -2883,6 +2915,17 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
                 (action === "reset" && !!race?.online)
             );
         },
+        respawnParkingMission(advance = false) {
+            if (!track.parking || !active || !body || !vehicle || loading) return false;
+            if (advance && !race.next()) return false;
+            parkingAnimation = null;
+            leaveParking();
+            resetAllInputs();
+            audioQueue?.clear();
+            audioImpact = null;
+            reset();
+            return true;
+        },
         performAction(action) {
             if (this.actionDisabled(action)) return;
             ({
@@ -2955,6 +2998,23 @@ export function createDrivingSystem({ scene, camera, track, controls, race, onSt
                         : 0,
                 position: [p.x, p.y, p.z],
                 velocity: [v.x, v.y, v.z],
+            };
+        },
+        get parkingPose() {
+            if (!track.parking || !active || !body || !vehicle || !controller) return null;
+            let groundedWheels = 0;
+            for (let i = 0; i < 4; i++) {
+                if (controller.wheelIsInContact(i) && controller.wheelContactNormal(i)?.y > 0.65) {
+                    groundedWheels++;
+                }
+            }
+            return {
+                position: body.translation(),
+                rotation: body.rotation(),
+                velocity: body.linvel(),
+                angularVelocity: body.angvel(),
+                size: vehicle.size,
+                groundedWheels,
             };
         },
         get renderProtectionRoot() {

@@ -123,19 +123,6 @@ export function createAudioEngine() {
     const buffers = new Map();
     const sampleOnsets = new Map();
 
-    const assetRequests = new Map(
-        Object.entries(FILES).map(([key, path]) => [
-            key,
-            fetch(BASE + path)
-                .then((response) => {
-                    if (!response.ok) {
-                        throw new Error("Missing audio: " + path);
-                    }
-                    return response.arrayBuffer();
-                })
-                .catch(() => null),
-        ])
-    );
 
     const peers = new Map();
     const oneShots = new Set();

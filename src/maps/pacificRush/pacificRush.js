@@ -1,4 +1,4 @@
-// VelocityX map adapter: Pacific Rush (Tahiti Maze) – Free Drive V1.
+// VelocityX map adapter: Pacific Rush (Tahiti Maze) â€“ Free Drive V1.
 // The supplied model uses material groups rather than descriptive road object names.
 export const PACIFIC_RUSH = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
 
@@ -56,9 +56,7 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
     // Remove any legacy tags on repeated use in the same scene.
     root.updateMatrixWorld(true);
     root.userData.pacificRushMap = true;
-    let solidCount = 0,
-        omitted = 0,
-        addedRoads = 0;
+    let solidCount = 0;
     const size = new T.Vector3();
     root.traverse((mesh) => {
         if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
@@ -66,7 +64,6 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
         const ids = mats.map(materialNumber);
         const isOcean = ids.some((n) => n === 97 || n === 35);
         if (isOcean) {
-            omitted++;
             return;
         }
         // The source includes billboard vegetation cards. They're intentionally
@@ -84,7 +81,6 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
         // Exclude backgrounds / giant non-playable slabs. The 97 ocean tiles
         // are additionally handled above by their actual material number.
         if (size.x > 1500 && size.z > 1500) {
-            omitted++;
             return;
         }
         const primaryRoad = ids.some((n) => n >= -1 && n <= 16 && n !== -2);
@@ -102,7 +98,6 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
         const solid =
             road || merged || structure || (!isFoliage && ids.some((n) => n >= -1 && n <= 42));
         if (!solid) {
-            omitted++;
             return;
         }
         mesh.userData.chamonixCollider = true;
@@ -111,7 +106,6 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
         if (road) {
             roads.push(mesh);
             bounds.union(box);
-            addedRoads++;
             for (const mat of mats) if (mat) mat.side = T.DoubleSide;
         } else {
             terrain.push(mesh);

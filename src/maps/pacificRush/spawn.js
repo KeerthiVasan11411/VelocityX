@@ -109,8 +109,7 @@ export function findPacificSafeSpawn({ root, samples, roadTriangles, T }) {
     const cap = 1500;
     const stride = Math.max(1, Math.ceil(samples.length / cap));
     let best = null,
-        bestScore = -Infinity,
-        verified = 0;
+        bestScore = -Infinity;
     const angles = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2];
     // GLB road triangulation normally places centroids off the lane centre.
     // Try small lateral shifts and orientations to find the true driving lane.
@@ -133,7 +132,6 @@ export function findPacificSafeSpawn({ root, samples, roadTriangles, T }) {
                 p.y = correctedY;
                 const score = clearance(p, forward, side);
                 if (score === null) continue;
-                verified++;
                 if (score > bestScore) {
                     bestScore = score;
                     best = { p, tangent: forward, normal: side };

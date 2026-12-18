@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function createUltraGraphics(renderer) {
+export function createUltraGraphics(renderer, parkingMode = false) {
     let target = null;
     let lastSceneCalls = 0;
 
@@ -533,7 +533,7 @@ export function createUltraGraphics(renderer) {
         const previousRootVisibility = root.visible;
 
         let completed = false;
-        let environmentCalls = 0;
+        let environmentCalls;
 
         cockpitVisibility.length = 0;
 
@@ -726,7 +726,14 @@ export function createUltraGraphics(renderer) {
         if (vxAverageFrameTime > targetFrameTime * 1.12 && now - vxLastAdjustment >= 1500) {
             const reduction = vxAverageFrameTime > targetFrameTime * 1.45 ? 0.1 : 0.05;
 
-            nextScale = Math.max(0.7, vxResolutionScale - reduction);
+            const minimumScale = parkingMode
+    ? ({ Low: 0.65, Medium: 0.70, High: 0.75, Ultra: 0.85 }[quality] ?? 0.75)
+    : 0.7;
+
+nextScale = Math.max(
+    minimumScale,
+    vxResolutionScale - reduction
+);
 
             vxStableSince = 0;
         } else if (vxAverageFrameTime <= targetFrameTime * 1.03) {
@@ -766,7 +773,8 @@ export function createUltraGraphics(renderer) {
         }
     }
 
-    function render(scene, camera, quality, motionState) {
+        function render(scene, camera, quality, motionState) {
+
         updateAdaptiveResolutionV7(quality, motionState);
 
         updateMotionBlur(quality, motionState);
