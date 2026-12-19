@@ -473,7 +473,6 @@
         </style>
         <link rel="stylesheet" href="/src/styles/typography.css" />
         <link rel="stylesheet" href="/src/styles/mobile.css" />
-        <!-- VX_REAL_MATCH_LOADER_V4 -->
         <style id="vx-real-match-loader-style">
             #vx-loading {
                 position: fixed;
@@ -657,9 +656,7 @@
                 }
             })();
         </script>
-        <!-- /VX_REAL_MATCH_LOADER_V4 -->
 
-        <!-- VX_MATCH_LOADING_FONT_FIX_V1 -->
         <style id="vx-match-loading-font-fix-v1">
             /*
  * Keep the approved VelocityX match-loading typography
@@ -693,7 +690,6 @@
                 font-family: "Orbitron Variable", Orbitron, sans-serif !important;
             }
         </style>
-        <!-- /VX_MATCH_LOADING_FONT_FIX_V1 -->
     <style id="vx-online-loading-feedback">
     #vass-startup #vass-status {
         display: block !important;
@@ -710,7 +706,6 @@
 </style>
 </head>
     <body>
-        <!-- VX_REAL_MATCH_LOADER_BODY_V4 -->
         <section id="vx-loading" hidden>
             <small> VELOCITYX / GRAND CIRCUIT </small>
 
@@ -752,7 +747,6 @@
                 loading.hidden = false;
             })();
         </script>
-        <!-- /VX_REAL_MATCH_LOADER_BODY_V4 -->
         <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
             <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
 
@@ -863,7 +857,6 @@
             }
         </style>
 
-        <!-- VX_VASS_DYNAMIC_START -->
         <style>
             #vass-startup {
                 background: #050608 !important;
@@ -1008,9 +1001,7 @@
                 }
             }
         </style>
-        <!-- VX_VASS_DYNAMIC_END -->
 
-        <!-- VX_VASS_CINEMATIC_FLIGHT_V4 -->
         <style>
             #vass-startup .vass-brand {
                 background: none !important;
@@ -1047,7 +1038,6 @@
             }
         </style>
 
-        <!-- VX_VASS_CLEAN_ENTRANCE_V8 -->
         <style>
             #vass-startup .vass-flight-logo {
                 opacity: 1;
@@ -1252,7 +1242,6 @@
                     fill = root.querySelector(".vass-fill"),
                     retry = document.getElementById("vass-retry");
 
-                // VX_MAP_SWITCH_SKIP_ENTRANCE_V2
                 if (window.vxSkipVassForMapSwitch) {
                     root?.remove();
                     window.vxEntranceReady = true;
@@ -1589,7 +1578,7 @@
                             try {
                                 playVassCinematicFlight();
                             } catch (error) {
-                                console.error("VASS cinematic flight:", error);
+                                
                                 root.remove();
                             }
                         })
@@ -1863,7 +1852,7 @@
                  */
                 setTimeout(() => {
                     if (worldReady && !revealing) {
-                        console.warn("VelocityX: showroom readiness timeout.");
+                        
 
                         revealGarage();
                     }
@@ -1871,7 +1860,6 @@
             })();
         </script>
         <script type="module">
-            // VX_GARAGE_BOOTSTRAP_EARLY_V1
             //
             // main.js is now the lightweight Garage bootstrap.
             // Load it behind VASS immediately so showroom/core UI can prepare
@@ -1881,7 +1869,7 @@
             // requested later through vx:load-world.
 
             import("/src/game/main.js").catch((error) => {
-                console.error("VelocityX startup:", error);
+                
 
                 const retry = document.getElementById("vass-retry");
 
