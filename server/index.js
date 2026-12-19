@@ -67,12 +67,6 @@ function getRoom(socket) {
     return rooms.get(socket.data.roomCode);
 }
 
-function clearReady(room) {
-    for (const player of room.players.values()) {
-        player.ready = false;
-    }
-}
-
 function leaveRoom(socket) {
     const room = getRoom(socket);
 
