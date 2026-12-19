@@ -4,18 +4,11 @@ export function createUltraGraphics(renderer) {
     let target = null;
     let lastSceneCalls = 0;
 
-    // VX_ADAPTIVE_MOTION_BLUR_V3
-    // VX_MOTION_BLUR_RENDER_FIX_V31
-    // VX_VEHICLE_PROTECTION_V4
-    // VX_ORIGINAL_FRAME_PRESERVATION_V5
-    // VX_COCKPIT_MOTION_BLUR_V6
 
     const protectionBox = new THREE.Box3();
     const protectionPoint = new THREE.Vector3();
 
     function updateVehicleProtection(camera, state) {
-        // VX_COCKPIT_RUNTIME_FIX_V61
-        // VX_BLUR_PERFORMANCE_V62
 
         const uniforms = material.uniforms;
 
@@ -479,7 +472,6 @@ export function createUltraGraphics(renderer) {
 
         material.uniforms.uTexel.value.set(1 / width, 1 / height);
     }
-    // VX_HEADLIGHT_STABILITY_V82
 
     const cockpitVisibility = [];
     const vxVehicleRenderLayers = [];
@@ -626,7 +618,7 @@ export function createUltraGraphics(renderer) {
         } catch (error) {
             cockpitBlurFailed = true;
 
-            console.warn("[VelocityX V6] Cockpit blur disabled safely.", error);
+            
         } finally {
             vxRestoreVehicleLayers();
 
@@ -652,7 +644,6 @@ export function createUltraGraphics(renderer) {
         }
     }
 
-    // VX_ADAPTIVE_RESOLUTION_V7
 
     let vxBasePixelRatio = null;
     let vxAppliedPixelRatio = null;
@@ -813,10 +804,7 @@ nextScale = Math.max(
         } catch (error) {
             framebufferCopyFailed = true;
 
-            console.warn(
-                "[VelocityX V5] Motion blur disabled. " + "Original vehicle rendering preserved.",
-                error
-            );
+            
 
             release();
 
@@ -842,7 +830,6 @@ nextScale = Math.max(
         geometry.dispose();
         material.dispose();
     }
-    // VX_COCKPIT_WARMUP_V1
     // Prepare framebuffer storage and the fullscreen graphics shader
     // without executing the live cockpit multi-pass render path.
     function warmCockpitResources() {
@@ -855,10 +842,7 @@ nextScale = Math.max(
 
             return true;
         } catch (error) {
-            console.warn(
-                "[VelocityX] Cockpit graphics warm-up skipped:",
-                error
-            );
+            
 
             return false;
         }
