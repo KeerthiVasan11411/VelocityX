@@ -884,7 +884,7 @@
                 top: 50%;
                 left: 50%;
                 transform: translate(-50%, -50%);
-                width: min(72vw, 1000px);
+                width: min(78vw, 1120px);
                 text-align: center;
                 pointer-events: none;
             }
@@ -1020,8 +1020,8 @@
 
             #vass-startup .vass-flight-logo {
                 display: block;
-                width: 2.65em;
-                max-width: 94%;
+                width: 2.9em;
+                max-width: 96%;
                 height: auto;
                 margin: auto;
                 overflow: visible;
@@ -1047,6 +1047,85 @@
             }
         </style>
 
+        <!-- VX_VASS_STARTUP_V10_CINEMATIC -->
+        <style>
+            #vass-startup .vass-signature::before,
+            #vass-startup .vass-signature::after {
+                content: "";
+                position: absolute;
+                top: 39%;
+                width: 24%;
+                height: 2px;
+                opacity: 0;
+                background: linear-gradient(90deg, transparent, #ff2038, #ff2038);
+                filter: drop-shadow(0 0 7px rgba(255, 32, 56, 0.8));
+                animation: vxVassEdgeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.48s forwards;
+                pointer-events: none;
+            }
+            #vass-startup .vass-signature::before {
+                left: -2%;
+                transform: skewX(-35deg);
+            }
+            #vass-startup .vass-signature::after {
+                right: -2%;
+                transform: scaleX(-1) skewX(-35deg);
+            }
+            #vass-startup .vass-flight-logo {
+                filter: drop-shadow(0 0 1px rgba(255,255,255,.35)) drop-shadow(0 0 16px rgba(255,25,52,.08));
+            }
+            #vass-startup .vass-company {
+                text-shadow: 0 0 12px rgba(255,255,255,.08);
+            }
+            #vass-startup .vass-light-line {
+                box-shadow: 0 0 12px rgba(255, 25, 52, 0.14);
+            }
+            #vass-startup .vass-retry {
+                position: absolute;
+                left: 50%;
+                bottom: 7%;
+                transform: translateX(-50%);
+                z-index: 6;
+            }
+            #vass-startup .vass-progress,
+            #vass-startup .vass-track,
+            #vass-startup .vass-fill,
+            #vass-startup #vass-status {
+                display: none !important;
+            }
+            @keyframes vxVassEdgeIn {
+                from { opacity: 0; width: 8%; }
+                to { opacity: .9; width: 24%; }
+            }
+            #vass-startup.vass-flight-active .vass-signature::before,
+            #vass-startup.vass-flight-active .vass-signature::after {
+                visibility: hidden;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #vass-startup .vass-signature::before,
+                #vass-startup .vass-signature::after {
+                    opacity: .9;
+                    animation: none;
+                }
+            }
+        </style>
+
+        <!-- VX_VASS_STARTUP_V9 -->
+        <style>
+            #vass-startup .vass-retry {
+                position: absolute;
+                left: 50%;
+                bottom: 7%;
+                transform: translateX(-50%);
+                z-index: 6;
+            }
+            #vass-startup .vass-progress,
+            #vass-startup .vass-track,
+            #vass-startup .vass-fill,
+            #vass-startup #vass-status {
+                display: none !important;
+            }
+        </style>
+
         <!-- VX_VASS_CLEAN_ENTRANCE_V8 -->
         <style>
             #vass-startup .vass-flight-logo {
@@ -1054,18 +1133,18 @@
             }
             #vass-startup .vass-company {
                 opacity: 0;
-                animation: vxCompanyIn 0.65s ease-in-out 1.15s forwards;
+                animation: vxCompanyIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
             }
             #vass-startup .vass-light-line {
                 opacity: 0;
                 transform: scaleX(0);
-                animation: vxLineIn 0.7s ease-in-out 1.5s forwards;
+                animation: vxLineIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.94s forwards;
             }
             #vass-startup .vass-light-line span {
                 opacity: 0;
                 animation:
-                    vxRedLightSweep 3s linear 2.1s infinite,
-                    vxCompanyIn 0.3s ease 2.1s forwards;
+                    vxRedLightSweep 2.2s linear 1.22s infinite,
+                    vxCompanyIn 0.22s ease 1.22s forwards;
             }
             @keyframes vxCompanyIn {
                 to {
@@ -1239,17 +1318,11 @@
                     <span></span>
                 </div>
             </div>
-            <div class="vass-progress">
-                <div id="vass-status">LOADING VELOCITYX...</div>
-                <div class="vass-track"><div class="vass-fill"></div></div>
-                <button id="vass-retry" hidden>RETRY</button>
-            </div>
+            <button id="vass-retry" class="vass-retry" hidden>RETRY</button>
         </section>
         <script>
             (() => {
                 const root = document.getElementById("vass-startup"),
-                    status = document.getElementById("vass-status"),
-                    fill = root.querySelector(".vass-fill"),
                     retry = document.getElementById("vass-retry");
 
                 // VX_MAP_SWITCH_SKIP_ENTRANCE_V2
@@ -1503,7 +1576,7 @@
                     // APPROVED CAMERA MOVEMENT
                     // ------------------------------------------------
 
-                    const duration = 2600;
+                    const duration = 1650;
                     const start = performance.now();
 
                     let completed = false;
@@ -1532,9 +1605,11 @@
 
                         const p = Math.min(1, Math.max(0, elapsed / duration));
 
-                        // Smooth continuous travel.
-
-                        const travel = p * p * (3 - 2 * p);
+                        // Fast cinematic push: gentle launch, then a strong
+                        // perspective acceleration through the A aperture.
+                        const travel = p < 0.22
+                            ? 0.14 * (p / 0.22) * (p / 0.22)
+                            : 0.14 + 0.86 * (1 - Math.pow(1 - (p - 0.22) / 0.78, 3));
 
                         // Perspective depth, not linear enlargement.
 
@@ -1570,7 +1645,7 @@
                         }
                     }
 
-                    watchdog = setTimeout(finish, duration + 800);
+                    watchdog = setTimeout(finish, duration + 500);
 
                     frame = requestAnimationFrame(animate);
                 }
@@ -1612,10 +1687,10 @@
                         function draw(now) {
                             start ??= now;
                             const t = (now - start) / 1000;
-                            base.setAttribute("opacity", smooth((t - 0.35) / 1.4));
-                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.25) / 1.35));
-                            beam.setAttribute("opacity", 1 - smooth((t - 1.35) / 0.5));
-                            if (t < 2.4) {
+                            base.setAttribute("opacity", smooth((t - 0.12) / 0.88));
+                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 0.82));
+                            beam.setAttribute("opacity", 1 - smooth((t - 0.78) / 0.3));
+                            if (t < 1.35) {
                                 requestAnimationFrame(draw);
                                 return;
                             }
@@ -1633,15 +1708,7 @@
                 const update = () => {
                     if (finished) return;
 
-                    fill.style.width = (Number(garage) + Number(preview)) * 50 + "%";
-
-                    status.textContent = garage
-                        ? preview
-                            ? "READY"
-                            : "LOADING VEHICLE..."
-                        : "LOADING VELOCITYX...";
-
-                    if (garage && preview && entrance) {
+                     if (garage && preview && entrance) {
                         finished = true;
                         clearTimeout(watchdog);
                         vxBeginFinalFlight();
@@ -1672,7 +1739,6 @@
 
                     watchdog = setTimeout(() => {
                         if (!finished) {
-                            status.textContent = "LOADING IS TAKING LONGER THAN EXPECTED";
                             retry.hidden = false;
                         }
                     }, 900000);
