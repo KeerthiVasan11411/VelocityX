@@ -401,7 +401,11 @@ body.vx-menu-open #vx-live-standings {
                 seen: false,
                 car: null,
                 buffer: [],
-                delay: 65,
+                // VX_FINAL_MULTIPLAYER_SYNC_V1
+                // Start close to the low-latency steady-state target.
+                // Adaptive jitter buffering in networkSync.js will
+                // increase this automatically when the network needs it.
+                delay: 28,
                 jitter: 0,
                 lastSeq: -1,
             };
@@ -787,26 +791,20 @@ body.vx-menu-open #vx-live-standings {
             } // VX_NETCODE_V4_STAGE4B: conservative adaptive transmission.
             const pose = driving.snapshot;
             if (pose) {
-                const speed = Math.hypot(...pose.v);
-                const near = [...peers.values()].some(
-                    (p) =>
-                        !p.seen ||
-                        !p.state ||
-                        now - p.received > 250 ||
-                        Math.hypot(...pose.p.map((x, i) => x - p.state.p[i])) < 80
-                );
+
                 const changed = pose.generation !== lastSentGeneration;
                 const signature = pose.flags.join(":") + ":" + pose.headlights;
                 const urgent =
                     changed || signature !== lastPoseSignature || lastImpactId !== lastPoseImpact;
-                const hz =
-                    near || speed > 20 || Math.abs(pose.steer) > 0.12 || pose.flags.some(Boolean)
-                        ? 60
-                        : speed > 5
-                          ? 45
-                          : speed > 0.3
-                            ? 30
-                            : 20;
+                // VX_FINAL_MULTIPLAYER_SYNC_V1
+                //
+                // Racing motion is latency-sensitive. Keep the pose source
+                // cadence stable so the receiver gets evenly-spaced samples
+                // instead of switching between 20 / 30 / 45 / 60 Hz.
+                //
+                // Normal poses remain volatile and the server already keeps
+                // only the latest pending pose when a peer is backpressured.
+                const hz = 60;
                 const interval = 1000 / hz;
                 if (
                     changed ||

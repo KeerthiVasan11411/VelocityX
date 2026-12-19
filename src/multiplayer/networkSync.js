@@ -100,13 +100,35 @@ export function receiveSnapshot(p, d, now) {
 
         // VX_LOW_LATENCY_SYNC_V121
 
-        const networkVariation = Math.max(p.jitter * 1.75, burstJitter * 1.35);
+        // VX_FINAL_MULTIPLAYER_SYNC_V1
+        //
+        // Low-latency adaptive jitter buffer.
+        //
+        // At a stable 60 Hz source this settles near 24-30 ms instead
+        // of deliberately keeping the remote vehicle 35+ ms behind.
+        // Jitter still expands the buffer rapidly when necessary.
+        const networkVariation = Math.max(
+            p.jitter * 1.55,
+            burstJitter * 1.2
+        );
 
-        const desiredDelay = clamp(Math.max(35, sourceInterval * 2.0) + networkVariation, 35, 180);
+        const stableBaseDelay = Math.max(
+            24,
+            sourceInterval * 1.35
+        );
 
-        // Increase buffering quickly when network quality drops.
-        // Reduce it slowly once the connection becomes stable.
-        const gain = desiredDelay > p.delay ? 0.35 : 0.035;
+        const desiredDelay = clamp(
+            stableBaseDelay + networkVariation,
+            24,
+            150
+        );
+
+        // React quickly to packet instability, but recover gradually
+        // so temporary Wi-Fi bursts do not create visible oscillation.
+        const gain =
+            desiredDelay > p.delay
+                ? 0.32
+                : 0.045;
 
         p.delay += gain * (desiredDelay - p.delay);
 
@@ -348,7 +370,10 @@ export function sampleSnapshot(p, now, dt) {
 
     const sourceInterval = p.sourceInterval || 16.67;
 
-    const safeDelay = Math.max(35, p.delay);
+    // VX_FINAL_MULTIPLAYER_SYNC_V1
+    // Preserve the adaptive buffer while allowing the clean-network
+    // low-latency target selected above.
+    const safeDelay = Math.max(24, p.delay);
 
     const desired = Math.min(now - safeDelay, latest.t - Math.min(sourceInterval * 0.5, 12));
 
