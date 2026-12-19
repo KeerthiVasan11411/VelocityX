@@ -163,10 +163,33 @@ window.addEventListener("vx:map-selection-changed", (event) => {
 
     if (!["chamonix", "pacific-rush"].includes(map)) return;
 
+    // Selection is a strong signal: start the selected map immediately rather
+    // than waiting for an idle callback. This warms both HTTP cache and the
+    // parsed in-document source for the no-reload first-world path.
     void prepareSelectedMapGLB(map).catch(() => {
         // Normal world loading remains the fallback.
     });
 });
+
+// Warm gameplay code while the player is already looking at the Garage.
+// These imports do not create a world or physics simulation; they only move
+// module transfer/parse work out of the loading screen.
+function warmGameplayModules() {
+    void Promise.allSettled([
+        import("../physics/driving.js"),
+        import("../physics/vehiclePhysics.js").then(({ preloadRapier }) => preloadRapier()),
+        import("../racing/raceManager.js"),
+        import("../ui/motorsportHUD.js"),
+    ]);
+}
+
+if (!gameplayTransitionPending) {
+    if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(warmGameplayModules, { timeout: 1200 });
+    } else {
+        setTimeout(warmGameplayModules, 500);
+    }
+}
 
 let worldRuntimePromise = null;
 
