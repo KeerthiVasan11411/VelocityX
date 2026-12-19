@@ -5,7 +5,7 @@ import { receiveSnapshot, sampleSnapshot, reconcilePose } from "./networkSync.js
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
-export function installNetworkRace({ scene, driving, race, environment }) {
+export function installNetworkRace({ scene, camera, renderer, driving, race, environment }) {
     let session = null,
         offset = 0,
         finished = false,
@@ -420,7 +420,14 @@ body.vx-menu-open #vx-live-standings {
                     car.root.visible = false;
                     scene.add(car.root);
                     peer.visual = decorate(car, p.callSign);
-                    peer.effects = createVehicleEffects(scene, car);
+                    // Remote cars keep their visible LED/volumetric beams but
+                    // do not add real world SpotLights. This prevents every
+                    // peer headlight toggle from changing the scene light
+                    // count and recompiling large material shader sets.
+                    peer.effects = createVehicleEffects(scene, car, {
+                        worldHeadlights: false,
+                    });
+                    void peer.effects.warmHeadlights?.(renderer, scene, camera);
                 })
                 .catch(console.error);
         }
@@ -727,6 +734,10 @@ body.vx-menu-open #vx-live-standings {
                     p.trajectoryRotation = null;
                     continue;
                 }
+                // Feed measured client/server RTT into the adaptive receiver.
+                // It is used only as a bounded smoothing reserve; packet
+                // arrival jitter remains the main interpolation signal.
+                p.networkRtt = ping;
                 const sampled = sample(p, now, dt);
                 if (!sampled) continue;
                 const s = reconcilePose(p, sampled, dt);
