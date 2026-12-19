@@ -113,11 +113,54 @@ export function createUltraGraphics(renderer) {
     let previousInterior = null;
     let previousRenderTime = 0;
     let recoveryTime = 0;
+    let selectedBlurQuality = "Off";
+
+    function resetMotionBlurState() {
+        blurStrength = 0;
+        averageFrameTime = 1 / 60;
+        performanceScale = 1;
+        previousGeneration = null;
+        previousInterior = null;
+        previousRenderTime = 0;
+        recoveryTime = 0.25;
+
+        material.uniforms.uMotionBlur.value = 0;
+    }
+
+    function setMotionBlurQuality(quality) {
+        const next = BLUR_PROFILES[quality] ? quality : "Off";
+
+        if (next === selectedBlurQuality) return;
+
+        selectedBlurQuality = next;
+        resetMotionBlurState();
+
+        // Allocate/compile while the settings UI is handling the transition,
+        // instead of making the first live driving frame pay this cost.
+        if (next !== "Off") {
+            warmMotionBlurResources();
+        }
+    }
+
+    function handleResolutionChange() {
+        // A renderer pixel-ratio/size change invalidates framebuffer storage.
+        // Recreate it immediately only when blur is enabled.
+        release();
+        resetMotionBlurState();
+
+        if (selectedBlurQuality !== "Off") {
+            warmMotionBlurResources();
+        }
+    }
 
     function updateMotionBlur(quality, state) {
         const blurQuality = state?.blurQuality ?? quality;
-
         const profile = BLUR_PROFILES[blurQuality] ?? BLUR_PROFILES.Off;
+
+        if (blurQuality !== selectedBlurQuality) {
+            selectedBlurQuality = blurQuality;
+            resetMotionBlurState();
+        }
 
         const now = performance.now();
 
@@ -756,8 +799,22 @@ export function createUltraGraphics(renderer) {
         geometry.dispose();
         material.dispose();
     }
-    // Prepare framebuffer storage and the fullscreen graphics shader
-    // without executing the live cockpit multi-pass render path.
+    // Prepare framebuffer storage and the graphics shader without executing
+    // the live multi-pass render path.
+    function warmMotionBlurResources() {
+        try {
+            ensureTarget();
+
+            if (typeof renderer.compile === "function") {
+                renderer.compile(screenScene, screenCamera);
+            }
+
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
     function warmCockpitResources() {
         try {
             ensureTarget();
@@ -777,6 +834,9 @@ export function createUltraGraphics(renderer) {
     return {
         render,
         dispose,
+        setMotionBlurQuality,
+        handleResolutionChange,
+        warmMotionBlurResources,
         warmCockpitResources,
         get sceneCalls() {
             return lastSceneCalls;
