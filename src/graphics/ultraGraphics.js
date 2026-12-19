@@ -29,12 +29,6 @@ export function createUltraGraphics(renderer) {
             return;
         }
 
-        // Never blur cockpit glass or interior.
-        if (state?.interior) {
-            uniforms.uMotionBlur.value = 0;
-            return;
-        }
-
         const root = state?.protectionRoot;
 
         if (!root || !root.visible) {
@@ -217,7 +211,28 @@ export function createUltraGraphics(renderer) {
 
     const screenCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const geometry = new THREE.PlaneGeometry(2, 2);
+    // The motion shader never changes the central 24% of the frame.
+    // Render only the two peripheral strips instead of rasterizing a full-screen
+    // quad and discarding those guaranteed-no-op fragments.
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute([
+            -1, -1, 0, -0.24, -1, 0, -1, 1, 0,
+            -0.24, -1, 0, -0.24, 1, 0, -1, 1, 0,
+            0.24, -1, 0, 1, -1, 0, 0.24, 1, 0,
+            1, -1, 0, 1, 1, 0, 0.24, 1, 0,
+        ], 3)
+    );
+    geometry.setAttribute(
+        "uv",
+        new THREE.Float32BufferAttribute([
+            0, 0, 0.38, 0, 0, 1,
+            0.38, 0, 0.38, 1, 0, 1,
+            0.62, 0, 1, 0, 0.62, 1,
+            1, 0, 1, 1, 0.62, 1,
+        ], 2)
+    );
 
     const material = new THREE.ShaderMaterial({
         uniforms: {
@@ -297,11 +312,6 @@ export function createUltraGraphics(renderer) {
 
                 vec2 radial =
                     vUv - vec2(0.5, 0.52);
-
-                // Skip unaffected central pixels.
-                if (abs(radial.x) <= 0.12) {
-                    discard;
-                }
 
                 // Skip unaffected lower cockpit pixels.
                 if (
@@ -475,6 +485,43 @@ export function createUltraGraphics(renderer) {
 
     const cockpitVisibility = [];
     const vxVehicleRenderLayers = [];
+    let cockpitVisibilityScene = null;
+    let cockpitVisibilityRoot = null;
+    let cockpitVisibilityGeneration = null;
+
+    function rebuildCockpitVisibility(scene, root, generation) {
+        if (
+            cockpitVisibilityScene === scene &&
+            cockpitVisibilityRoot === root &&
+            cockpitVisibilityGeneration === generation
+        ) {
+            return;
+        }
+
+        cockpitVisibility.length = 0;
+
+        scene.traverseVisible((object) => {
+            if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
+                return;
+            }
+
+            let parent = object;
+
+            while (parent) {
+                if (parent === root) return;
+                parent = parent.parent;
+            }
+
+            cockpitVisibility.push({
+                object,
+                mask: object.layers.mask,
+            });
+        });
+
+        cockpitVisibilityScene = scene;
+        cockpitVisibilityRoot = root;
+        cockpitVisibilityGeneration = generation;
+    }
 
     function vxRestoreVehicleLayers() {
         for (const entry of vxVehicleRenderLayers) {
@@ -508,7 +555,7 @@ export function createUltraGraphics(renderer) {
         let completed = false;
         let environmentCalls;
 
-        cockpitVisibility.length = 0;
+        rebuildCockpitVisibility(scene, root, motionState?.generation);
 
         try {
             // -----------------------------------------
@@ -578,31 +625,11 @@ export function createUltraGraphics(renderer) {
 
             scene.background = null;
 
-            // Hide environment renderables temporarily.
-            // Keep scene lighting and vehicle hierarchy.
-
-            scene.traverseVisible((object) => {
-                if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
-                    return;
-                }
-
-                let parent = object;
-
-                while (parent) {
-                    if (parent === root) {
-                        return;
-                    }
-
-                    parent = parent.parent;
-                }
-
-                cockpitVisibility.push({
-                    object,
-                    mask: object.layers.mask,
-                });
-            });
-
+            // Hide cached environment renderables temporarily.
+            // The world is static during a driving generation, so rebuilding
+            // this list every frame only burns CPU without changing output.
             for (const entry of cockpitVisibility) {
+                entry.mask = entry.object.layers.mask;
                 entry.object.layers.mask = 0;
             }
 
@@ -625,8 +652,6 @@ export function createUltraGraphics(renderer) {
             for (const entry of cockpitVisibility) {
                 entry.object.layers.mask = entry.mask;
             }
-
-            cockpitVisibility.length = 0;
 
             root.visible = previousRootVisibility;
 
