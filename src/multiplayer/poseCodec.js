@@ -1,4 +1,3 @@
-// VX_NETCODE_V4_STAGE4A: versioned binary pose payload.
 export function encodePose(d) {
     const mask = d.contacts.reduce((m, c, i) => m | (c ? 1 << i : 0), 0);
     const b = new ArrayBuffer(108 + 24 * d.contacts.filter(Boolean).length),
