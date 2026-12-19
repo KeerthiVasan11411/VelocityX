@@ -863,161 +863,36 @@
             }
         </style>
 
-        <!-- VX_VASS_DYNAMIC_START -->
+        <!-- VX_VASS_FINAL_STARTUP_V12 -->
         <style>
             #vass-startup {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483647;
+                display: grid;
+                place-items: center;
+                overflow: hidden;
+                padding: 0;
                 background: #050608 !important;
-                background-image: none !important;
-                overflow: hidden !important;
-                padding: 0 !important;
+                color: #fff;
                 isolation: isolate;
             }
-
             #vass-startup::before,
-            #vass-startup::after {
-                content: none !important;
-                background-image: none !important;
-            }
-
+            #vass-startup::after { content: none !important; }
             #vass-startup .vass-signature {
                 position: absolute;
                 top: 50%;
                 left: 50%;
-                transform: translate(-50%, -50%);
                 width: min(78vw, 1120px);
+                transform: translate(-50%, -50%);
                 text-align: center;
                 pointer-events: none;
             }
-
             #vass-startup .vass-brand {
                 font-family: Arial, sans-serif !important;
                 font-size: clamp(65px, 13vw, 190px);
-                font-weight: 900 !important;
-                font-style: italic;
-                line-height: 1.05;
-                letter-spacing: -0.035em;
-
-                background: linear-gradient(
-                    110deg,
-                    #9298a1 0%,
-                    #c9cdd3 35%,
-                    #ffffff 48%,
-                    #d8dce1 58%,
-                    #9298a1 100%
-                );
-
-                background-size: 250% 100%;
-                background-clip: text;
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-
-                animation: vxMetalShine 5s linear infinite;
-            }
-
-            #vass-startup .vass-company {
-                font-family: Arial, sans-serif !important;
-                font-size: clamp(11px, 1.8vw, 25px);
-                font-weight: 800 !important;
-                letter-spacing: 0.5em;
-                color: #d0d3d9;
-                margin-top: 14px;
-                padding-left: 0.5em;
-            }
-
-            #vass-startup .vass-light-line {
-                position: relative;
-                width: 100%;
-                height: 2px;
-                background: #25272c;
-                margin-top: clamp(20px, 4vh, 42px);
-                overflow: hidden;
-            }
-
-            #vass-startup .vass-light-line span {
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 25%;
-                height: 100%;
-
-                background: linear-gradient(
-                    90deg,
-                    transparent,
-                    #b90019,
-                    #ff2846,
-                    #b90019,
-                    transparent
-                );
-
-                animation: vxRedLightSweep 3s linear infinite;
-            }
-
-            #vass-startup #vass-status,
-            #vass-startup .vass-track {
-                display: none !important;
-            }
-
-            #vass-startup .vass-progress {
-                position: absolute !important;
-                bottom: 5%;
-                left: 50%;
-                transform: translateX(-50%);
-                z-index: 5;
-            }
-
-            #vass-startup #vass-retry[hidden] {
-                display: none !important;
-            }
-
-            @keyframes vxMetalShine {
-                from {
-                    background-position: 100% 50%;
-                }
-                to {
-                    background-position: -150% 50%;
-                }
-            }
-
-            @keyframes vxRedLightSweep {
-                from {
-                    transform: translateX(-100%);
-                }
-                to {
-                    transform: translateX(400%);
-                }
-            }
-
-            @media (max-height: 450px) {
-                #vass-startup .vass-brand {
-                    font-size: min(25vh, 110px);
-                }
-
-                #vass-startup .vass-company {
-                    font-size: 12px;
-                }
-
-                #vass-startup .vass-light-line {
-                    margin-top: 18px;
-                }
-            }
-
-            @media (prefers-reduced-motion: reduce) {
-                #vass-startup .vass-brand,
-                #vass-startup .vass-light-line span {
-                    animation: none;
-                }
-            }
-        </style>
-        <!-- VX_VASS_DYNAMIC_END -->
-
-        <!-- VX_VASS_CINEMATIC_FLIGHT_V4 -->
-        <style>
-            #vass-startup .vass-brand {
-                background: none !important;
-                animation: none !important;
                 line-height: 1 !important;
             }
-
             #vass-startup .vass-flight-logo {
                 display: block;
                 width: 2.9em;
@@ -1025,8 +900,42 @@
                 height: auto;
                 margin: auto;
                 overflow: visible;
+                opacity: 1;
+                filter: drop-shadow(0 0 1px rgba(255,255,255,.32));
             }
-
+            #vass-startup .vass-company {
+                margin-top: 14px;
+                padding-left: .5em;
+                color: #d0d3d9;
+                font-family: Arial, sans-serif !important;
+                font-size: clamp(11px, 1.8vw, 25px);
+                font-weight: 800 !important;
+                letter-spacing: .5em;
+                opacity: 0;
+                animation: vxVassCompanyIn .58s cubic-bezier(.16,1,.3,1) .88s forwards;
+            }
+            #vass-startup .vass-light-line,
+            #vass-startup .vass-progress,
+            #vass-startup .vass-track,
+            #vass-startup .vass-fill,
+            #vass-startup #vass-status {
+                display: none !important;
+            }
+            #vass-startup .vass-signature::before,
+            #vass-startup .vass-signature::after { content: none !important; }
+            #vass-startup .vass-retry {
+                position: absolute;
+                left: 50%;
+                bottom: 7%;
+                z-index: 6;
+                transform: translateX(-50%);
+                padding: 8px 18px;
+                border: 0;
+                background: #b90016;
+                color: #fff;
+                cursor: pointer;
+            }
+            #vass-startup #vass-retry[hidden] { display: none !important; }
             #vass-startup .vass-flight-overlay {
                 position: absolute;
                 inset: 0;
@@ -1034,145 +943,26 @@
                 height: 100%;
                 overflow: hidden;
                 pointer-events: none;
+                will-change: opacity;
             }
-
             #vass-startup.vass-flight-active {
                 background: transparent !important;
-                transition: none !important;
             }
-
-            #vass-startup.vass-flight-active .vass-signature,
-            #vass-startup.vass-flight-active .vass-progress {
-                visibility: hidden !important;
-            }
-        </style>
-
-        <!-- VX_VASS_STARTUP_V10_CINEMATIC -->
-        <style>
-            #vass-startup .vass-signature::before,
-            #vass-startup .vass-signature::after {
-                content: "";
-                position: absolute;
-                top: 39%;
-                width: 24%;
-                height: 2px;
-                opacity: 0;
-                background: linear-gradient(90deg, transparent, #ff2038, #ff2038);
-                filter: drop-shadow(0 0 7px rgba(255, 32, 56, 0.8));
-                animation: vxVassEdgeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.48s forwards;
-                pointer-events: none;
-            }
-            #vass-startup .vass-signature::before {
-                left: -2%;
-                transform: skewX(-35deg);
-            }
-            #vass-startup .vass-signature::after {
-                right: -2%;
-                transform: scaleX(-1) skewX(-35deg);
-            }
-            #vass-startup .vass-flight-logo {
-                filter: drop-shadow(0 0 1px rgba(255,255,255,.35)) drop-shadow(0 0 16px rgba(255,25,52,.08));
-            }
-            #vass-startup .vass-company {
-                text-shadow: 0 0 12px rgba(255,255,255,.08);
-            }
-            #vass-startup .vass-light-line {
-                box-shadow: 0 0 12px rgba(255, 25, 52, 0.14);
-            }
-            #vass-startup .vass-retry {
-                position: absolute;
-                left: 50%;
-                bottom: 7%;
-                transform: translateX(-50%);
-                z-index: 6;
-            }
-            #vass-startup .vass-progress,
-            #vass-startup .vass-track,
-            #vass-startup .vass-fill,
-            #vass-startup #vass-status {
-                display: none !important;
-            }
-            @keyframes vxVassEdgeIn {
-                from { opacity: 0; width: 8%; }
-                to { opacity: .9; width: 24%; }
-            }
-            #vass-startup.vass-flight-active .vass-signature::before,
-            #vass-startup.vass-flight-active .vass-signature::after {
-                visibility: hidden;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                #vass-startup .vass-signature::before,
-                #vass-startup .vass-signature::after {
-                    opacity: .9;
-                    animation: none;
-                }
-            }
-        </style>
-
-        <!-- VX_VASS_STARTUP_V9 -->
-        <style>
-            #vass-startup .vass-retry {
-                position: absolute;
-                left: 50%;
-                bottom: 7%;
-                transform: translateX(-50%);
-                z-index: 6;
-            }
-            #vass-startup .vass-progress,
-            #vass-startup .vass-track,
-            #vass-startup .vass-fill,
-            #vass-startup #vass-status {
-                display: none !important;
-            }
-        </style>
-
-        <!-- VX_VASS_CLEAN_ENTRANCE_V8 -->
-        <style>
-            #vass-startup .vass-flight-logo {
+            #vass-startup.vass-flight-active .vass-signature { visibility: hidden !important; }
+            @keyframes vxVassCompanyIn { to { opacity: 1; } }
+            #vass-startup.vass-awakening-complete .vass-company {
                 opacity: 1;
-            }
-            #vass-startup .vass-company {
-                opacity: 0;
-                animation: vxCompanyIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
-            }
-            #vass-startup .vass-light-line {
-                opacity: 0;
-                transform: scaleX(0);
-                animation: vxLineIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.94s forwards;
-            }
-            #vass-startup .vass-light-line span {
-                opacity: 0;
-                animation:
-                    vxRedLightSweep 2.2s linear 1.22s infinite,
-                    vxCompanyIn 0.22s ease 1.22s forwards;
-            }
-            @keyframes vxCompanyIn {
-                to {
-                    opacity: 1;
-                }
-            }
-            @keyframes vxLineIn {
-                to {
-                    opacity: 1;
-                    transform: scaleX(1);
-                }
-            }
-            #vass-startup.vass-awakening-complete .vass-company,
-            #vass-startup.vass-awakening-complete .vass-light-line {
-                opacity: 1;
-                transform: none;
                 animation: none;
             }
+            @media (max-height: 450px) {
+                #vass-startup .vass-brand { font-size: min(25vh, 110px); }
+                #vass-startup .vass-company { font-size: 12px; }
+            }
             @media (prefers-reduced-motion: reduce) {
-                #vass-startup .vass-company,
-                #vass-startup .vass-light-line,
-                #vass-startup .vass-light-line span {
-                    opacity: 1;
-                    transform: none;
-                    animation: none;
-                }
+                #vass-startup .vass-company { opacity: 1; animation: none; }
             }
         </style>
+        <!-- VX_VASS_FINAL_STARTUP_V12_END -->
         <section id="vass-startup" role="status" aria-label="VASS Racing Games loading">
             <div class="vass-signature" aria-hidden="true">
                 <div class="vass-brand">
@@ -1314,9 +1104,6 @@
                 </div>
 
                 <div class="vass-company">RACING GAMES</div>
-                <div class="vass-light-line">
-                    <span></span>
-                </div>
             </div>
             <button id="vass-retry" class="vass-retry" hidden>RETRY</button>
         </section>
@@ -1495,78 +1282,11 @@
 
                     world.append(companyText);
 
-                    // Preserve the red signature light.
-
-                    const line = signature.querySelector(".vass-light-line");
-                    const lineBounds = line.getBoundingClientRect();
-
-                    const lineX = lineBounds.left - bounds.left;
-                    const lineY = lineBounds.top - bounds.top;
-
-                    world.append(
-                        create("rect", {
-                            x: lineX,
-                            y: lineY,
-                            width: lineBounds.width,
-                            height: 2,
-                            fill: "#292b30",
-                        })
-                    );
-
-                    const redGradient = create("linearGradient", {
-                        id: "vx-flight-red",
-                    });
-
-                    [
-                        ["0%", "0"],
-                        ["50%", "1"],
-                        ["100%", "0"],
-                    ].forEach(([offset, opacity]) => {
-                        redGradient.append(
-                            create("stop", {
-                                offset,
-                                "stop-color": "#ff2045",
-                                "stop-opacity": opacity,
-                            })
-                        );
-                    });
-
-                    defs.append(redGradient);
-
-                    const sweep = create("rect", {
-                        x: lineX,
-                        y: lineY,
-                        width: lineBounds.width * 0.25,
-                        height: 2,
-                        fill: "url(#vx-flight-red)",
-                    });
-
-                    world.append(sweep);
-
-                    masked.append(world);
-                    overlay.append(masked);
-
-                    // Calculate a safe final perspective depth.
-
-                    function edgeDistance(a, b) {
-                        return (
-                            Math.abs((b.y - a.y) * ax - (b.x - a.x) * ay + b.x * a.y - b.y * a.x) /
-                            Math.hypot(b.y - a.y, b.x - a.x)
-                        );
-                    }
-
-                    const radius = Math.min(
-                        edgeDistance(points[0], points[1]),
-                        edgeDistance(points[1], points[2]),
-                        edgeDistance(points[2], points[0])
-                    );
-
-                    const requiredDepth = Math.max(
-                        125,
-                        ((Math.hypot(width, height) / 2 + Math.hypot(centerX - ax, centerY - ay)) /
-                            Math.max(radius, 0.01)) *
-                            1.15
-                    );
+                    // VX_VASS_CROSSFADE_FLIGHT_V11
+                    // Keep the logo zoom bounded. The previous tiny A-aperture
+                    // perspective required extreme scale values near the end,
+                    // which caused a visible acceleration/jump.
+                    const maxDepth = 5.5;
 
                     root.append(overlay);
 
@@ -1576,7 +1296,7 @@
                     // APPROVED CAMERA MOVEMENT
                     // ------------------------------------------------
 
-                    const duration = 1650;
+                    const duration = 2350;
                     const start = performance.now();
 
                     let completed = false;
@@ -1605,38 +1325,28 @@
 
                         const p = Math.min(1, Math.max(0, elapsed / duration));
 
-                        // Fast cinematic push: gentle launch, then a strong
-                        // perspective acceleration through the A aperture.
-                        const travel = p < 0.22
-                            ? 0.14 * (p / 0.22) * (p / 0.22)
-                            : 0.14 + 0.86 * (1 - Math.pow(1 - (p - 0.22) / 0.78, 3));
+                        // VX_VASS_SMOOTH_FLIGHT_V10
+                        // Quintic smootherstep gives zero velocity at both ends,
+                        // avoiding the abrupt launch/finish visible on 60 Hz displays.
+                        const travel = p * p * p * (p * (p * 6 - 15) + 10);
 
-                        // Perspective depth, not linear enlargement.
-
-                        const depth = 1 / (1 - (1 - 1 / requiredDepth) * travel);
-
-                        // No separate sideways alignment.
-                        // Forward movement and targeting are unified.
-
+                        // Bounded cinematic zoom centered on the logo target.
+                        const depth = 1 + (maxDepth - 1) * travel;
                         const cameraX = ax + (centerX - ax) / depth;
-
                         const cameraY = ay + (centerY - ay) / depth;
-
                         const transform =
                             `translate(${centerX} ${centerY}) ` +
                             `scale(${depth}) ` +
                             `translate(${-cameraX} ${-cameraY})`;
 
                         world.setAttribute("transform", transform);
-                        hole.setAttribute("transform", transform);
 
-                        // Reveal the actual running garage.
-
-                        hole.setAttribute("fill", p > 0 ? "black" : "white");
-
-                        // Keep the signature light moving.
-
-                        sweep.setAttribute("x", lineX + ((elapsed / 3000) % 1) * lineBounds.width);
+                        // Reveal the already-running garage progressively over
+                        // the final 42% instead of exposing it through a tiny
+                        // aperture at extreme scale.
+                        const reveal = Math.max(0, Math.min(1, (p - 0.46) / 0.54));
+                        const revealEase = reveal * reveal * (3 - 2 * reveal);
+                        masked.setAttribute("opacity", String(1 - revealEase));
 
                         if (p < 1) {
                             frame = requestAnimationFrame(animate);
@@ -1645,7 +1355,7 @@
                         }
                     }
 
-                    watchdog = setTimeout(finish, duration + 500);
+                    watchdog = setTimeout(finish, duration + 650);
 
                     frame = requestAnimationFrame(animate);
                 }
@@ -1687,10 +1397,10 @@
                         function draw(now) {
                             start ??= now;
                             const t = (now - start) / 1000;
-                            base.setAttribute("opacity", smooth((t - 0.12) / 0.88));
-                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 0.82));
-                            beam.setAttribute("opacity", 1 - smooth((t - 0.78) / 0.3));
-                            if (t < 1.35) {
+                            base.setAttribute("opacity", smooth((t - 0.12) / 1.12));
+                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 1.08));
+                            beam.setAttribute("opacity", 1 - smooth((t - 1.02) / 0.38));
+                            if (t < 1.62) {
                                 requestAnimationFrame(draw);
                                 return;
                             }
