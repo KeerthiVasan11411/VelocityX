@@ -23,7 +23,7 @@ export function installFullscreenController(fullscreenButton) {
             await document.documentElement.requestFullscreen();
             return true;
         } catch (error) {
-            console.warn("[VelocityX] Browser blocked automatic fullscreen:", error);
+            
 
             return false;
         }
@@ -40,7 +40,7 @@ export function installFullscreenController(fullscreenButton) {
                 await enterFullscreen();
             }
         } catch (error) {
-            console.warn("[VelocityX] Fullscreen toggle failed:", error);
+            
         }
 
         updateFullscreenButton();
@@ -50,7 +50,6 @@ export function installFullscreenController(fullscreenButton) {
 
     updateFullscreenButton();
 
-    // VX_FULLSCREEN_MANUAL_ONLY_V1
     // Garage interaction never forces fullscreen.
     // The fullscreen button remains available to the player.
 }
