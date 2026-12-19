@@ -706,12 +706,14 @@ export function createUltraGraphics(renderer) {
 
         if (vxAverageFrameTime > targetFrameTime * 1.12 && now - vxLastAdjustment >= 1500) {
             const reduction = vxAverageFrameTime > targetFrameTime * 1.45 ? 0.1 : 0.05;
-            const minimumScale = 0.7;
+            // Protect road/texture clarity while still allowing a measured
+            // response to sustained GPU pressure.
+            const minimumScale = 0.85;
 
-nextScale = Math.max(
-    minimumScale,
-    vxResolutionScale - reduction
-);
+            nextScale = Math.max(
+                minimumScale,
+                vxResolutionScale - reduction
+            );
 
             vxStableSince = 0;
         } else if (vxAverageFrameTime <= targetFrameTime * 1.03) {
