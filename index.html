@@ -1053,21 +1053,21 @@
             #vass-startup .vass-signature::after {
                 content: "";
                 position: absolute;
-                top: 39%;
-                width: 24%;
+                top: 41%;
+                width: 15%;
                 height: 2px;
                 opacity: 0;
                 background: linear-gradient(90deg, transparent, #ff2038, #ff2038);
                 filter: drop-shadow(0 0 7px rgba(255, 32, 56, 0.8));
-                animation: vxVassEdgeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.48s forwards;
+                animation: vxVassEdgeIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.58s forwards;
                 pointer-events: none;
             }
             #vass-startup .vass-signature::before {
-                left: -2%;
+                left: 8%;
                 transform: skewX(-35deg);
             }
             #vass-startup .vass-signature::after {
-                right: -2%;
+                right: 8%;
                 transform: scaleX(-1) skewX(-35deg);
             }
             #vass-startup .vass-flight-logo {
@@ -1077,7 +1077,11 @@
                 text-shadow: 0 0 12px rgba(255,255,255,.08);
             }
             #vass-startup .vass-light-line {
-                box-shadow: 0 0 12px rgba(255, 25, 52, 0.14);
+                width: 64%;
+                margin-left: auto;
+                margin-right: auto;
+                background: linear-gradient(90deg, transparent, #25272c 16%, #25272c 84%, transparent);
+                box-shadow: 0 0 9px rgba(255, 25, 52, 0.1);
             }
             #vass-startup .vass-retry {
                 position: absolute;
@@ -1093,8 +1097,8 @@
                 display: none !important;
             }
             @keyframes vxVassEdgeIn {
-                from { opacity: 0; width: 8%; }
-                to { opacity: .9; width: 24%; }
+                from { opacity: 0; width: 4%; }
+                to { opacity: .82; width: 15%; }
             }
             #vass-startup.vass-flight-active .vass-signature::before,
             #vass-startup.vass-flight-active .vass-signature::after {
@@ -1576,7 +1580,7 @@
                     // APPROVED CAMERA MOVEMENT
                     // ------------------------------------------------
 
-                    const duration = 1650;
+                    const duration = 2200;
                     const start = performance.now();
 
                     let completed = false;
@@ -1605,11 +1609,10 @@
 
                         const p = Math.min(1, Math.max(0, elapsed / duration));
 
-                        // Fast cinematic push: gentle launch, then a strong
-                        // perspective acceleration through the A aperture.
-                        const travel = p < 0.22
-                            ? 0.14 * (p / 0.22) * (p / 0.22)
-                            : 0.14 + 0.86 * (1 - Math.pow(1 - (p - 0.22) / 0.78, 3));
+                        // VX_VASS_SMOOTH_FLIGHT_V10
+                        // Quintic smootherstep gives zero velocity at both ends,
+                        // avoiding the abrupt launch/finish visible on 60 Hz displays.
+                        const travel = p * p * p * (p * (p * 6 - 15) + 10);
 
                         // Perspective depth, not linear enlargement.
 
@@ -1645,7 +1648,7 @@
                         }
                     }
 
-                    watchdog = setTimeout(finish, duration + 500);
+                    watchdog = setTimeout(finish, duration + 650);
 
                     frame = requestAnimationFrame(animate);
                 }
@@ -1687,10 +1690,10 @@
                         function draw(now) {
                             start ??= now;
                             const t = (now - start) / 1000;
-                            base.setAttribute("opacity", smooth((t - 0.12) / 0.88));
-                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 0.82));
-                            beam.setAttribute("opacity", 1 - smooth((t - 0.78) / 0.3));
-                            if (t < 1.35) {
+                            base.setAttribute("opacity", smooth((t - 0.12) / 1.12));
+                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 1.08));
+                            beam.setAttribute("opacity", 1 - smooth((t - 1.02) / 0.38));
+                            if (t < 1.62) {
                                 requestAnimationFrame(draw);
                                 return;
                             }
