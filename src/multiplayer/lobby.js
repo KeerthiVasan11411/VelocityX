@@ -296,8 +296,15 @@ export function installLobby() {
 
         rememberSelectedMap(nextMap);
 
-        // Selection is now UI state only.
-        // Do NOT reload or rebuild the Three.js world here.
+        // Warm the newly selected map immediately while the player remains
+        // in the Garage. This keeps map selection UI-only while allowing the
+        // transfer + GLTF parse to overlap with vehicle/weather selection.
+        window.dispatchEvent(
+            new CustomEvent("vx:map-selection-changed", {
+                detail: { map: nextMap },
+            })
+        );
+
         render();
     };
 
@@ -802,23 +809,15 @@ export function installLobby() {
         }
 
         /*
-         * Different map.
+         * Different map, but no gameplay world exists yet.
          *
-         * Save only the gameplay continuation state.
-         * There is NO second/fake loading screen.
+         * Keep the current document alive: changing the URL with History API
+         * lets worldRuntime read the selected map when it is imported, while
+         * preserving the prepared GLTF cache built in the Garage.
          */
         departing = true;
+        worldLoadPercent = 0;
         render();
-        sessionStorage.setItem(
-            "vx-gameplay-transition-v4",
-            JSON.stringify({
-                mode: "free",
-                map: selectedMap,
-                car: selected,
-                carName: showroom.name(selected),
-                weather: selectedWeather,
-            })
-        );
 
         sessionStorage.setItem(
             "vx-free-after-map-load-v4",
@@ -829,17 +828,18 @@ export function installLobby() {
             })
         );
 
-        const url = mapUrl(selectedMap);
+        history.replaceState(history.state, "", mapUrl(selectedMap));
 
-        /*
-         * Ensure browser paints the real loader
-         * before navigation starts.
-         */
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                location.replace(url.href);
-            });
-        });
+        window.dispatchEvent(
+            new CustomEvent("vx:load-world", {
+                detail: {
+                    mode: "free",
+                    map: selectedMap,
+                    car: selected,
+                    weather: selectedWeather,
+                },
+            })
+        );
     };
 
     // VX_SINGLE_FREE_RIDE_CONTINUATION_V1
