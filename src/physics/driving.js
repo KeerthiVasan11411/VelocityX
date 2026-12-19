@@ -464,15 +464,6 @@ export function createDrivingSystem({
             );
         }
 
-        // Initial road-relative viewing target.
-
-        const targetForward = CHASE_CONFIG.lookAhead * cosPitch - targetHeight * sinPitch;
-
-        const targetVertical = targetHeight * cosPitch + CHASE_CONFIG.lookAhead * sinPitch;
-
-        chaseTarget.set(p.x, stableHeight + targetVertical, p.z);
-
-        chaseTarget.addScaledVector(chaseForward, targetForward);
         // ====================================================
         // ENVIRONMENT CAMERA COLLISION
         // ====================================================
@@ -550,75 +541,42 @@ export function createDrivingSystem({
             }
         }
 
+
         // ====================================================
+        // SINGLE ROAD-RELATIVE VIEW BASIS
         // ====================================================
 
-        // Use a stable reference point on the vehicle.
-
-        const focusHeight = size.y * 0.55;
-
-        const focusY = p.y + focusHeight;
-
-        // Determine the approved flat-road framing angle.
-
-        const baseFocusAngle = Math.atan2(
-            focusHeight - cameraHeight,
-
-            distance
+        // Position and target share one filtered road pitch. This avoids
+        // applying slope once to camera placement and again through a
+        // world-space framing correction.
+        const viewPitch = THREE.MathUtils.clamp(
+            roadPitch,
+            THREE.MathUtils.degToRad(-28),
+            THREE.MathUtils.degToRad(28)
         );
 
-        const baseViewAngle = Math.atan2(
-            targetHeight - cameraHeight,
+        const viewCos = Math.cos(viewPitch);
+        const viewSin = Math.sin(viewPitch);
 
-            distance + CHASE_CONFIG.lookAhead
-        );
+        const viewDistance = distance + CHASE_CONFIG.lookAhead;
+        const baseVerticalDelta = targetHeight - cameraHeight;
 
-        const framingAngle = baseViewAngle - baseFocusAngle;
+        const targetForward =
+            viewDistance * viewCos -
+            baseVerticalDelta * viewSin;
 
-        // Recalculate framing using the final camera
-        // position after environment collision handling.
-
-        const horizontalDistance = Math.max(
-            0.1,
-
-            Math.hypot(
-                p.x - chasePosition.x,
-
-                p.z - chasePosition.z
-            )
-        );
-
-        const actualFocusAngle = Math.atan2(
-            focusY - chasePosition.y,
-            horizontalDistance
-        );
-
-        // Preserve the established car framing, then blend in only part of
-        // the smoothed road pitch. The camera position is already road-
-        // relative, so applying the full slope again here over-rotates the
-        // view on steep descents and crests.
-        const slopeViewContribution = THREE.MathUtils.clamp(
-            roadPitch * 0.58,
-            THREE.MathUtils.degToRad(-16),
-            THREE.MathUtils.degToRad(16)
-        );
-
-        const viewAngle = THREE.MathUtils.clamp(
-            actualFocusAngle + framingAngle + slopeViewContribution,
-            THREE.MathUtils.degToRad(-48),
-            THREE.MathUtils.degToRad(24)
-        );
-
-        const viewDistance = horizontalDistance + CHASE_CONFIG.lookAhead;
+        const targetVertical =
+            baseVerticalDelta * viewCos +
+            viewDistance * viewSin;
 
         chaseTarget.copy(chasePosition);
 
         chaseTarget.addScaledVector(
             chaseForward,
-            viewDistance
+            targetForward
         );
 
-        chaseTarget.y = chasePosition.y + Math.tan(viewAngle) * viewDistance;
+        chaseTarget.y += targetVertical;
 
         return {
             position: chasePosition.clone(),
