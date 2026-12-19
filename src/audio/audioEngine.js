@@ -221,7 +221,7 @@ export function createAudioEngine() {
         if (ctx) {
             if (!ready && !loading) {
                 loadAssets().catch((error) => {
-                    console.error("VelocityX Audio V3 loading failed", error);
+                    
                 });
             }
             return;
@@ -256,11 +256,11 @@ export function createAudioEngine() {
             limiter.connect(ctx.destination);
 
             loadAssets().catch((error) => {
-                console.error("VelocityX Audio V3 loading failed", error);
+                
             });
         } catch (error) {
             failed = true;
-            console.error("Audio initialization failed", error);
+            
         }
     }
 
