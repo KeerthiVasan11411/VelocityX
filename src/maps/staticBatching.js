@@ -41,6 +41,81 @@ export function optimizeStaticMap(root, scene) {
             .join("|");
     }
 
+    // Imported GLTF files often contain duplicate material instances with
+    // identical render state. UUID grouping prevents those meshes from ever
+    // sharing a draw call. Build a strict visual-state key instead: only
+    // materials that would compile/render identically may share a batch.
+    const textureIds = new WeakMap();
+    let nextTextureId = 1;
+
+    function textureKey(texture) {
+        if (!texture?.isTexture) return "-";
+
+        let id = textureIds.get(texture);
+
+        if (!id) {
+            id = nextTextureId++;
+            textureIds.set(texture, id);
+        }
+
+        return id;
+    }
+
+    function colorKey(color) {
+        return color?.isColor ? color.getHexString() : "-";
+    }
+
+    function materialKey(material) {
+        if (!material || material.transparent || material.transmission > 0) {
+            return null;
+        }
+
+        if (material.isShaderMaterial || material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) {
+            return null;
+        }
+
+        return [
+            material.type,
+            colorKey(material.color),
+            colorKey(material.emissive),
+            material.emissiveIntensity ?? "-",
+            material.roughness ?? "-",
+            material.metalness ?? "-",
+            material.opacity,
+            material.alphaTest,
+            material.side,
+            material.depthTest,
+            material.depthWrite,
+            material.depthFunc,
+            material.colorWrite,
+            material.vertexColors,
+            material.flatShading,
+            material.fog,
+            material.toneMapped,
+            material.polygonOffset,
+            material.polygonOffsetFactor,
+            material.polygonOffsetUnits,
+            material.blending,
+            material.blendSrc,
+            material.blendDst,
+            material.blendEquation,
+            material.premultipliedAlpha,
+            material.dithering,
+            textureKey(material.map),
+            textureKey(material.normalMap),
+            textureKey(material.roughnessMap),
+            textureKey(material.metalnessMap),
+            textureKey(material.aoMap),
+            textureKey(material.emissiveMap),
+            textureKey(material.lightMap),
+            textureKey(material.alphaMap),
+            material.normalScale?.x ?? "-",
+            material.normalScale?.y ?? "-",
+            material.aoMapIntensity ?? "-",
+            material.lightMapIntensity ?? "-",
+        ].join("|");
+    }
+
     root.traverse((mesh) => {
         if (!mesh.isMesh) return;
         if (!visibleInHierarchy(mesh)) return;
@@ -85,15 +160,16 @@ export function optimizeStaticMap(root, scene) {
         }
 
         const signature = getSignature(geometry);
+        const compatibleMaterial = materialKey(material);
 
-        if (!signature) return;
+        if (!signature || !compatibleMaterial) return;
         const cellX = Math.floor(center.x / CELL_SIZE);
         const cellZ = Math.floor(center.z / CELL_SIZE);
 
         const key = [
             cellX,
             cellZ,
-            material.uuid,
+            compatibleMaterial,
             signature,
             Boolean(geometry.index),
             mesh.castShadow,
