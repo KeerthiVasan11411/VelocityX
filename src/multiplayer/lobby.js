@@ -14,7 +14,6 @@ export function installLobby() {
 
     let selectedWeather = "day";
 
-    // VX_MAP_SELECTION_ARCHITECTURE_V1
     // currentMap = world currently loaded by Three.js.
     // selectedMap = map chosen in the lobby.
     const maps = Object.freeze({
@@ -241,7 +240,6 @@ export function installLobby() {
         };
     }
 
-    // VX_GLOBAL_MAP_SELECTOR_V1
     //
     // One map selector controls the world used by Free Ride
     // and new multiplayer rooms.
@@ -280,7 +278,6 @@ export function installLobby() {
         }
     };
 
-    // VX_MAP_SELECTION_NO_RELOAD_V1
     mapMenu.onclick = (event) => {
         const option = event.target.closest("[data-map]");
 
@@ -321,7 +318,6 @@ export function installLobby() {
         if (typeof showroom !== "undefined") render();
     }
     $("vx-garage-tab").onclick = () => screen("garage");
-    // VX_MULTIPLAYER_TAB_UI_ONLY_V1
     // Opening the Multiplayer tab is UI navigation only.
     // Changing maps in the lobby must never trigger a gameplay-world load
     // merely because the player enters or re-enters Multiplayer.
@@ -338,7 +334,6 @@ export function installLobby() {
 
     let worldLoadPercent = 0;
 
-    // VX_MULTIPLAYER_ROOM_WORLD_LOAD_V1
     // Entering the Multiplayer tab remains UI-only.
     // The gameplay world is requested only after this client actually
     // belongs to a multiplayer room.
@@ -357,7 +352,6 @@ export function installLobby() {
         multiplayerWorldLoadRequested = true;
         worldLoadPercent = 0;
 
-        // VX_MULTIPLAYER_SMOOTH_ROOM_LOAD_V2
         //
         // Let the newly-created/joined lobby paint before starting the
         // expensive gameplay-world initialization. The actual world,
@@ -378,10 +372,7 @@ export function installLobby() {
                 return;
             }
 
-            console.info(
-                "[VX MULTI WORLD] requesting gameplay world:",
-                currentMap()
-            );
+            
 
             window.dispatchEvent(
                 new CustomEvent("vx:load-world", {
@@ -429,13 +420,9 @@ export function installLobby() {
         multiplayerWorldLoadRequested = false;
 
         if (room) {
-            console.info(
-                "[VX MULTI WORLD] gameplay world ready:",
-                currentMap()
-            );
+            
         }
 
-        // VX_LAZY_FREE_RESUME_V1
         // Garage-first Free Ride can request the gameplay world without
         // navigating/reloading the page. Resume that pending session now
         // that worldRuntime has installed the vx:free-drive listener.
@@ -471,10 +458,7 @@ export function installLobby() {
                         // before entering the now-ready gameplay world.
                         departing = false;
 
-                        console.info(
-                            "[VX FREE RESUME] world ready - entering Free Ride",
-                            pendingCar
-                        );
+                        
 
                         enterFreeRide(pendingCar);
 
@@ -482,7 +466,7 @@ export function installLobby() {
                     }
                 }
             } catch (error) {
-                console.error("[VX FREE RESUME] Invalid pending Free Ride state:", error);
+                
 
                 sessionStorage.removeItem("vx-free-after-map-load-v4");
 
@@ -531,7 +515,6 @@ export function installLobby() {
     function render() {
         renderWeather();
 
-        // VX_GLOBAL_MAP_SELECTOR_V1
         const activeMap = room?.map ?? selectedMap;
 
         updateMapMenu();
@@ -549,7 +532,6 @@ export function installLobby() {
 
         $("vx-current-map").textContent = activeMapName;
 
-        // VX_LOADING_MAP_TITLE_LOCK_V1
         // The match loader owns its map title.
         // Normal lobby renders must never rewrite it.
         const me = room?.players.find((p) => p.id === socket.id);
@@ -686,7 +668,6 @@ export function installLobby() {
             socket.connect();
         }
     });
-    // VX_SINGLE_REAL_LOADER_FREE_RIDE_V4
 
     function showGameplayLoading(map, car) {
         ++revealToken;
@@ -842,9 +823,7 @@ export function installLobby() {
         });
     };
 
-    // VX_SINGLE_FREE_RIDE_CONTINUATION_V1
     // Free Ride continuation is handled only by the vx:world-ready
-    // VX_LAZY_FREE_RESUME_V1 handler above.
     socket.on("connect", () => {
         $("vx-connection").textContent = "Server connected";
         $("vx-connection").style.color = "#66e6a5";
@@ -880,7 +859,6 @@ export function installLobby() {
 
         room = data;
 
-        // VX_MULTIPLAYER_ROOM_WORLD_LOAD_V1
         // Room membership, not tab navigation, owns multiplayer world loading.
         ensureMultiplayerWorldReady();
 
