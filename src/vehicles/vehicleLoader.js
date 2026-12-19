@@ -1,6 +1,7 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // Common structure verified in the selected GLB files.
 
@@ -22,6 +23,36 @@ export const VEHICLES = [
 
 const loader = new GLTFLoader();
 
+// One parsed immutable GLTF source per vehicle for the lifetime of the page.
+// Showroom and gameplay receive independent scene clones, so wheel/steering/
+// material transforms never leak between consumers while network + GLTF parsing
+// happens only once.
+const vehicleSourceCache = new Map();
+
+function loadVehicleSource(config) {
+    if (vehicleSourceCache.has(config.id)) {
+        return vehicleSourceCache.get(config.id);
+    }
+
+    const task = loadSmartGLB(loader, config.url).catch((error) => {
+        vehicleSourceCache.delete(config.id);
+        throw error;
+    });
+
+    vehicleSourceCache.set(config.id, task);
+    return task;
+}
+
+export function prepareVehicle(id) {
+    const config = VEHICLES.find((vehicle) => vehicle.id === id);
+
+    if (!config) {
+        return Promise.reject(new Error(`Unknown vehicle: ${id}`));
+    }
+
+    return loadVehicleSource(config).then(() => undefined);
+}
+
 export async function loadVehicle(id) {
     const config = VEHICLES.find((v) => v.id === id);
 
@@ -29,10 +60,10 @@ export async function loadVehicle(id) {
         throw new Error(`Unknown vehicle: ${id}`);
     }
 
-    const gltf = await loadSmartGLB(loader, config.url);
+    const gltf = await loadVehicleSource(config);
 
     const root = new THREE.Group();
-    const model = gltf.scene;
+    const model = cloneSkeleton(gltf.scene);
 
     root.add(model);
     root.updateMatrixWorld(true);
