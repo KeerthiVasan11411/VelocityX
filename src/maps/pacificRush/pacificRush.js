@@ -135,6 +135,5 @@ export function installMapPicker() {
         select.value = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
     }
 
-    // VX_LOADING_MAP_TITLE_LOCK_V1
     // Match-loading title is controlled only by the gameplay loader.
 }
