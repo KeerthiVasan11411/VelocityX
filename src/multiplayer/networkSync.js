@@ -128,8 +128,23 @@ export function receiveSnapshot(p, d, now) {
             24 + wanReserve
         );
 
+        // VX_ADVANCED_SYNC_V2
+        // Add a measured buffer-health reserve. The receiver expands quickly
+        // when packets repeatedly arrive too late for interpolation, then
+        // sheds that reserve slowly once the connection becomes stable.
+        p.lateWindow ??= [];
+        const playbackEdge = Number.isFinite(p.playback) ? p.playback : -Infinity;
+        const lateArrival = playbackEdge >= now - sourceInterval * 0.25 ? 1 : 0;
+        p.lateWindow.push(lateArrival);
+        if (p.lateWindow.length > 120) p.lateWindow.shift();
+        p.lateRatio =
+            p.lateWindow.reduce((sum, value) => sum + value, 0) /
+            Math.max(1, p.lateWindow.length);
+
+        const healthReserve = clamp((p.lateRatio - 0.015) * 260, 0, 28);
+
         const desiredDelay = clamp(
-            stableBaseDelay + networkVariation,
+            stableBaseDelay + networkVariation + healthReserve,
             24,
             180
         );
@@ -514,7 +529,15 @@ export function sampleSnapshot(p, now, dt) {
     // Dead-reckon briefly through a missing packet, then gradually
     // remove velocity instead of allowing a remote vehicle to travel
     // too far before the next authoritative snapshot arrives.
-    const fullPrediction = 0.09;
+    // Prediction horizon is connection-aware. Stable links can bridge
+    // a slightly longer single-packet gap; stressed links stay conservative
+    // to avoid long wrong-way extrapolations and rubber-banding.
+    const stress = clamp(
+        Math.max((p.jitter || 0) / 30, (p.lateRatio || 0) / 0.12),
+        0,
+        1
+    );
+    const fullPrediction = 0.105 - stress * 0.035;
 
     const extra = Math.max(0, t - fullPrediction);
 
@@ -526,7 +549,20 @@ export function sampleSnapshot(p, now, dt) {
 
     const acceleration =
         Math.hypot(...last.d.v) > 0.1 ? p.motion?.acceleration || [0, 0, 0] : [0, 0, 0];
-    const angular = p.motion?.angular || [0, 0, 0];
+    const angular = [...(p.motion?.angular || [0, 0, 0])];
+
+    // Steering-aware yaw prediction. Measured angular velocity remains the
+    // primary signal; steering only supplies a bounded fallback/assist when
+    // packet loss begins during a turn.
+    const speedKph = Math.hypot(...last.d.v) * 3.6;
+    const steerYaw =
+        clamp(last.d.steer || 0, -1, 1) *
+        clamp(speedKph / 70, 0, 1) *
+        0.72;
+    if (Math.abs(angular[1]) < Math.abs(steerYaw)) {
+        angular[1] = angular[1] * 0.65 + steerYaw * 0.35;
+    }
+
     // Bound prediction and prevent braking from reversing the car.
     const v = last.d.v;
     const speed = Math.hypot(...v);
