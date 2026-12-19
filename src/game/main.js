@@ -1,18 +1,15 @@
 import "@fontsource-variable/orbitron";
 import { installLobby } from "../multiplayer/lobby.js";
 
-// VX_GARAGE_FIRST_BOOTSTRAP_V1
 // Startup contains the Garage only.
 // Gameplay world code is imported only when requested.
 
 installLobby();
 
-// VX_GARAGE_READY_V1
 // Core Garage/lobby startup is installed.
 // This does NOT mean a gameplay map has been loaded.
 window.dispatchEvent(new Event("vx:garage-ready"));
 
-// VX_GARAGE_MAP_TRANSFER_PRELOAD_V2
 //
 // Warm only the selected map's GLB transfer while the player is in Garage.
 // This deliberately does NOT import worldRuntime, parse the GLB, create a
@@ -39,10 +36,7 @@ function preloadSelectedMapTransfer() {
 
     document.head.appendChild(link);
 
-    console.info(
-        "[VX MAP PRELOAD] transfer warm-up requested:",
-        selectedMap
-    );
+    
 }
 
 function scheduleSelectedMapTransferPreload() {
@@ -50,10 +44,7 @@ function scheduleSelectedMapTransferPreload() {
         try {
             preloadSelectedMapTransfer();
         } catch (error) {
-            console.warn(
-                "[VX MAP PRELOAD] transfer warm-up skipped:",
-                error
-            );
+            
         }
     };
 
@@ -71,7 +62,6 @@ function scheduleSelectedMapTransferPreload() {
 
 scheduleSelectedMapTransferPreload();
 
-// VX_GARAGE_PARSED_MAP_PRELOAD_V1
 //
 // Prepare the selected map's GLTF during Garage idle.
 //
@@ -106,10 +96,7 @@ async function prepareSelectedMapGLB() {
         return cache.get(url);
     }
 
-    console.info(
-        "[VX MAP PRELOAD] parsed GLB warm-up started:",
-        map
-    );
+    
 
     const task = Promise.all([
         import("three/addons/loaders/GLTFLoader.js"),
@@ -122,20 +109,14 @@ async function prepareSelectedMapGLB() {
             );
         })
         .then((gltf) => {
-            console.info(
-                "[VX MAP PRELOAD] parsed GLB ready:",
-                map
-            );
+            
 
             return gltf;
         })
         .catch((error) => {
             cache.delete(url);
 
-            console.warn(
-                "[VX MAP PRELOAD] parsed GLB warm-up skipped:",
-                error
-            );
+            
 
             throw error;
         });
@@ -171,12 +152,12 @@ let worldRuntimePromise = null;
 function loadWorldRuntime() {
     if (worldRuntimePromise) return worldRuntimePromise;
 
-    console.info("[VelocityX] Gameplay world requested.");
+    
 
     worldRuntimePromise = import("./worldRuntime.js").catch((error) => {
         worldRuntimePromise = null;
 
-        console.error("[VelocityX] World runtime failed:", error);
+        
 
         window.dispatchEvent(
             new CustomEvent("vx:world-load-error", {
@@ -210,10 +191,7 @@ const gameplayTransition = (() => {
 })();
 
 if (gameplayTransition) {
-    console.info(
-        "[VelocityX] Internal gameplay transition:",
-        gameplayTransition.map
-    );
+    
 
     void loadWorldRuntime();
 }
