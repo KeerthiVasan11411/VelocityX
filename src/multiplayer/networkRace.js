@@ -15,7 +15,7 @@ export function installNetworkRace({ scene, camera, renderer, driving, race, env
     let lastImpactId = 0,
         lastSentGeneration = -1,
         lastPoseSignature = "",
-        lastPoseImpact = -1; // VX_NETCODE_V4_STAGE2A
+        lastPoseImpact = -1;
     let ping = null,
         probeAt = 0,
         probePending = false,
@@ -29,10 +29,6 @@ export function installNetworkRace({ scene, camera, renderer, driving, race, env
         netFwd = new T.Vector3();
 
     let clockSamples = [];
-    const diagnostics = document.createElement("div");
-    diagnostics.style.cssText =
-        "position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px Orbitron Variable, sans-serif;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";
-    document.body.append(diagnostics);
     function sample(p, now, dt) {
         return sampleSnapshot(p, now, dt);
     }
@@ -790,7 +786,7 @@ body.vx-menu-open #vx-live-standings {
                     });
                     renderBoard();
                 }
-            } // VX_NETCODE_V4_STAGE4B: conservative adaptive transmission.
+            }
             const pose = driving.snapshot;
             if (pose) {
 
