@@ -69,7 +69,6 @@ try {
 
     let renderQuality = "High";
 
-    // VX_MOTION_BLUR_SETTINGS_V3
 
     let motionBlurQuality = "High";
 
@@ -151,7 +150,6 @@ try {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.maxDistance = 30000;
-    // VX_PARALLEL_PHYSICS_PRELOAD_V1
     // Start gameplay code + Rapier transfer while the selected map downloads.
     // Physics world creation remains deferred until driving.start().
     const drivingModulePromise = import("../physics/driving.js");
@@ -159,11 +157,10 @@ try {
     const rapierPreloadPromise = import("../physics/vehiclePhysics.js")
         .then(({ preloadRapier }) => preloadRapier())
         .catch((error) => {
-            console.warn("[VX PRELOAD] Rapier preload failed; normal startup will retry.", error);
+            
             return null;
         });
 
-    // VX_GARAGE_PARSED_MAP_PRELOAD_V1
     const mapAssetUrl = PACIFIC_RUSH
         ? "/assets/maps/pacific-rush/tahiti_maze.glb"
         : "/assets/maps/chamonix/map.glb";
@@ -174,10 +171,7 @@ try {
     let mapGLTF;
 
     if (preparedMapTask) {
-        console.info(
-            "[VX MAP PRELOAD] consuming prepared GLB:",
-            mapAssetUrl
-        );
+        
 
         try {
             mapGLTF = await preparedMapTask;
@@ -187,10 +181,7 @@ try {
         } catch (error) {
             preparedMapCache.delete(mapAssetUrl);
 
-            console.warn(
-                "[VX MAP PRELOAD] prepared GLB unavailable; using normal load:",
-                error
-            );
+            
 
             mapGLTF = await loadSmartGLB(
                 new GLTFLoader(),
@@ -198,10 +189,7 @@ try {
             );
         }
     } else {
-        console.info(
-            "[VX MAP PRELOAD] no prepared GLB; using normal load:",
-            mapAssetUrl
-        );
+        
 
         mapGLTF = await loadSmartGLB(
             new GLTFLoader(),
@@ -358,7 +346,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
     });
 
-    // VX_PACIFIC_ROAD_LIGHTING_V81
 
     if (PACIFIC_RUSH) {
         const convertedMaterials = new Map();
@@ -427,11 +414,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             }
         }
 
-        console.info("[VX Pacific Lighting V8.1]", {
-            inspected,
-            converted,
-            roadMeshes: roads.length,
-        });
+        
     }
 
     if (PACIFIC_RUSH) optimizeStaticMap(root, scene);
@@ -495,7 +478,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             done(driving.active);
 
         } catch (err) {
-            console.error(err);
+            
             done(false);
         }
     }); // VX_WEATHER_LOCK_V1: Weather is selected before driving.
@@ -522,7 +505,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         frames = 0;
     renderer.setAnimationLoop(() => {
         const now = performance.now();
-        /* VX_FPS_ENGINE_V2: Simulation independent of render cap */ const dt = Math.min(
+         const dt = Math.min(
             (now - last) / 1000,
             0.05
         );
@@ -601,7 +584,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     new ResizeObserver(fitGame).observe(renderer.domElement);
     fitGame();
 } catch (e) {
-    console.error(e);
+    
     const st = document.getElementById("vass-status"),
         rt = document.getElementById("vass-retry");
     if (st) st.textContent = "FAILED TO INITIALIZE VELOCITYX: " + (e?.message || "Unknown error");

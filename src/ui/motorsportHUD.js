@@ -289,7 +289,6 @@ export async function installMotorsportHUD({
         shown = false,
         displaySpeed = 0,
         mapTime = 0,
-        // VX_GAMEPLAY_DEFAULTS_V1
         // Show the performance counter by default during gameplay.
         fps = true,
         mini = true,
@@ -357,7 +356,7 @@ export async function installMotorsportHUD({
         };
 
         image.onerror = () => {
-            console.error("[VelocityX] V7 Bold map failed to load.");
+            
         };
 
         image.src = route.src;

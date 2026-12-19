@@ -1,7 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { encodePose, decodePose } from "../src/multiplayer/poseCodec.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
-// VX_BOUNDED_POSE_RELAY_V1
 
 const VX_RELAY_MAX_AGE = 100;
 const VX_RELAY_RETRY_MS = 2;
@@ -145,7 +144,6 @@ function vxRelayPose(room, race, io, sender, pose, changed) {
     }
 }
 
-// VX_POSE_TOKEN_BUCKET_V1
 
 const VX_POSE_RATE = 90;
 const VX_POSE_BURST = 4;
@@ -221,7 +219,6 @@ function collide(a, b) {
     if (j < 50) return;
     return [n.map((x) => -x * j * ia), n.map((x) => x * j * ib)];
 }
-// VX_NETCODE_V4_STAGE2A
 function contactEvents(r, a, io, id, pose, now) {
     a.poses ??= new Map();
     a.hits ??= new Map();
@@ -256,7 +253,6 @@ function contactEvents(r, a, io, id, pose, now) {
             continue;
         const key = [id, other].sort().join("|");
         if (now - (a.hits.get(key) || 0) < 150) continue;
-        // VX_COLLISION_COMPENSATION_V127
 
         const speed = Math.hypot(...b.v);
 

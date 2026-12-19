@@ -20,7 +20,6 @@ export function createDrivingSystem({
     onStart,
 }) {
     let physics = null;
-    // VX_COCKPIT_WARMUP_V1
     let cockpitWarmupGeneration = 0;
 
     async function warmCockpitPrograms() {
@@ -66,13 +65,9 @@ export function createDrivingSystem({
             );
         } catch (error) {
             // Optimization only. Gameplay must remain unaffected.
-            console.warn(
-                "[VelocityX] Cockpit warm-up skipped:",
-                error
-            );
+            
         }
     }
-    // VX_HEADLIGHT_WARMUP_V2
     // Compile the exact first-use headlight state during idle time,
     // including the local SpotLights that change Three.js light programs.
     let headlightWarmupGeneration = 0;
@@ -105,7 +100,7 @@ export function createDrivingSystem({
             await activeEffects.warmHeadlights?.(renderer, scene, camera);
         } catch (error) {
             // Optimization only. Gameplay must remain unaffected.
-            console.warn("[VelocityX] Headlight shader warm-up skipped:", error);
+            
         }
     }
     let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
@@ -155,7 +150,6 @@ export function createDrivingSystem({
                 opponents.delete(id);
                 continue;
             }
-            // VX_COLLISION_COMPENSATION_V127
 
             const v = p.pose.v;
 
@@ -204,7 +198,6 @@ export function createDrivingSystem({
     let cameraMode = "chase";
     let inspectionMode = false;
 
-    // VX_ENGINE_INSPECTION_CAMERA
 
     let inspectionAnimation = null;
 
@@ -782,7 +775,6 @@ export function createDrivingSystem({
     let wasBrake = false;
     let wasHandbrake = false;
 
-    // VX_DRIFT_CONTACT_GRACE_V9
     // Keeps an existing drift alive across very short road/contact seams.
     let driftSupportGrace = 0;
     let travelled = 0;
@@ -1089,7 +1081,6 @@ export function createDrivingSystem({
     let selectedCar = VEHICLES[0].id;
     let telemetry = { speed: 0, gear: "N", distance: "0.00 km" };
     function stationary() {
-        // VX_ENGINE_INSPECTION_V2
 
         if (!body) return false;
 
@@ -1153,7 +1144,7 @@ export function createDrivingSystem({
         }
 
         if (!stationary()) {
-            console.warn("Stop the vehicle first.");
+            
 
             return;
         }
@@ -1796,11 +1787,9 @@ export function createDrivingSystem({
             cockpit = createCockpitSystem(vehicle, track);
             next = null;
 
-            // VX_HEADLIGHT_WARMUP_V1_TRIGGER
             // Shift first-use shader compilation away from the player's first L press.
             void warmHeadlightPrograms();
 
-            // VX_COCKPIT_WARMUP_V1_TRIGGER
             // Prepare first-person resources before the player's first C press.
             void warmCockpitPrograms();
 
@@ -1906,7 +1895,7 @@ export function createDrivingSystem({
         } catch (error) {
             if (next) disposeVehicle(next);
 
-            console.error(error);
+            
 
             stop();
 
@@ -2052,11 +2041,7 @@ export function createDrivingSystem({
     function physicsStep() {
         capturePreviousPhysicsState();
         if (race?.locked) {
-            /* VX_CONTINUOUS_TOUCH_V4
-   Preserve active finger and keyboard states during race locks.
-   The locked branch below already disables vehicle forces.
-   Inputs resume naturally after the lock ends.
-*/
+            
             steering = 0;
             for (let i = 0; i < 4; i++) {
                 controller.setWheelSteering(i, 0);
@@ -2112,7 +2097,6 @@ export function createDrivingSystem({
             braking = 2;
         }
 
-        // VX_ARCADE_V8 - arcade handling / drift tuning
 
         const planarSpeed = Math.hypot(velocity.x, velocity.z);
 
@@ -2150,7 +2134,6 @@ export function createDrivingSystem({
 
         const supported = grounded >= 2 && roadUp.lengthSq() > 0.01;
 
-        // VX_DRIFT_CONTACT_GRACE_V9
         //
         // Some road seams/elevation transitions can briefly report
         // fewer than two supported wheels for only a few frames.
@@ -2185,7 +2168,6 @@ export function createDrivingSystem({
         const intentionalBraking =
             brake && !handbrake && !accelerate && brakeHoldTime > DRIFT_CONFIG.brakeTapWindow;
 
-        // VX_DRIFT_THROTTLE_PRIORITY_V6
         // During an active drift, W has propulsion priority over S.
         // S can remain held as a drift-control input without applying
         // braking force while throttle is also held.
@@ -2211,7 +2193,6 @@ export function createDrivingSystem({
             canEnter &&
             (handbrakeJustPressed || handbrake || brakeTapTrigger)
         ) {
-            // VX_DRIFT_SESSION_V5
             //
             // Every drift starts as a clean independent session.
             // Previous trajectory direction and slip memory must
@@ -2234,7 +2215,6 @@ export function createDrivingSystem({
         let targetSlipFactor = 1.0; // VX_DRIFT_SESSION_V5 neutral baseline
 
         if (driftActive) {
-            // VX_CONTINUOUS_DRIFT_DIRECTION_V7
             //
             // The physical steering remains completely controlled
             // by the existing V2/V3/V4 system.
@@ -2284,7 +2264,6 @@ export function createDrivingSystem({
                 //
                 // This does NOT alter wheel steering.
 
-                // VX_LONG_DRIFT_DIRECTION_CONTROL_V11
                 //
                 // During one continuous long drift, opposite steering
                 // must be able to transfer the slide to the new side.
@@ -2343,7 +2322,6 @@ export function createDrivingSystem({
             driftDirection = 0;
             driftSide = 0;
 
-            // VX_DRIFT_SESSION_V5
             // Fully clear completed-session state.
 
             if (!driftActive) {
@@ -2356,13 +2334,11 @@ export function createDrivingSystem({
         const driftWeight = driftBlend * driftBlend * (3 - 2 * driftBlend);
         const drifting = driftActive && canContinue && driftWeight > 0.001; // VX_DRIFT_SESSION_V5
 
-        // VX_DIRECT_DRIFT_STEERING_V2
         //
         // Front-wheel steering belongs to the DRIVER.
         // The drift controller may control slip/yaw assistance,
         // but it must never lock the physical front wheels to driftSide.
 
-        // VX_HIGH_SPEED_DRIFT_CONTROL_V3
         //
         // Normal driving keeps the original speed-sensitive steering.
         // Drift mode receives separate steering authority so the driver
@@ -2374,7 +2350,6 @@ export function createDrivingSystem({
 
         const driftMaxSteer = lerp(0.36, 0.3, highSpeedDriftBlend);
 
-        // VX_CONSISTENT_DRIFT_STEERING_V4
         //
         // During an active/transitioning drift the DRIVER owns the
         // physical front-wheel direction.
@@ -2416,7 +2391,6 @@ export function createDrivingSystem({
                   ? 18
                   : 12;
 
-        // VX_ABSOLUTE_DRIFT_STEERING_CONTROL_V14
         //
         // While a drift session is active, physical front-wheel
         // direction belongs completely to the DRIVER.
@@ -2580,7 +2554,6 @@ export function createDrivingSystem({
                         1.35
                     );
 
-                    // VX_HIGH_SPEED_DRIFT_DIRECTION_AUTHORITY_V13
                     //
                     // At high speed the normal turnRate becomes smaller
                     // because it is divided by surfaceSpeed.
@@ -2672,7 +2645,6 @@ export function createDrivingSystem({
                         clamp(chassisForward.dot(desiredHeading), -1, 1)
                     );
 
-                    // VX_EXTREME_DRIFT_STEERING_PRIORITY_V12
                     //
                     // At very large drift angles the chassis can become
                     // almost opposite to the velocity/desired heading.

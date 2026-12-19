@@ -28,13 +28,10 @@ export function installNetworkRace({ scene, camera, renderer, driving, race, env
         netVel = new T.Vector3(),
         netFwd = new T.Vector3();
 
-    // VX_MULTIPLAYER_SMOOTHNESS_V3
-    let lastDiagnosticsUpdate = -Infinity;
     let clockSamples = [];
     const diagnostics = document.createElement("div");
     diagnostics.style.cssText =
         "position:fixed;left:auto;top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(5px,env(safe-area-inset-bottom));z-index:85;background:transparent;padding:2px 4px;font:600 11px Orbitron Variable, sans-serif;pointer-events:none;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;white-space:nowrap";
-    diagnostics.hidden = true;
     document.body.append(diagnostics);
     function sample(p, now, dt) {
         return sampleSnapshot(p, now, dt);
@@ -288,7 +285,6 @@ body.vx-menu-open #vx-live-standings {
         offset = 0;
         probePending = false;
         probeAt = 0;
-        diagnostics.hidden = true;
         for (const p of peers.values()) removePeer(p);
         peers.clear();
         race.endOnline();
@@ -401,7 +397,6 @@ body.vx-menu-open #vx-live-standings {
                 seen: false,
                 car: null,
                 buffer: [],
-                // VX_FINAL_MULTIPLAYER_SYNC_V1
                 // Start close to the low-latency steady-state target.
                 // Adaptive jitter buffering in networkSync.js will
                 // increase this automatically when the network needs it.
@@ -429,7 +424,7 @@ body.vx-menu-open #vx-live-standings {
                     });
                     void peer.effects.warmHeadlights?.(renderer, scene, camera);
                 })
-                .catch(console.error);
+                .catch(() => {});
         }
     });
     socket.on("race:pose:v3", (d) => {
@@ -694,48 +689,12 @@ body.vx-menu-open #vx-live-standings {
                     if (session !== probeSession) return;
                     probePending = false;
                     const rtt = performance.now() - now;
-                    ping = err ? null : Math.round(rtt);
                     if (err || !Number.isFinite(server)) return;
                     clockSamples.push({ rtt, offset: server - t0 - rtt / 2 });
                     if (clockSamples.length > 12) clockSamples.shift();
                     const best = clockSamples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));
                     offset += Math.max(-5, Math.min(5, (best.offset - offset) * 0.2));
                 });
-            }
-            if (now - lastDiagnosticsUpdate >= 250) {
-                lastDiagnosticsUpdate = now;
-                diagnostics.hidden = false;
-                diagnostics.style.color =
-                    ping === null
-                        ? "#aaaaaa"
-                        : ping <= 60
-                          ? "#4ade80"
-                          : ping <= 120
-                            ? "#facc15"
-                            : "#ff5252";
-                const activePeers = [...peers.values()].filter((p) => p.seen);
-                const avg = (key) => {
-                    const values = activePeers
-                        .map((p) => p[key])
-                        .filter((value) => Number.isFinite(value));
-                    return values.length
-                        ? values.reduce((sum, value) => sum + value, 0) / values.length
-                        : null;
-                };
-                const avgJitter = avg("jitter");
-                const avgDelay = avg("delay");
-                const avgHz = avg("hz");
-                const avgLate = avg("lateRatio");
-                const predicting = activePeers.filter(
-                    (p) => p.mode === "PREDICT" || p.mode === "HOLD"
-                ).length;
-
-                diagnostics.textContent =
-                    `${ping ?? "--"} ms | J ${avgJitter === null ? "--" : avgJitter.toFixed(1)}` +
-                    ` | B ${avgDelay === null ? "--" : Math.round(avgDelay)}` +
-                    ` | RX ${avgHz === null ? "--" : Math.round(avgHz)} Hz` +
-                    ` | LATE ${avgLate === null ? "--" : Math.round(avgLate * 100) + "%"}` +
-                    ` | PRED ${predicting}/${activePeers.length}`;
             }
             for (const [id, p] of peers) {
                 if (!p.car || !p.seen) continue;
@@ -779,7 +738,6 @@ body.vx-menu-open #vx-live-standings {
                 root.quaternion.fromArray(s.q).normalize();
                 root.visible = true;
                 updateVisual(p, null);
-                // VX_COLLISION_COMPENSATION_V127
 
                 if (age <= 300 && now - (p.respawnAt ?? -Infinity) >= 180) {
                     driving.syncOpponent(id, s, p.car.size);
@@ -806,7 +764,6 @@ body.vx-menu-open #vx-live-standings {
                         wheelContactNormal: (i) =>
                             c[i] ? { x: c[i][3], y: c[i][4], z: c[i][5] } : null,
                     };
-                    // VX_DISCRETE_EVENTS_V126
 
                     const confirmedVisualState =
                         p.state && p.state.generation === p.generation && age < 150 ? p.state : s;
@@ -841,7 +798,6 @@ body.vx-menu-open #vx-live-standings {
                 const signature = pose.flags.join(":") + ":" + pose.headlights;
                 const urgent =
                     changed || signature !== lastPoseSignature || lastImpactId !== lastPoseImpact;
-                // VX_FINAL_MULTIPLAYER_SYNC_V1
                 //
                 // Racing motion is latency-sensitive. Keep the pose source
                 // cadence stable so the receiver gets evenly-spaced samples

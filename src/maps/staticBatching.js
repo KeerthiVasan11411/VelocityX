@@ -158,7 +158,7 @@ export function optimizeStaticMap(root, scene) {
         } catch (error) {
             if (merged) merged.dispose();
 
-            console.warn("Pacific static batch skipped:", error);
+            
         } finally {
             for (const geometry of geometries) {
                 geometry.dispose();

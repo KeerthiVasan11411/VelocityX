@@ -158,13 +158,11 @@ export function installShowroom(host, onSelect) {
             orbitResume = performance.now() + 3500;
         });
     }
-    // VX_SHOWROOM_VEHICLE_CACHE_V1
     // Keep showroom vehicles alive after their first load.
     // Returning to an already-viewed vehicle is therefore instant and
     // does not repeat GLB parsing, texture upload and geometry setup.
     const vehicleCache = new Map();
 
-    // VX_SHOWROOM_IDLE_PRELOAD_V1
     // Prepare remaining showroom vehicles progressively after the
     // first visible vehicle is ready. Only one GLB is prepared at a
     // time to avoid competing with the active showroom render loop.
@@ -228,7 +226,6 @@ export function installShowroom(host, onSelect) {
               ]
             : [];
 
-        // VX_SHOWROOM_PRIORITY_PRELOAD_V2
         // The user's most likely next choices are prepared immediately.
         // Run both downloads together so Next/Previous do not wait behind
         // unrelated cars in the nine-vehicle preload queue.
@@ -250,11 +247,7 @@ export function installShowroom(host, onSelect) {
             } catch (error) {
                 // Background preparation is optional.
                 // Normal on-demand loading remains available.
-                console.warn(
-                    "[VelocityX] Showroom preload skipped:",
-                    id,
-                    error
-                );
+                
             }
 
             // Prevent consecutive GLB preparation tasks from monopolizing

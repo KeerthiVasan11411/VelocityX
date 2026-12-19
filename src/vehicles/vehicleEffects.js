@@ -603,9 +603,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
         position.z += 0.12;
 
-        // VX_HEADLIGHT_ILLUMINATION_V8
 
-        // VX_HEADLIGHT_PERFORMANCE_V2
         //
         // Only the locally driven car needs real world illumination.
         // Remote cars retain the same visible LED and volumetric beam but
@@ -653,7 +651,6 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
     beams.visible = true;
 
-    // VX_HEADLIGHT_INSTANT_V1
     // Keep the hierarchy active and toggle its actual light
     // components directly for immediate visual response.
     for (const child of beams.children) {

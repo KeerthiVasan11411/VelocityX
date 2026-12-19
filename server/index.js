@@ -84,7 +84,7 @@ app.get("/health", (req, res) => {
 });
 
 io.on("connection", (socket) => {
-    console.log("CONNECTED:", socket.id);
+    
 
     socket.on("room:create", (data, ack) => {
         if (typeof ack !== "function") return;
@@ -151,7 +151,7 @@ io.on("connection", (socket) => {
 
         broadcastRoom(room);
 
-        console.log("ROOM CREATED:", code);
+        
     });
 
     socket.on("room:join", (data, ack) => {
@@ -364,18 +364,18 @@ io.on("connection", (socket) => {
     socket.on("disconnect", () => {
         leaveRoom(socket);
 
-        console.log("DISCONNECTED:", socket.id);
+        
     });
 });
 
 app.use(express.static(fileURLToPath(new URL("../dist/", import.meta.url))));
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-    console.log("==============================");
-    console.log("VELOCITYX MULTIPLAYER SERVER");
-    console.log("Status: ONLINE");
-    console.log("Port:", PORT);
-    console.log("Maximum players per room:", MAX_PLAYERS);
-    console.log("Supported laps: 1-5");
-    console.log("==============================");
+    
+    
+    
+    
+    
+    
+    
 });

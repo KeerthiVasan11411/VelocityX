@@ -91,7 +91,6 @@ export function createCockpitSystem(vehicle, track) {
         }
     }
 
-    // VX_VASS_COCKPIT_SHADER_V3
 
     const displays = [];
     const animationTime = { value: 0 };
@@ -583,7 +582,6 @@ export function createCockpitSystem(vehicle, track) {
         }
     }
 
-    // VX_COCKPIT_WARMUP_V1
     // Prepare the cockpit-only material variants once before the
     // player requests first person. No camera mode is changed.
     async function warmup(renderer, scene, camera) {

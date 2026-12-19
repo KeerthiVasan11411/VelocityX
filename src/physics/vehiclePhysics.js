@@ -10,7 +10,6 @@ async function loadRapier() {
     return rapierPromise;
 }
 
-// VX_PARALLEL_PHYSICS_PRELOAD_V1
 // Starts downloading/parsing Rapier without creating a physics world.
 export function preloadRapier() {
     return loadRapier();
@@ -185,7 +184,7 @@ export async function createPhysicsWorld(scene) {
                         (F.MERGE_DUPLICATE_VERTICES ?? 0) |
                         (F.DELETE_DEGENERATE_TRIANGLES ?? 0);
                 } else {
-                    console.warn("Road edge correction unavailable");
+                    
                 }
             }
 
