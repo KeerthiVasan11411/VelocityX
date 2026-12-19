@@ -983,6 +983,42 @@ export function installLobby() {
 
     let worldLoadPercent = 0;
 
+    // VX_MULTIPLAYER_ROOM_WORLD_LOAD_V1
+    // Entering the Multiplayer tab remains UI-only.
+    // The gameplay world is requested only after this client actually
+    // belongs to a multiplayer room.
+    let multiplayerWorldLoadRequested = false;
+
+    function ensureMultiplayerWorldReady() {
+        if (
+            worldReady ||
+            multiplayerWorldLoadRequested ||
+            !room ||
+            !room.players?.some((player) => player.id === socket.id)
+        ) {
+            return;
+        }
+
+        multiplayerWorldLoadRequested = true;
+        worldLoadPercent = 0;
+
+        console.info(
+            "[VX MULTI WORLD] requesting gameplay world:",
+            currentMap()
+        );
+
+        window.dispatchEvent(
+            new CustomEvent("vx:load-world", {
+                detail: {
+                    mode: "multiplayer",
+                    map: currentMap(),
+                },
+            })
+        );
+
+        render();
+    }
+
     window.addEventListener("vx:asset-progress", (event) => {
         if (worldReady) return;
 
@@ -999,6 +1035,14 @@ export function installLobby() {
     });
     window.addEventListener("vx:world-ready", () => {
         worldReady = true;
+        multiplayerWorldLoadRequested = false;
+
+        if (room) {
+            console.info(
+                "[VX MULTI WORLD] gameplay world ready:",
+                currentMap()
+            );
+        }
 
         // VX_LAZY_FREE_RESUME_V1
         // Garage-first Free Ride can request the gameplay world without
@@ -1485,7 +1529,13 @@ export function installLobby() {
 
     socket.on("room:update", (data) => {
         if (!data.players.some((p) => p.id === socket.id)) return;
+
         room = data;
+
+        // VX_MULTIPLAYER_ROOM_WORLD_LOAD_V1
+        // Room membership, not tab navigation, owns multiplayer world loading.
+        ensureMultiplayerWorldReady();
+
         render();
     });
 
