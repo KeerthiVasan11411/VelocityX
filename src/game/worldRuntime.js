@@ -15,7 +15,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
     PACIFIC_RUSH,
     installMapPicker,
-} from "../maps/pacificRush/pacificRush.js"; // VX_PACIFIC_RUSH_V1
+} from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
 installMapPicker();
 let performanceText = "";
@@ -481,7 +481,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             
             done(false);
         }
-    }); // VX_WEATHER_LOCK_V1: Weather is selected before driving.
+    });
 
     const audio = createAudioEngine();
     const motorsportHUD = await installMotorsportHUD({
