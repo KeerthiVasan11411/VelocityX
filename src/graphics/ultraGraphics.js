@@ -29,12 +29,6 @@ export function createUltraGraphics(renderer) {
             return;
         }
 
-        // Never blur cockpit glass or interior.
-        if (state?.interior) {
-            uniforms.uMotionBlur.value = 0;
-            return;
-        }
-
         const root = state?.protectionRoot;
 
         if (!root || !root.visible) {
@@ -217,7 +211,28 @@ export function createUltraGraphics(renderer) {
 
     const screenCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const geometry = new THREE.PlaneGeometry(2, 2);
+    // The motion shader never changes the central 24% of the frame.
+    // Render only the two peripheral strips instead of rasterizing a full-screen
+    // quad and discarding those guaranteed-no-op fragments.
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute([
+            -1, -1, 0, -0.24, -1, 0, -1, 1, 0,
+            -0.24, -1, 0, -0.24, 1, 0, -1, 1, 0,
+            0.24, -1, 0, 1, -1, 0, 0.24, 1, 0,
+            1, -1, 0, 1, 1, 0, 0.24, 1, 0,
+        ], 3)
+    );
+    geometry.setAttribute(
+        "uv",
+        new THREE.Float32BufferAttribute([
+            0, 0, 0.38, 0, 0, 1,
+            0.38, 0, 0.38, 1, 0, 1,
+            0.62, 0, 1, 0, 0.62, 1,
+            1, 0, 1, 1, 0.62, 1,
+        ], 2)
+    );
 
     const material = new THREE.ShaderMaterial({
         uniforms: {
@@ -297,11 +312,6 @@ export function createUltraGraphics(renderer) {
 
                 vec2 radial =
                     vUv - vec2(0.5, 0.52);
-
-                // Skip unaffected central pixels.
-                if (abs(radial.x) <= 0.12) {
-                    discard;
-                }
 
                 // Skip unaffected lower cockpit pixels.
                 if (
@@ -579,8 +589,9 @@ export function createUltraGraphics(renderer) {
             scene.background = null;
 
             // Hide environment renderables temporarily.
-            // Keep scene lighting and vehicle hierarchy.
-
+            // Keep scene lighting and vehicle hierarchy. This traversal remains
+            // live because multiplayer vehicles/effects can join or leave at
+            // any time during the same driving generation.
             scene.traverseVisible((object) => {
                 if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
                     return;
@@ -589,10 +600,7 @@ export function createUltraGraphics(renderer) {
                 let parent = object;
 
                 while (parent) {
-                    if (parent === root) {
-                        return;
-                    }
-
+                    if (parent === root) return;
                     parent = parent.parent;
                 }
 
