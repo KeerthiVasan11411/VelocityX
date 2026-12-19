@@ -397,6 +397,8 @@ VelocityX/
 │
 ├── server/
 │   ├── index.js
+│   ├── originPolicy.js
+│   ├── roomState.js
 │   └── raceEvents.js
 │
 ├── src/
@@ -412,7 +414,8 @@ VelocityX/
 │   │   └── environmentManager.js
 │   │
 │   ├── game/
-│   │   └── main.js
+│   │   ├── main.js
+│   │   └── worldRuntime.js
 │   │
 │   ├── graphics/
 │   │   └── ultraGraphics.js
@@ -448,11 +451,15 @@ VelocityX/
 │   │
 │   ├── styles/
 │   │   ├── lobby.css
+│   │   ├── lobbyRuntime.css
 │   │   ├── mobile.css
 │   │   └── typography.css
 │   │
 │   ├── ui/
-│   │   └── motorsportHUD.js
+│   │   ├── fullscreenController.js
+│   │   ├── motorsportHUD.js
+│   │   ├── roomPlayerList.js
+│   │   └── weatherDialog.js
 │   │
 │   └── vehicles/
 │       ├── bodyCollision.js
