@@ -713,7 +713,29 @@ body.vx-menu-open #vx-live-standings {
                           : ping <= 120
                             ? "#facc15"
                             : "#ff5252";
-                diagnostics.textContent = `${ping ?? "--"} ms`;
+                const activePeers = [...peers.values()].filter((p) => p.seen);
+                const avg = (key) => {
+                    const values = activePeers
+                        .map((p) => p[key])
+                        .filter((value) => Number.isFinite(value));
+                    return values.length
+                        ? values.reduce((sum, value) => sum + value, 0) / values.length
+                        : null;
+                };
+                const avgJitter = avg("jitter");
+                const avgDelay = avg("delay");
+                const avgHz = avg("hz");
+                const avgLate = avg("lateRatio");
+                const predicting = activePeers.filter(
+                    (p) => p.mode === "PREDICT" || p.mode === "HOLD"
+                ).length;
+
+                diagnostics.textContent =
+                    `${ping ?? "--"} ms | J ${avgJitter === null ? "--" : avgJitter.toFixed(1)}` +
+                    ` | B ${avgDelay === null ? "--" : Math.round(avgDelay)}` +
+                    ` | RX ${avgHz === null ? "--" : Math.round(avgHz)} Hz` +
+                    ` | LATE ${avgLate === null ? "--" : Math.round(avgLate * 100) + "%"}` +
+                    ` | PRED ${predicting}/${activePeers.length}`;
             }
             for (const [id, p] of peers) {
                 if (!p.car || !p.seen) continue;
@@ -738,6 +760,18 @@ body.vx-menu-open #vx-live-standings {
                 // It is used only as a bounded smoothing reserve; packet
                 // arrival jitter remains the main interpolation signal.
                 p.networkRtt = ping;
+
+                // Near-car synchronization prioritizes authoritative accuracy.
+                const localPose = driving.snapshot;
+                p.collisionDistance =
+                    localPose?.p && p.state?.p
+                        ? Math.hypot(
+                              localPose.p[0] - p.state.p[0],
+                              localPose.p[1] - p.state.p[1],
+                              localPose.p[2] - p.state.p[2]
+                          )
+                        : Infinity;
+
                 const sampled = sample(p, now, dt);
                 if (!sampled) continue;
                 const s = reconcilePose(p, sampled, dt);
