@@ -68,9 +68,21 @@ try {
     };
 
     let renderQuality = "High";
+    let motionBlurQuality = "Off";
 
+    // Graphics are pre-match settings. Read them before renderer setup so the
+    // match starts directly at the selected resolution and blur quality.
+    try {
+        const savedGraphics = JSON.parse(localStorage.getItem("vx-hud-settings") || "{}");
 
-    let motionBlurQuality = "High";
+        if (["Low", "Medium", "High", "Ultra"].includes(savedGraphics.quality)) {
+            renderQuality = savedGraphics.quality;
+        }
+
+        if (["Off", "Low", "Medium", "High", "Ultra"].includes(savedGraphics.motionBlurQuality)) {
+            motionBlurQuality = savedGraphics.motionBlurQuality;
+        }
+    } catch {}
 
     function setMotionBlurQuality(quality) {
         if (["Off", "Low", "Medium", "High", "Ultra"].includes(quality)) {
