@@ -220,12 +220,27 @@ export function installShowroom(host, onSelect) {
 
         preloadStarted = true;
 
-        // Let the first visible vehicle and lobby settle first.
-        await new Promise((resolve) => setTimeout(resolve, 900));
+        const activeIndex = VEHICLES.findIndex((vehicle) => vehicle.id === activeId);
+        const adjacent = activeIndex >= 0
+            ? [
+                  VEHICLES[(activeIndex + 1) % VEHICLES.length].id,
+                  VEHICLES[(activeIndex - 1 + VEHICLES.length) % VEHICLES.length].id,
+              ]
+            : [];
 
+        // VX_SHOWROOM_PRIORITY_PRELOAD_V2
+        // The user's most likely next choices are prepared immediately.
+        // Run both downloads together so Next/Previous do not wait behind
+        // unrelated cars in the nine-vehicle preload queue.
+        await Promise.allSettled(
+            adjacent.map((id) => getCachedVehicle(id))
+        );
+
+        // Warm the rest progressively after the adjacent cars are ready.
+        const priority = new Set([activeId, ...adjacent]);
         const queue = VEHICLES
             .map((vehicle) => vehicle.id)
-            .filter((id) => id !== activeId);
+            .filter((id) => !priority.has(id));
 
         for (const id of queue) {
             await waitForShowroomIdle();
