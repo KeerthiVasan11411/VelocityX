@@ -75,6 +75,7 @@ try {
     function setMotionBlurQuality(quality) {
         if (["Off", "Low", "Medium", "High", "Ultra"].includes(quality)) {
             motionBlurQuality = quality;
+            ultraGraphicsRef?.setMotionBlurQuality?.(quality);
         }
     }
 
@@ -93,6 +94,7 @@ try {
     } catch {}
     let fpsLimit = 0;
     let environmentRef = null;
+    let ultraGraphicsRef = null;
 
     function applyRenderQuality(width = innerWidth, height = innerHeight) {
         const ultra = renderQuality === "Ultra";
@@ -111,6 +113,17 @@ try {
         if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) {
             renderer.setPixelRatio(ratio);
             environmentRef?.setPixelRatio?.(ratio);
+
+            // setPixelRatio changes the drawing-buffer dimensions. Synchronize
+            // them now and rebuild blur capture storage outside the live frame.
+            const rect = renderer.domElement.getBoundingClientRect();
+            renderer.setSize(
+                Math.max(1, Math.round(rect.width || width)),
+                Math.max(1, Math.round(rect.height || height)),
+                false
+            );
+
+            ultraGraphicsRef?.handleResolutionChange?.();
         }
     }
 
@@ -135,6 +148,8 @@ try {
     renderer.outputColorSpace = T.SRGBColorSpace;
 
     const ultraGraphics = createUltraGraphics(renderer, false);
+    ultraGraphicsRef = ultraGraphics;
+    ultraGraphics.setMotionBlurQuality?.(motionBlurQuality);
     document.body.appendChild(renderer.domElement);
     renderer.domElement.style.filter = "contrast(1.15) saturate(1.12)";
 
