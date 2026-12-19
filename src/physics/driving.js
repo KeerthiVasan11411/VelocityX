@@ -72,47 +72,22 @@ export function createDrivingSystem({
             );
         }
     }
-    // VX_HEADLIGHT_WARMUP_V1
-    // Prepare first-use headlight GPU programs without visibly
-    // switching the player's headlights on.
+    // VX_HEADLIGHT_WARMUP_V2
+    // Compile the exact first-use headlight state during idle time,
+    // including the local SpotLights that change Three.js light programs.
     let headlightWarmupGeneration = 0;
 
     async function warmHeadlightPrograms() {
         if (!renderer || !scene || !camera || !effects || !vehicle) return;
 
         const generation = ++headlightWarmupGeneration;
+        const activeEffects = effects;
         const vehicleRoot = vehicle.root;
 
-        if (!vehicleRoot) return;
-
-        const warmupObjects = [];
-
-        vehicleRoot.traverse((object) => {
-            if (
-                object.name === "VelocityX Front LED Glow" ||
-                object.name?.startsWith("VelocityX Volumetric Headlight")
-            ) {
-                warmupObjects.push({
-                    object,
-                    visible: object.visible,
-                });
-            }
-        });
-
-        if (!warmupObjects.length) return;
-
         try {
-            // Let normal vehicle startup settle before asking the GPU
-            // to compile the currently hidden headlight materials.
             await new Promise((resolve) => {
                 if ("requestIdleCallback" in window) {
-                    window.requestIdleCallback(
-                        () => resolve(),
-                        {
-                            timeout: 700,
-                        }
-                    );
-
+                    window.requestIdleCallback(() => resolve(), { timeout: 700 });
                     return;
                 }
 
@@ -121,34 +96,16 @@ export function createDrivingSystem({
 
             if (
                 generation !== headlightWarmupGeneration ||
-                !effects ||
-                !vehicle ||
-                vehicle.root !== vehicleRoot
+                effects !== activeEffects ||
+                vehicle?.root !== vehicleRoot
             ) {
                 return;
             }
 
-            // SpotLights remain OFF. Only the hidden meshes are exposed
-            // to Three.js's shader compiler.
-            for (const entry of warmupObjects) {
-                entry.object.visible = true;
-            }
-
-            if (typeof renderer.compileAsync === "function") {
-                await renderer.compileAsync(scene, camera);
-            } else if (typeof renderer.compile === "function") {
-                renderer.compile(scene, camera);
-            }
+            await activeEffects.warmHeadlights?.(renderer, scene, camera);
         } catch (error) {
-            // Warm-up is optional and must never block gameplay.
-            console.warn(
-                "[VelocityX] Headlight shader warm-up skipped:",
-                error
-            );
-        } finally {
-            for (const entry of warmupObjects) {
-                entry.object.visible = entry.visible;
-            }
+            // Optimization only. Gameplay must remain unaffected.
+            console.warn("[VelocityX] Headlight shader warm-up skipped:", error);
         }
     }
     let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
