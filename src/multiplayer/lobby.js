@@ -74,6 +74,13 @@ export function installLobby() {
             <span>PACIFIC RUSH</span>
         </button>
     </div>
+</div><div id="vx-graphics-control">
+    <button id="vx-graphics-button" type="button" aria-haspopup="true" aria-expanded="false">GRAPHICS</button>
+    <div id="vx-graphics-menu" hidden>
+        <label>RENDER RESOLUTION<select id="vx-lobby-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
+        <label>MOTION BLUR<select id="vx-lobby-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
+        <small>Applied when the match starts</small>
+    </div>
 </div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
         <div id="vx-entry"><small>01 / DRIVER IDENTITY</small><h2>GET ON GRID</h2><label>CALL SIGN<input id="vx-callsign" placeholder="Your racing alias" maxlength="16" autocomplete="off"></label><button id="vx-create">CREATE ROOM</button><label>ROOM CODE<input id="vx-code" placeholder="Six character code" maxlength="6" autocomplete="off"></label><button id="vx-join">JOIN ROOM</button></div>
@@ -248,6 +255,61 @@ export function installLobby() {
 
     const mapButton = $("vx-map-button");
     const mapMenu = $("vx-map-menu");
+    const graphicsButton = $("vx-graphics-button");
+    const graphicsMenu = $("vx-graphics-menu");
+    const lobbyQuality = $("vx-lobby-quality");
+    const lobbyMotionBlur = $("vx-lobby-motion-blur");
+
+    function readGraphicsSettings() {
+        try {
+            const saved = JSON.parse(localStorage.getItem("vx-hud-settings") || "{}");
+            return {
+                quality: ["Low", "Medium", "High", "Ultra"].includes(saved.quality) ? saved.quality : "High",
+                motionBlurQuality: ["Off", "Low", "Medium", "High", "Ultra"].includes(saved.motionBlurQuality)
+                    ? saved.motionBlurQuality
+                    : "Off",
+            };
+        } catch {
+            return { quality: "High", motionBlurQuality: "Off" };
+        }
+    }
+
+    function saveGraphicsSettings() {
+        try {
+            const saved = JSON.parse(localStorage.getItem("vx-hud-settings") || "{}");
+            saved.quality = lobbyQuality.value;
+            saved.motionBlurQuality = lobbyMotionBlur.value;
+            localStorage.setItem("vx-hud-settings", JSON.stringify(saved));
+        } catch {}
+    }
+
+    function syncGraphicsMenu() {
+        const saved = readGraphicsSettings();
+        lobbyQuality.value = saved.quality;
+        lobbyMotionBlur.value = saved.motionBlurQuality;
+    }
+
+    function closeGraphicsMenu() {
+        graphicsMenu.hidden = true;
+        graphicsButton.setAttribute("aria-expanded", "false");
+    }
+
+    graphicsButton.onclick = (event) => {
+        event.stopPropagation();
+        closeMapMenu();
+        const opening = graphicsMenu.hidden;
+        if (opening) {
+            syncGraphicsMenu();
+            graphicsMenu.hidden = false;
+            graphicsButton.setAttribute("aria-expanded", "true");
+        } else {
+            closeGraphicsMenu();
+        }
+    };
+
+    lobbyQuality.onchange = saveGraphicsSettings;
+    lobbyMotionBlur.onchange = saveGraphicsSettings;
+    syncGraphicsMenu();
 
     function closeMapMenu() {
         mapMenu.hidden = true;
@@ -303,9 +365,8 @@ export function installLobby() {
     };
 
     document.addEventListener("click", (event) => {
-        if (!event.target.closest("#vx-map-control")) {
-            closeMapMenu();
-        }
+        if (!event.target.closest("#vx-map-control")) closeMapMenu();
+        if (!event.target.closest("#vx-graphics-control")) closeGraphicsMenu();
     });
 
     document.addEventListener("keydown", (event) => {
