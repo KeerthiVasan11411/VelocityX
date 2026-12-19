@@ -714,23 +714,11 @@ export async function installMotorsportHUD({
                 ]);
         if (name === "settings") {
             content.innerHTML =
-                `<h1>SETTINGS</h1><label>Render resolution<select id="vx-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>Motion Blur<select id="vx-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
+                `<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
                 buttons([["main", "BACK"]]);
             for (const k of ["master", "engine", "effects"])
                 $("vx-audio-" + k).oninput = (e) =>
                     audio.setVolume(k, Number(e.target.value) / 100);
-            $("vx-quality").value = quality;
-            $("vx-quality").onchange = (e) => {
-                quality = e.target.value;
-                setRenderQuality(quality);
-                saveHudSettings();
-            };
-            $("vx-motion-blur").value = motionBlurQuality;
-            $("vx-motion-blur").onchange = (e) => {
-                motionBlurQuality = e.target.value;
-                setMotionBlurQuality?.(motionBlurQuality);
-                saveHudSettings();
-            };
             $("vx-fps-limit").value = String(fpsLimit);
             $("vx-fps-limit").onchange = (e) => {
                 fpsLimit = Number(e.target.value) || 0;
