@@ -468,7 +468,14 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     });
 
     overview();
-    const net = installNetworkRace({ scene, driving, race, environment });
+    const net = installNetworkRace({
+        scene,
+        camera,
+        renderer,
+        driving,
+        race,
+        environment,
+    });
     window.addEventListener("vx:lobby-open", () => {
         if (!race.online) overview();
     });

@@ -112,15 +112,26 @@ export function receiveSnapshot(p, d, now) {
             burstJitter * 1.2
         );
 
+        // VX_PUBLIC_NETWORK_SMOOTHING_V1
+        //
+        // A LAN can safely run close to the source cadence. Public hosting
+        // needs a little more reserve when RTT rises, otherwise normal WAN
+        // arrival variance repeatedly pushes playback into prediction and
+        // visible reconciliation. RTT only adds a bounded reserve; jitter
+        // remains the primary driver so clean LAN play stays low-latency.
+        const networkRtt = Number.isFinite(p.networkRtt) ? p.networkRtt : 0;
+        const wanReserve = clamp((networkRtt - 45) * 0.22, 0, 38);
+
         const stableBaseDelay = Math.max(
             24,
-            sourceInterval * 1.35
+            sourceInterval * 1.35,
+            24 + wanReserve
         );
 
         const desiredDelay = clamp(
             stableBaseDelay + networkVariation,
             24,
-            150
+            180
         );
 
         // React quickly to packet instability, but recover gradually
@@ -399,8 +410,14 @@ export function sampleSnapshot(p, now, dt) {
 
         const sourceInterval = p.sourceInterval || 16.67;
 
+        const networkRtt = Number.isFinite(p.networkRtt) ? p.networkRtt : 0;
+
         const networkStress = clamp(
-            Math.max(jitter / 25, (snapshotAge - sourceInterval * 2) / 100),
+            Math.max(
+                jitter / 25,
+                (snapshotAge - sourceInterval * 2) / 100,
+                (networkRtt - 55) / 140
+            ),
             0,
             1
         );
@@ -702,7 +719,22 @@ export function reconcilePose(p, pose, dt) {
 
         const stationaryRecovery = speed < 0.3 ? 3 : 0;
 
-        const positionRate = clamp(basePositionRate + urgency * 4 + stationaryRecovery, 8, 25);
+        const networkRtt = Number.isFinite(p.networkRtt) ? p.networkRtt : 0;
+        const reconciliationStress = clamp(
+            Math.max((p.jitter || 0) / 28, (networkRtt - 55) / 150),
+            0,
+            1
+        );
+
+        // On public networks, spread non-critical authoritative corrections
+        // over more render frames. Large errors still converge quickly and
+        // teleports continue to use the hard-reset path above.
+        const positionRate = clamp(
+            (basePositionRate + urgency * 4 + stationaryRecovery) *
+                (1 - reconciliationStress * 0.38),
+            6,
+            25
+        );
 
         p.correction.multiplyScalar(Math.exp(-positionRate * step));
 
@@ -710,7 +742,9 @@ export function reconcilePose(p, pose, dt) {
         // twitch when the remote car is cornering.
         const angularError = 2 * Math.acos(clamp(Math.abs(p.rotationCorrection.w), 0, 1));
 
-        const rotationRate = 14 + clamp(angularError / (Math.PI / 6), 0, 1) * 6;
+        const rotationRate =
+            (14 + clamp(angularError / (Math.PI / 6), 0, 1) * 6) *
+            (1 - reconciliationStress * 0.32);
 
         const rotationBlend = 1 - Math.exp(-rotationRate * step);
 
