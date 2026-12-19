@@ -1002,21 +1002,57 @@ export function installLobby() {
         multiplayerWorldLoadRequested = true;
         worldLoadPercent = 0;
 
-        console.info(
-            "[VX MULTI WORLD] requesting gameplay world:",
-            currentMap()
-        );
-
-        window.dispatchEvent(
-            new CustomEvent("vx:load-world", {
-                detail: {
-                    mode: "multiplayer",
-                    map: currentMap(),
-                },
-            })
-        );
-
+        // VX_MULTIPLAYER_SMOOTH_ROOM_LOAD_V2
+        //
+        // Let the newly-created/joined lobby paint before starting the
+        // expensive gameplay-world initialization. The actual world,
+        // graphics, physics and map setup remain unchanged.
         render();
+
+        const startMultiplayerWorldLoad = () => {
+            if (worldReady) {
+                multiplayerWorldLoadRequested = false;
+                return;
+            }
+
+            if (
+                !room ||
+                !room.players?.some((player) => player.id === socket.id)
+            ) {
+                multiplayerWorldLoadRequested = false;
+                return;
+            }
+
+            console.info(
+                "[VX MULTI WORLD] requesting gameplay world:",
+                currentMap()
+            );
+
+            window.dispatchEvent(
+                new CustomEvent("vx:load-world", {
+                    detail: {
+                        mode: "multiplayer",
+                        map: currentMap(),
+                    },
+                })
+            );
+        };
+
+        // Two frames guarantee the room UI reaches the screen first.
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if ("requestIdleCallback" in window) {
+                    window.requestIdleCallback(
+                        startMultiplayerWorldLoad,
+                        { timeout: 250 }
+                    );
+
+                    return;
+                }
+
+                setTimeout(startMultiplayerWorldLoad, 0);
+            });
+        });
     }
 
     window.addEventListener("vx:asset-progress", (event) => {
