@@ -234,6 +234,11 @@ export function installShowroom(host, onSelect) {
             adjacent.map((id) => getCachedVehicle(id))
         );
 
+        // The visible car and both likely next choices are now warm. Allow
+        // the selected map parser to use the next idle slice before we spend
+        // time preparing the lower-priority showroom cars.
+        window.dispatchEvent(new Event("vx:showroom-priority-ready"));
+
         // Warm the rest progressively after the adjacent cars are ready.
         const priority = new Set([activeId, ...adjacent]);
         const queue = VEHICLES
