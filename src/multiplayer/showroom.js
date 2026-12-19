@@ -215,6 +215,7 @@ export function installShowroom(host, onSelect) {
 
     async function preloadRemainingVehicles(activeId) {
         if (preloadStarted) return;
+        if (sessionStorage.getItem("vx-gameplay-transition-v4")) return;
 
         preloadStarted = true;
 
