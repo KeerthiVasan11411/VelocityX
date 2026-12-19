@@ -315,6 +315,12 @@ function compensateTrajectory(p, pose, now, dt) {
 
     confidence *= clamp(1 - acceleration.length() / 30, 0.35, 1);
 
+    // VX_COLLISION_AWARE_SYNC_V2
+    // Close racing favors authoritative accuracy over trajectory lead.
+    // Far-away peers can use the full visual compensation budget.
+    const collisionDistance = Number.isFinite(p.collisionDistance) ? p.collisionDistance : Infinity;
+    confidence *= clamp((collisionDistance - 2.5) / 7.5, 0.12, 1);
+
     if (braking) confidence *= 0.35;
 
     if (handbrake || !grounded || !p.motion || p.mode !== "INTERP") {
@@ -765,11 +771,16 @@ export function reconcilePose(p, pose, dt) {
         // On public networks, spread non-critical authoritative corrections
         // over more render frames. Large errors still converge quickly and
         // teleports continue to use the hard-reset path above.
+        const collisionDistance = Number.isFinite(p.collisionDistance)
+            ? p.collisionDistance
+            : Infinity;
+        const collisionUrgency = clamp((8 - collisionDistance) / 6, 0, 1) * 5;
+
         const positionRate = clamp(
-            (basePositionRate + urgency * 4 + stationaryRecovery) *
+            (basePositionRate + urgency * 4 + stationaryRecovery + collisionUrgency) *
                 (1 - reconciliationStress * 0.38),
             6,
-            25
+            27
         );
 
         p.correction.multiplyScalar(Math.exp(-positionRate * step));
