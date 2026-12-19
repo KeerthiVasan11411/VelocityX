@@ -218,13 +218,11 @@ export function createDrivingSystem({
 
         lookAhead: 5.0,
 
-        pitchResponse: 5.2,
+        pitchResponse: 3.0,
 
-        heightResponse: 6.5,
+        maximumPitch: THREE.MathUtils.degToRad(30),
 
-        maximumPitch: THREE.MathUtils.degToRad(34),
-
-        slopeInfluence: 0.94,
+        slopeInfluence: 0.85,
 
         minimumRoadClearance: 1.5,
 
@@ -395,21 +393,17 @@ export function createDrivingSystem({
 
             const heightError = p.y - chase.y;
 
-            // Smooth road-elevation spring. Large hill/crest errors catch up
-            // faster, while small suspension movement remains filtered.
-            const elevationUrgency = THREE.MathUtils.smoothstep(
-                Math.abs(heightError),
-                0.15,
-                2.5
+            const heightRate = 4 + Math.min(Math.abs(heightError) * 2, 8);
+
+            chase.y += heightError * (1 - Math.exp(-heightRate * frameTime));
+
+            chase.y = THREE.MathUtils.clamp(
+                chase.y,
+
+                p.y - 0.45,
+
+                p.y + 0.45
             );
-
-            const heightRate =
-                CHASE_CONFIG.heightResponse +
-                elevationUrgency * 5.5;
-
-            chase.y +=
-                heightError *
-                (1 - Math.exp(-heightRate * frameTime));
 
             chase.pitch +=
                 (desiredPitch - chase.pitch) *
@@ -444,7 +438,7 @@ export function createDrivingSystem({
         // Keep the camera attached to the interpolated
         // vehicle position without excessive vertical lag.
 
-        const stableHeight = chase.y;
+        const stableHeight = THREE.MathUtils.clamp(chase.y, p.y - 0.35, p.y + 0.35);
 
         chasePosition.set(p.x, stableHeight + verticalOffset, p.z);
 
@@ -464,6 +458,15 @@ export function createDrivingSystem({
             );
         }
 
+        // Initial road-relative viewing target.
+
+        const targetForward = CHASE_CONFIG.lookAhead * cosPitch - targetHeight * sinPitch;
+
+        const targetVertical = targetHeight * cosPitch + CHASE_CONFIG.lookAhead * sinPitch;
+
+        chaseTarget.set(p.x, stableHeight + targetVertical, p.z);
+
+        chaseTarget.addScaledVector(chaseForward, targetForward);
         // ====================================================
         // ENVIRONMENT CAMERA COLLISION
         // ====================================================
@@ -541,42 +544,69 @@ export function createDrivingSystem({
             }
         }
 
-
         // ====================================================
-        // SINGLE ROAD-RELATIVE VIEW BASIS
         // ====================================================
 
-        // Position and target share one filtered road pitch. This avoids
-        // applying slope once to camera placement and again through a
-        // world-space framing correction.
-        const viewPitch = THREE.MathUtils.clamp(
-            roadPitch,
-            THREE.MathUtils.degToRad(-28),
-            THREE.MathUtils.degToRad(28)
+        // Use a stable reference point on the vehicle.
+
+        const focusHeight = size.y * 0.55;
+
+        const focusY = p.y + focusHeight;
+
+        // Determine the approved flat-road framing angle.
+
+        const baseFocusAngle = Math.atan2(
+            focusHeight - cameraHeight,
+
+            distance
         );
 
-        const viewCos = Math.cos(viewPitch);
-        const viewSin = Math.sin(viewPitch);
+        const baseViewAngle = Math.atan2(
+            targetHeight - cameraHeight,
 
-        const viewDistance = distance + CHASE_CONFIG.lookAhead;
-        const baseVerticalDelta = targetHeight - cameraHeight;
+            distance + CHASE_CONFIG.lookAhead
+        );
 
-        const targetForward =
-            viewDistance * viewCos -
-            baseVerticalDelta * viewSin;
+        const framingAngle = baseViewAngle - baseFocusAngle;
 
-        const targetVertical =
-            baseVerticalDelta * viewCos +
-            viewDistance * viewSin;
+        // Recalculate framing using the final camera
+        // position after environment collision handling.
+
+        const horizontalDistance = Math.max(
+            0.1,
+
+            Math.hypot(
+                p.x - chasePosition.x,
+
+                p.z - chasePosition.z
+            )
+        );
+
+        const actualFocusAngle = Math.atan2(
+            focusY - chasePosition.y,
+
+            horizontalDistance
+        );
+
+        const viewAngle = THREE.MathUtils.clamp(
+            actualFocusAngle + framingAngle,
+
+            THREE.MathUtils.degToRad(-65),
+
+            THREE.MathUtils.degToRad(35)
+        );
+
+        const viewDistance = horizontalDistance + CHASE_CONFIG.lookAhead;
 
         chaseTarget.copy(chasePosition);
 
         chaseTarget.addScaledVector(
             chaseForward,
-            targetForward
+
+            viewDistance
         );
 
-        chaseTarget.y += targetVertical;
+        chaseTarget.y = chasePosition.y + Math.tan(viewAngle) * viewDistance;
 
         return {
             position: chasePosition.clone(),
