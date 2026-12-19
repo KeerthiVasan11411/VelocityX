@@ -842,10 +842,32 @@ nextScale = Math.max(
         geometry.dispose();
         material.dispose();
     }
+    // VX_COCKPIT_WARMUP_V1
+    // Prepare framebuffer storage and the fullscreen graphics shader
+    // without executing the live cockpit multi-pass render path.
+    function warmCockpitResources() {
+        try {
+            ensureTarget();
+
+            if (typeof renderer.compile === "function") {
+                renderer.compile(screenScene, screenCamera);
+            }
+
+            return true;
+        } catch (error) {
+            console.warn(
+                "[VelocityX] Cockpit graphics warm-up skipped:",
+                error
+            );
+
+            return false;
+        }
+    }
 
     return {
         render,
         dispose,
+        warmCockpitResources,
         get sceneCalls() {
             return lastSceneCalls;
         },

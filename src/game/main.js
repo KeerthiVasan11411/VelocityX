@@ -12,6 +12,160 @@ installLobby();
 // This does NOT mean a gameplay map has been loaded.
 window.dispatchEvent(new Event("vx:garage-ready"));
 
+// VX_GARAGE_MAP_TRANSFER_PRELOAD_V2
+//
+// Warm only the selected map's GLB transfer while the player is in Garage.
+// This deliberately does NOT import worldRuntime, parse the GLB, create a
+// Three.js scene, or modify gameplay state.
+//
+// The normal GLTFLoader request can then reuse the browser HTTP cache.
+function preloadSelectedMapTransfer() {
+    const selectedMap =
+        sessionStorage.getItem("vx-selected-map") ||
+        new URLSearchParams(location.search).get("vxMap") ||
+        "chamonix";
+
+    const url =
+        selectedMap === "pacific-rush"
+            ? "/assets/maps/pacific-rush/tahiti_maze.glb"
+            : "/assets/maps/chamonix/map.glb";
+
+    const link = document.createElement("link");
+
+    link.rel = "preload";
+    link.as = "fetch";
+    link.crossOrigin = "anonymous";
+    link.href = url;
+
+    document.head.appendChild(link);
+
+    console.info(
+        "[VX MAP PRELOAD] transfer warm-up requested:",
+        selectedMap
+    );
+}
+
+function scheduleSelectedMapTransferPreload() {
+    const start = () => {
+        try {
+            preloadSelectedMapTransfer();
+        } catch (error) {
+            console.warn(
+                "[VX MAP PRELOAD] transfer warm-up skipped:",
+                error
+            );
+        }
+    };
+
+    if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(
+            start,
+            { timeout: 1500 }
+        );
+
+        return;
+    }
+
+    setTimeout(start, 700);
+}
+
+scheduleSelectedMapTransferPreload();
+
+// VX_GARAGE_PARSED_MAP_PRELOAD_V1
+//
+// Prepare the selected map's GLTF during Garage idle.
+//
+// IMPORTANT:
+// - The prepared GLTF is keyed by its exact asset URL.
+// - worldRuntime consumes the same parsed object only for that URL.
+// - No scene mutation happens here.
+// - No worldRuntime import happens here.
+// - Failure is non-fatal; normal loading remains the fallback.
+window.__vxPreparedMapGLBs ??= new Map();
+
+function selectedMapAsset() {
+    const selectedMap =
+        sessionStorage.getItem("vx-selected-map") ||
+        new URLSearchParams(location.search).get("vxMap") ||
+        "chamonix";
+
+    return {
+        map: selectedMap,
+        url:
+            selectedMap === "pacific-rush"
+                ? "/assets/maps/pacific-rush/tahiti_maze.glb"
+                : "/assets/maps/chamonix/map.glb",
+    };
+}
+
+async function prepareSelectedMapGLB() {
+    const { map, url } = selectedMapAsset();
+    const cache = window.__vxPreparedMapGLBs;
+
+    if (cache.has(url)) {
+        return cache.get(url);
+    }
+
+    console.info(
+        "[VX MAP PRELOAD] parsed GLB warm-up started:",
+        map
+    );
+
+    const task = Promise.all([
+        import("three/addons/loaders/GLTFLoader.js"),
+        import("../assets/smartAssetLoader.js"),
+    ])
+        .then(([{ GLTFLoader }, { loadSmartGLB }]) => {
+            return loadSmartGLB(
+                new GLTFLoader(),
+                url
+            );
+        })
+        .then((gltf) => {
+            console.info(
+                "[VX MAP PRELOAD] parsed GLB ready:",
+                map
+            );
+
+            return gltf;
+        })
+        .catch((error) => {
+            cache.delete(url);
+
+            console.warn(
+                "[VX MAP PRELOAD] parsed GLB warm-up skipped:",
+                error
+            );
+
+            throw error;
+        });
+
+    cache.set(url, task);
+
+    return task;
+}
+
+function scheduleSelectedMapParsePreload() {
+    const start = () => {
+        void prepareSelectedMapGLB().catch(() => {
+            // Normal world loading remains the fallback.
+        });
+    };
+
+    if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(
+            start,
+            { timeout: 2500 }
+        );
+
+        return;
+    }
+
+    setTimeout(start, 1500);
+}
+
+scheduleSelectedMapParsePreload();
+
 let worldRuntimePromise = null;
 
 function loadWorldRuntime() {

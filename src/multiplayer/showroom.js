@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { VEHICLES, loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
+import { VEHICLES, loadVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
@@ -158,6 +158,96 @@ export function installShowroom(host, onSelect) {
             orbitResume = performance.now() + 3500;
         });
     }
+    // VX_SHOWROOM_VEHICLE_CACHE_V1
+    // Keep showroom vehicles alive after their first load.
+    // Returning to an already-viewed vehicle is therefore instant and
+    // does not repeat GLB parsing, texture upload and geometry setup.
+    const vehicleCache = new Map();
+
+    // VX_SHOWROOM_IDLE_PRELOAD_V1
+    // Prepare remaining showroom vehicles progressively after the
+    // first visible vehicle is ready. Only one GLB is prepared at a
+    // time to avoid competing with the active showroom render loop.
+    const vehicleLoads = new Map();
+
+    let preloadStarted = false;
+
+    function getCachedVehicle(id) {
+        const cached = vehicleCache.get(id);
+
+        if (cached) {
+            return Promise.resolve(cached);
+        }
+
+        if (vehicleLoads.has(id)) {
+            return vehicleLoads.get(id);
+        }
+
+        const task = loadVehicle(id)
+            .then((vehicle) => {
+                vehicleCache.set(id, vehicle);
+
+                return vehicle;
+            })
+            .finally(() => {
+                vehicleLoads.delete(id);
+            });
+
+        vehicleLoads.set(id, task);
+
+        return task;
+    }
+
+    function waitForShowroomIdle() {
+        return new Promise((resolve) => {
+            if ("requestIdleCallback" in window) {
+                window.requestIdleCallback(
+                    () => resolve(),
+                    {
+                        timeout: 1200,
+                    }
+                );
+
+                return;
+            }
+
+            setTimeout(resolve, 250);
+        });
+    }
+
+    async function preloadRemainingVehicles(activeId) {
+        if (preloadStarted) return;
+
+        preloadStarted = true;
+
+        // Let the first visible vehicle and lobby settle first.
+        await new Promise((resolve) => setTimeout(resolve, 900));
+
+        const queue = VEHICLES
+            .map((vehicle) => vehicle.id)
+            .filter((id) => id !== activeId);
+
+        for (const id of queue) {
+            await waitForShowroomIdle();
+
+            try {
+                await getCachedVehicle(id);
+            } catch (error) {
+                // Background preparation is optional.
+                // Normal on-demand loading remains available.
+                console.warn(
+                    "[VelocityX] Showroom preload skipped:",
+                    id,
+                    error
+                );
+            }
+
+            // Prevent consecutive GLB preparation tasks from monopolizing
+            // the main thread.
+            await new Promise((resolve) => setTimeout(resolve, 180));
+        }
+    }
+
     const renderSize = new T.Vector2();
     function tick(now = performance.now()) {
         frame = 0;
@@ -206,12 +296,16 @@ export function installShowroom(host, onSelect) {
         try {
             if (!renderer) init();
             if (visible && !frame) tick();
-            const next = await loadVehicle(id);
+            const next = await getCachedVehicle(id);
+
             if (t !== token) {
-                disposeVehicle(next);
                 return;
             }
-            if (car) disposeVehicle(car);
+
+            if (car && car !== next) {
+                car.root.removeFromParent();
+            }
+
             car = next;
             scene.add(car.root);
             frameCar();
@@ -220,9 +314,13 @@ export function installShowroom(host, onSelect) {
             $("status").textContent = "";
             if (!locked && selected !== id) onSelect(id);
             window.dispatchEvent(new Event("vx:preview-ready"));
+
+            // Start background preparation only after a real showroom
+            // vehicle has loaded successfully.
+            void preloadRemainingVehicles(id);
         } catch (e) {
             if (t === token) {
-                $("status").textContent = "Vehicle preview failed: " + e.message + " — retrying...";
+                $("status").textContent = "Vehicle preview failed: " + e.message + " ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â retrying...";
                 if (!selected) {
                     onSelect(id);
                     window.dispatchEvent(new Event("vx:preview-ready"));

@@ -169,18 +169,56 @@ try {
     console.info("[VX PRELOAD] Driving + Rapier preload started");
     console.info("[VX WORLD] 2 - starting map GLB load");
 
-    const root = (
-        await loadSmartGLB(
+    // VX_GARAGE_PARSED_MAP_PRELOAD_V1
+    const mapAssetUrl = PACIFIC_RUSH
+        ? "/assets/maps/pacific-rush/tahiti_maze.glb"
+        : "/assets/maps/chamonix/map.glb";
+
+    const preparedMapCache = window.__vxPreparedMapGLBs;
+    const preparedMapTask = preparedMapCache?.get(mapAssetUrl);
+
+    let mapGLTF;
+
+    if (preparedMapTask) {
+        console.info(
+            "[VX MAP PRELOAD] consuming prepared GLB:",
+            mapAssetUrl
+        );
+
+        try {
+            mapGLTF = await preparedMapTask;
+
+            // Consume once. worldRuntime mutates this scene from here onward.
+            preparedMapCache.delete(mapAssetUrl);
+        } catch (error) {
+            preparedMapCache.delete(mapAssetUrl);
+
+            console.warn(
+                "[VX MAP PRELOAD] prepared GLB unavailable; using normal load:",
+                error
+            );
+
+            mapGLTF = await loadSmartGLB(
+                new GLTFLoader(),
+                mapAssetUrl
+            );
+        }
+    } else {
+        console.info(
+            "[VX MAP PRELOAD] no prepared GLB; using normal load:",
+            mapAssetUrl
+        );
+
+        mapGLTF = await loadSmartGLB(
             new GLTFLoader(),
-            PACIFIC_RUSH
-                ? "/assets/maps/pacific-rush/tahiti_maze.glb"
-                : "/assets/maps/chamonix/map.glb"
-        )
-    ).scene;
+            mapAssetUrl
+        );
+    }
+
+    const root = mapGLTF.scene;
 
     console.info("[VX WORLD] 3 - map GLB loaded");
-
-    root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
+root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     scene.add(root);
     scene.updateMatrixWorld(true);
 
@@ -215,6 +253,7 @@ try {
             }
         }
     });
+
 
     const roads = [];
     const terrain = [];
@@ -328,6 +367,7 @@ try {
 
 
     });
+
     // VX_PACIFIC_ROAD_LIGHTING_V81
 
     if (PACIFIC_RUSH) {
@@ -404,6 +444,7 @@ try {
         });
     }
 
+
     if (PACIFIC_RUSH) optimizeStaticMap(root, scene);
 
     function overview() {
@@ -432,6 +473,8 @@ try {
     const driving = createDrivingSystem({
         scene,
         camera,
+        renderer,
+        ultraGraphics,
         track,
         controls,
         race,

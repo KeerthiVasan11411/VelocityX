@@ -583,5 +583,26 @@ export function createCockpitSystem(vehicle, track) {
         }
     }
 
-    return { update, dispose };
+    // VX_COCKPIT_WARMUP_V1
+    // Prepare the cockpit-only material variants once before the
+    // player requests first person. No camera mode is changed.
+    async function warmup(renderer, scene, camera) {
+        if (!renderer || !scene || !camera) return;
+
+        const wasActive = cockpitActive;
+
+        try {
+            setCockpit(true);
+
+            if (typeof renderer.compileAsync === "function") {
+                await renderer.compileAsync(scene, camera);
+            } else if (typeof renderer.compile === "function") {
+                renderer.compile(scene, camera);
+            }
+        } finally {
+            setCockpit(wasActive);
+        }
+    }
+
+    return { update, dispose, warmup };
 }
