@@ -92,8 +92,13 @@ function selectedMapAsset() {
     };
 }
 
-async function prepareSelectedMapGLB() {
-    const { map, url } = selectedMapAsset();
+async function prepareSelectedMapGLB(mapOverride = null) {
+    const selected = mapOverride || selectedMapAsset().map;
+    const map = selected === "pacific-rush" ? "pacific-rush" : "chamonix";
+    const url =
+        map === "pacific-rush"
+            ? "/assets/maps/pacific-rush/tahiti_maze.glb"
+            : "/assets/maps/chamonix/map.glb";
     const cache = window.__vxPreparedMapGLBs;
 
     if (cache.has(url)) {
@@ -152,6 +157,16 @@ function scheduleSelectedMapParsePreload() {
 if (!gameplayTransitionPending) {
     scheduleSelectedMapParsePreload();
 }
+
+window.addEventListener("vx:map-selection-changed", (event) => {
+    const map = event.detail?.map;
+
+    if (!["chamonix", "pacific-rush"].includes(map)) return;
+
+    void prepareSelectedMapGLB(map).catch(() => {
+        // Normal world loading remains the fallback.
+    });
+});
 
 let worldRuntimePromise = null;
 

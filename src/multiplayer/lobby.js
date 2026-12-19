@@ -293,8 +293,12 @@ export function installLobby() {
 
         rememberSelectedMap(nextMap);
 
-        // Selection is now UI state only.
-        // Do NOT reload or rebuild the Three.js world here.
+        window.dispatchEvent(
+            new CustomEvent("vx:map-selection-changed", {
+                detail: { map: nextMap },
+            })
+        );
+
         render();
     };
 
@@ -783,23 +787,13 @@ export function installLobby() {
         }
 
         /*
-         * Different map.
-         *
-         * Save only the gameplay continuation state.
-         * There is NO second/fake loading screen.
+         * Different map, but gameplay has not been created yet.
+         * Update the URL in-place so worldRuntime sees the selected map
+         * while the prepared GLTF remains alive in this document.
          */
         departing = true;
+        worldLoadPercent = 0;
         render();
-        sessionStorage.setItem(
-            "vx-gameplay-transition-v4",
-            JSON.stringify({
-                mode: "free",
-                map: selectedMap,
-                car: selected,
-                carName: showroom.name(selected),
-                weather: selectedWeather,
-            })
-        );
 
         sessionStorage.setItem(
             "vx-free-after-map-load-v4",
@@ -810,17 +804,18 @@ export function installLobby() {
             })
         );
 
-        const url = mapUrl(selectedMap);
+        history.replaceState(history.state, "", mapUrl(selectedMap));
 
-        /*
-         * Ensure browser paints the real loader
-         * before navigation starts.
-         */
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                location.replace(url.href);
-            });
-        });
+        window.dispatchEvent(
+            new CustomEvent("vx:load-world", {
+                detail: {
+                    mode: "free",
+                    map: selectedMap,
+                    car: selected,
+                    weather: selectedWeather,
+                },
+            })
+        );
     };
 
     // Free Ride continuation is handled only by the vx:world-ready
