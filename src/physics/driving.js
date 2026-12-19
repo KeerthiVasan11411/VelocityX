@@ -590,16 +590,23 @@ export function createDrivingSystem({
 
         const actualFocusAngle = Math.atan2(
             focusY - chasePosition.y,
-
             horizontalDistance
         );
 
+        // Preserve the established car framing, then blend in only part of
+        // the smoothed road pitch. The camera position is already road-
+        // relative, so applying the full slope again here over-rotates the
+        // view on steep descents and crests.
+        const slopeViewContribution = THREE.MathUtils.clamp(
+            roadPitch * 0.58,
+            THREE.MathUtils.degToRad(-16),
+            THREE.MathUtils.degToRad(16)
+        );
+
         const viewAngle = THREE.MathUtils.clamp(
-            actualFocusAngle + framingAngle,
-
-            THREE.MathUtils.degToRad(-65),
-
-            THREE.MathUtils.degToRad(35)
+            actualFocusAngle + framingAngle + slopeViewContribution,
+            THREE.MathUtils.degToRad(-48),
+            THREE.MathUtils.degToRad(24)
         );
 
         const viewDistance = horizontalDistance + CHASE_CONFIG.lookAhead;
@@ -608,7 +615,6 @@ export function createDrivingSystem({
 
         chaseTarget.addScaledVector(
             chaseForward,
-
             viewDistance
         );
 
