@@ -961,13 +961,10 @@
 
 
 /* Pre-match graphics settings */
-#vx-graphics-control {
-    position: relative;
-}
-
 #vx-graphics-menu {
     position: absolute;
     top: calc(100% + 10px);
+    left: auto;
     right: 0;
     z-index: 40;
     width: 250px;
@@ -1057,7 +1054,3 @@
     transform: rotate(24deg);
 }
 
-#vx-graphics-menu {
-    left: auto;
-    right: 0;
-}
