@@ -1047,6 +1047,22 @@
             }
         </style>
 
+        <!-- VX_VASS_CLEAN_VISUAL_V11 -->
+        <style>
+            #vass-startup .vass-light-line,
+            #vass-startup .vass-track,
+            #vass-startup .vass-fill,
+            #vass-startup .vass-progress,
+            #vass-startup #vass-status {
+                display: none !important;
+            }
+            #vass-startup .vass-signature::before,
+            #vass-startup .vass-signature::after {
+                content: none !important;
+                display: none !important;
+            }
+        </style>
+
         <!-- VX_VASS_STARTUP_V10_CINEMATIC -->
         <style>
             #vass-startup .vass-signature::before,
@@ -1318,9 +1334,6 @@
                 </div>
 
                 <div class="vass-company">RACING GAMES</div>
-                <div class="vass-light-line">
-                    <span></span>
-                </div>
             </div>
             <button id="vass-retry" class="vass-retry" hidden>RETRY</button>
         </section>
@@ -1499,78 +1512,11 @@
 
                     world.append(companyText);
 
-                    // Preserve the red signature light.
-
-                    const line = signature.querySelector(".vass-light-line");
-                    const lineBounds = line.getBoundingClientRect();
-
-                    const lineX = lineBounds.left - bounds.left;
-                    const lineY = lineBounds.top - bounds.top;
-
-                    world.append(
-                        create("rect", {
-                            x: lineX,
-                            y: lineY,
-                            width: lineBounds.width,
-                            height: 2,
-                            fill: "#292b30",
-                        })
-                    );
-
-                    const redGradient = create("linearGradient", {
-                        id: "vx-flight-red",
-                    });
-
-                    [
-                        ["0%", "0"],
-                        ["50%", "1"],
-                        ["100%", "0"],
-                    ].forEach(([offset, opacity]) => {
-                        redGradient.append(
-                            create("stop", {
-                                offset,
-                                "stop-color": "#ff2045",
-                                "stop-opacity": opacity,
-                            })
-                        );
-                    });
-
-                    defs.append(redGradient);
-
-                    const sweep = create("rect", {
-                        x: lineX,
-                        y: lineY,
-                        width: lineBounds.width * 0.25,
-                        height: 2,
-                        fill: "url(#vx-flight-red)",
-                    });
-
-                    world.append(sweep);
-
-                    masked.append(world);
-                    overlay.append(masked);
-
-                    // Calculate a safe final perspective depth.
-
-                    function edgeDistance(a, b) {
-                        return (
-                            Math.abs((b.y - a.y) * ax - (b.x - a.x) * ay + b.x * a.y - b.y * a.x) /
-                            Math.hypot(b.y - a.y, b.x - a.x)
-                        );
-                    }
-
-                    const radius = Math.min(
-                        edgeDistance(points[0], points[1]),
-                        edgeDistance(points[1], points[2]),
-                        edgeDistance(points[2], points[0])
-                    );
-
-                    const requiredDepth = Math.max(
-                        125,
-                        ((Math.hypot(width, height) / 2 + Math.hypot(centerX - ax, centerY - ay)) /
-                            Math.max(radius, 0.01)) *
-                            1.15
-                    );
+                    // VX_VASS_CROSSFADE_FLIGHT_V11
+                    // Keep the logo zoom bounded. The previous tiny A-aperture
+                    // perspective required extreme scale values near the end,
+                    // which caused a visible acceleration/jump.
+                    const maxDepth = 5.5;
 
                     root.append(overlay);
 
@@ -1614,32 +1560,23 @@
                         // avoiding the abrupt launch/finish visible on 60 Hz displays.
                         const travel = p * p * p * (p * (p * 6 - 15) + 10);
 
-                        // Perspective depth, not linear enlargement.
-
-                        const depth = 1 / (1 - (1 - 1 / requiredDepth) * travel);
-
-                        // No separate sideways alignment.
-                        // Forward movement and targeting are unified.
-
+                        // Bounded cinematic zoom centered on the logo target.
+                        const depth = 1 + (maxDepth - 1) * travel;
                         const cameraX = ax + (centerX - ax) / depth;
-
                         const cameraY = ay + (centerY - ay) / depth;
-
                         const transform =
                             `translate(${centerX} ${centerY}) ` +
                             `scale(${depth}) ` +
                             `translate(${-cameraX} ${-cameraY})`;
 
                         world.setAttribute("transform", transform);
-                        hole.setAttribute("transform", transform);
 
-                        // Reveal the actual running garage.
-
-                        hole.setAttribute("fill", p > 0 ? "black" : "white");
-
-                        // Keep the signature light moving.
-
-                        sweep.setAttribute("x", lineX + ((elapsed / 3000) % 1) * lineBounds.width);
+                        // Reveal the already-running garage progressively over
+                        // the final 42% instead of exposing it through a tiny
+                        // aperture at extreme scale.
+                        const reveal = Math.max(0, Math.min(1, (p - 0.58) / 0.42));
+                        const revealEase = reveal * reveal * (3 - 2 * reveal);
+                        masked.setAttribute("opacity", String(1 - revealEase));
 
                         if (p < 1) {
                             frame = requestAnimationFrame(animate);
