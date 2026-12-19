@@ -1017,28 +1017,44 @@
 }
 
 #vx-graphics-button {
+    position: relative;
     display: inline-flex !important;
+    flex: 0 0 42px;
     align-items: center;
     justify-content: center;
-    width: 48px !important;
-    min-width: 48px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 38px !important;
     padding: 0 !important;
+    color: #f4f5f7 !important;
+    background: linear-gradient(180deg, #202630, #171c24) !important;
+    border: 1px solid #ffffff26 !important;
+    border-radius: 4px !important;
 }
 
 .vx-settings-icon {
     display: block;
-    width: 22px;
-    height: 22px;
-    flex: 0 0 22px;
-    color: #eef3f8;
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     overflow: visible;
-    transition: transform 160ms ease, filter 160ms ease;
+    transition: transform 160ms ease;
+}
+
+#vx-graphics-button:hover,
+#vx-graphics-button[aria-expanded="true"] {
+    background: #343b46 !important;
+    border-color: #ff5361 !important;
 }
 
 #vx-graphics-button:hover .vx-settings-icon,
 #vx-graphics-button[aria-expanded="true"] .vx-settings-icon {
-    transform: rotate(30deg);
-    filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35));
+    transform: rotate(24deg);
 }
 
 #vx-graphics-menu {
