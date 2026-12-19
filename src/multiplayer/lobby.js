@@ -75,7 +75,7 @@ export function installLobby() {
         </button>
     </div>
 </div><button id="vx-weather" type="button">WEATHER: DAY</button><div id="vx-connection">Disconnected</div><button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button><div id="vx-graphics-control">
-    <button id="vx-graphics-button" type="button" aria-haspopup="true" aria-expanded="false" title="Graphics settings" aria-label="Graphics settings"><span class="vx-settings-icon" aria-hidden="true"></span></button>
+    <button id="vx-graphics-button" type="button" aria-haspopup="true" aria-expanded="false" title="Graphics settings" aria-label="Graphics settings"><svg class="vx-settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58-1.92-3.32-2.39.96a7.53 7.53 0 0 0-1.62-.94L14.87 3.6h-3.84l-.36 2.58c-.58.24-1.12.55-1.62.94l-2.39-.96-1.92 3.32 2.03 1.58c-.05.31-.07.62-.07.94s.02.63.07.94l-2.03 1.58 1.92 3.32 2.39-.96c.5.39 1.04.7 1.62.94l.36 2.58h3.84l.36-2.58c.58-.24 1.12-.55 1.62-.94l2.39.96 1.92-3.32-2.02-1.58Z"/></svg></button>
     <div id="vx-graphics-menu" hidden>
         <label>RENDER RESOLUTION<select id="vx-lobby-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
         <label>MOTION BLUR<select id="vx-lobby-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
