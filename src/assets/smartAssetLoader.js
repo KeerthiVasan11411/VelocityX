@@ -1,18 +1,13 @@
-const CHUNK_SIZE = 1024 * 1024;
-const PARALLEL_DOWNLOADS = 3;
-const MAX_RETRIES = 5;
 const REQUEST_TIMEOUT = 90000;
 
 const activeDownloads = new Map();
 
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 function reportProgress(loaded, total, started) {
-    const elapsed = Math.max(1, (performance.now() - started) / 1000);
+    if (!Number.isFinite(total) || total <= 0) return;
+
+    const elapsed = Math.max(0.001, (performance.now() - started) / 1000);
     const speed = loaded / elapsed;
-    const percent = Math.min(100, loaded / total * 100);
+    const percent = Math.min(100, (loaded / total) * 100);
     const remaining = Math.ceil((total - loaded) / Math.max(1, speed));
 
     const status = document.getElementById("vass-status");
@@ -29,108 +24,39 @@ function reportProgress(loaded, total, started) {
 
     window.dispatchEvent(
         new CustomEvent("vx:asset-progress", {
-            detail: {
-                loaded,
-                total,
-                percent,
-                speed,
-                remaining,
-            },
+            detail: { loaded, total, percent, speed, remaining },
         })
     );
 }
 
-async function downloadChunk(url, start, end, total, etag) {
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-        const controller = new AbortController();
-
-        const timer = setTimeout(
-            () => controller.abort(),
-            REQUEST_TIMEOUT
-        );
-
-        try {
-            const response = await fetch(url, {
-                headers: {
-                    Range: `bytes=${start}-${end}`
-                },
-                signal: controller.signal,
-                cache: "no-store"
-            });
-
-            if (response.status !== 206) {
-                throw new Error(`Unexpected HTTP ${response.status}`);
-            }
-
-            const expected = `bytes ${start}-${end}/${total}`;
-
-            if (response.headers.get("Content-Range") !== expected) {
-                throw new Error("Invalid content range");
-            }
-
-            if (etag && response.headers.get("ETag") !== etag) {
-                throw new Error("Asset version changed");
-            }
-
-            const buffer = await response.arrayBuffer();
-
-            if (buffer.byteLength !== end - start + 1) {
-                throw new Error("Incomplete asset chunk");
-            }
-
-            return buffer;
-
-        } catch (error) {
-            if (attempt === MAX_RETRIES - 1) throw error;
-            await sleep(1000 * (attempt + 1));
-        } finally {
-            clearTimeout(timer);
-        }
-    }
-}
-
+// VX_VEHICLE_ASSET_LOADING_V2
+// Production GLBs are immutable deployment assets. Let the browser/CDN cache
+// them normally instead of forcing HEAD + multiple no-store Range requests.
+// This removes request round trips from showroom switching while preserving
+// in-flight de-duplication and download progress.
 async function downloadAsset(url) {
     const started = performance.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
-    const head = await fetch(url, {
-        method: "HEAD",
-        cache: "no-store"
-    });
-
-    if (!head.ok) {
-        throw new Error(`Asset unavailable: ${url}`);
-    }
-
-    const total = Number(head.headers.get("Content-Length"));
-    const etag = head.headers.get("ETag");
-
-    if (
-        !Number.isSafeInteger(total) ||
-        total <= 0 ||
-        head.headers.get("Accept-Ranges") !== "bytes"
-    ) {
+    try {
         const response = await fetch(url, {
-            cache: "no-store"
+            signal: controller.signal,
+            cache: "default",
         });
 
         if (!response.ok) {
-            throw new Error("Asset download failed");
+            throw new Error(`Asset unavailable: ${url} (HTTP ${response.status})`);
         }
 
-        const fallbackTotal =
-            Number(response.headers.get("Content-Length")) || total;
+        const total = Number(response.headers.get("Content-Length"));
 
-        if (
-            !response.body ||
-            !Number.isSafeInteger(fallbackTotal) ||
-            fallbackTotal <= 0
-        ) {
+        if (!response.body || !Number.isSafeInteger(total) || total <= 0) {
             return response.arrayBuffer();
         }
 
         const reader = response.body.getReader();
-        const output = new Uint8Array(fallbackTotal);
-
+        const chunks = [];
         let loaded = 0;
 
         while (true) {
@@ -138,91 +64,27 @@ async function downloadAsset(url) {
 
             if (done) break;
 
-            if (loaded + value.byteLength > output.byteLength) {
-                throw new Error("Asset larger than expected");
-            }
-
-            output.set(value, loaded);
+            chunks.push(value);
             loaded += value.byteLength;
-
-            reportProgress(loaded, fallbackTotal, started);
+            reportProgress(loaded, total, started);
         }
 
-        if (loaded !== fallbackTotal) {
-            throw new Error(
-                `Incomplete asset download: ${loaded}/${fallbackTotal}`
-            );
+        if (loaded !== total) {
+            throw new Error(`Incomplete asset download: ${loaded}/${total}`);
+        }
+
+        const output = new Uint8Array(total);
+        let offset = 0;
+
+        for (const chunk of chunks) {
+            output.set(chunk, offset);
+            offset += chunk.byteLength;
         }
 
         return output.buffer;
+    } finally {
+        clearTimeout(timer);
     }
-
-    let cache = null;
-
-    try {
-        if ("caches" in window && etag) {
-            cache = await caches.open("velocityx-assets-v1");
-        }
-    } catch {
-        // Continue without persistent caching.
-    }
-
-    const output = new Uint8Array(total);
-    const count = Math.ceil(total / CHUNK_SIZE);
-
-    let next = 0;
-    let loaded = 0;
-
-    async function worker() {
-        while (next < count) {
-            const index = next++;
-            const start = index * CHUNK_SIZE;
-            const end = Math.min(total - 1, start + CHUNK_SIZE - 1);
-
-            const key = new URL(url, location.href);
-            key.searchParams.set("vx-version", etag || "");
-            key.searchParams.set("vx-chunk", index);
-
-            let buffer = null;
-
-            try {
-                const saved = await cache?.match(key.href);
-                if (saved) buffer = await saved.arrayBuffer();
-            } catch {
-                // Download again if cache is unavailable.
-            }
-
-            if (!buffer || buffer.byteLength !== end - start + 1) {
-                buffer = await downloadChunk(
-                    url, start, end, total, etag
-                );
-
-                try {
-                    await cache?.put(
-                        key.href,
-                        new Response(buffer.slice(0))
-                    );
-                } catch {
-                    // Storage quota must not prevent gameplay.
-                }
-            }
-
-            output.set(new Uint8Array(buffer), start);
-
-            loaded += buffer.byteLength;
-
-            reportProgress(loaded, total, started);
-        }
-    }
-
-    await Promise.all(
-        Array.from(
-            { length: Math.min(PARALLEL_DOWNLOADS, count) },
-            () => worker()
-        )
-    );
-
-    return output.buffer;
 }
 
 export async function loadSmartGLB(loader, url) {
@@ -242,7 +104,6 @@ export async function loadSmartGLB(loader, url) {
     }
 
     const buffer = await activeDownloads.get(url);
-
     const header = new DataView(buffer);
 
     if (
