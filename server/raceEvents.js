@@ -2,8 +2,8 @@ import { performance } from "node:perf_hooks";
 import { encodePose, decodePose } from "../src/multiplayer/poseCodec.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 
-const VX_RELAY_MAX_AGE = 100;
-const VX_RELAY_RETRY_MS = 2;
+const RELAY_MAX_AGE = 100;
+const RELAY_RETRY_MS = 2;
 
 const vxRelayStates = new WeakMap();
 
@@ -48,7 +48,7 @@ function vxScheduleRelay(peer, state) {
         state.timer = null;
 
         vxFlushRelay(peer, state);
-    }, VX_RELAY_RETRY_MS);
+    }, RELAY_RETRY_MS);
 
     state.timer.unref?.();
 }
@@ -76,7 +76,7 @@ function vxFlushRelay(peer, state) {
             continue;
         }
 
-        if (now - entry.queuedAt > VX_RELAY_MAX_AGE) {
+        if (now - entry.queuedAt > RELAY_MAX_AGE) {
             state.pending.delete(senderId);
 
             continue;
@@ -145,8 +145,8 @@ function vxRelayPose(room, race, io, sender, pose, changed) {
 }
 
 
-const VX_POSE_RATE = 90;
-const VX_POSE_BURST = 4;
+const POSE_RATE = 90;
+const POSE_BURST = 4;
 
 function vxAllowPose(race, playerId) {
     race.poseBuckets ??= new Map();
@@ -157,7 +157,7 @@ function vxAllowPose(race, playerId) {
 
     if (!bucket) {
         bucket = {
-            tokens: VX_POSE_BURST,
+            tokens: POSE_BURST,
             updatedAt: now,
         };
 
@@ -168,7 +168,7 @@ function vxAllowPose(race, playerId) {
 
     bucket.updatedAt = now;
 
-    bucket.tokens = Math.min(VX_POSE_BURST, bucket.tokens + (elapsed * VX_POSE_RATE) / 1000);
+    bucket.tokens = Math.min(POSE_BURST, bucket.tokens + (elapsed * POSE_RATE) / 1000);
 
     if (bucket.tokens < 1) {
         return false;
