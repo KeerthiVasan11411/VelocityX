@@ -518,9 +518,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         track,
         renderer,
         audio,
-        setRenderQuality,
         setFpsLimit,
-        setMotionBlurQuality,
         getPerformanceText: () => performanceText,
     });
     const audioRight = new T.Vector3();
