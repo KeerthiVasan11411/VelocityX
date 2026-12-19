@@ -6,9 +6,7 @@ export async function installMotorsportHUD({
     track,
     renderer,
     audio,
-    setRenderQuality,
     setFpsLimit,
-    setMotionBlurQuality,
     getPerformanceText,
 }) {
     const $ = (id) => document.getElementById(id);
@@ -316,9 +314,7 @@ export async function installMotorsportHUD({
         if (typeof saved.fps === "boolean") fps = saved.fps;
         if (typeof saved.mini === "boolean") mini = saved.mini;
     } catch {}
-    setRenderQuality(quality);
     setFpsLimit?.(fpsLimit);
-    setMotionBlurQuality?.(motionBlurQuality);
 
     function saveHudSettings() {
         try {
