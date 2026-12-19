@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { VEHICLES, loadVehicle } from "../vehicles/vehicleLoader.js";
+import { VEHICLES, loadVehicle, prepareVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
@@ -196,23 +196,6 @@ export function installShowroom(host, onSelect) {
         return task;
     }
 
-    function waitForShowroomIdle() {
-        return new Promise((resolve) => {
-            if ("requestIdleCallback" in window) {
-                window.requestIdleCallback(
-                    () => resolve(),
-                    {
-                        timeout: 1200,
-                    }
-                );
-
-                return;
-            }
-
-            setTimeout(resolve, 250);
-        });
-    }
-
     async function preloadRemainingVehicles(activeId) {
         if (preloadStarted) return;
         if (sessionStorage.getItem("vx-gameplay-transition-v4")) return;
@@ -227,34 +210,36 @@ export function installShowroom(host, onSelect) {
               ]
             : [];
 
-        // The user's most likely next choices are prepared immediately.
-        // Run both downloads together so Next/Previous do not wait behind
-        // unrelated cars in the nine-vehicle preload queue.
-        await Promise.allSettled(
-            adjacent.map((id) => getCachedVehicle(id))
-        );
+        // Prepare likely-next parsed GLTF sources immediately. loadVehicle()
+        // will clone these sources on demand instead of parsing the GLB again.
+        await Promise.allSettled(adjacent.map((id) => prepareVehicle(id)));
 
-        // Warm the rest progressively after the adjacent cars are ready.
         const priority = new Set([activeId, ...adjacent]);
         const queue = VEHICLES
             .map((vehicle) => vehicle.id)
             .filter((id) => !priority.has(id));
 
-        for (const id of queue) {
-            await waitForShowroomIdle();
+        // Two background workers keep the remaining cars moving without the
+        // old idle + 180 ms artificial delay or a nine-way parse spike.
+        let cursor = 0;
 
-            try {
-                await getCachedVehicle(id);
-            } catch (error) {
-                // Background preparation is optional.
-                // Normal on-demand loading remains available.
-                
+        async function worker() {
+            while (cursor < queue.length) {
+                const id = queue[cursor++];
+
+                try {
+                    await prepareVehicle(id);
+                } catch {
+                    // On-demand loading remains the fallback.
+                }
+
+                // Yield once so showroom input/rendering gets a chance between
+                // expensive GLTF parse completions.
+                await new Promise((resolve) => setTimeout(resolve, 0));
             }
-
-            // Prevent consecutive GLB preparation tasks from monopolizing
-            // the main thread.
-            await new Promise((resolve) => setTimeout(resolve, 180));
         }
+
+        await Promise.allSettled([worker(), worker()]);
     }
 
     const renderSize = new T.Vector2();
