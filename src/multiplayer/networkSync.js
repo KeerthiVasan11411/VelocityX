@@ -47,6 +47,8 @@ export function receiveSnapshot(p, d, now) {
         p.renderRotation = null;
         p.lastTarget = null;
         p.motion = null;
+        p.lateWindow = [];
+        p.lateRatio = 0;
     }
     if (p.generation !== d.generation) {
         p.trajectoryLead = 0;
