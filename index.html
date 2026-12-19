@@ -852,17 +852,16 @@
                 margin: auto;
                 overflow: visible;
                 opacity: 1;
-                transform: translateZ(0) scale(1);
+                transform: translateZ(0);
                 transform-origin: center;
-                will-change: opacity, transform;
-                filter: drop-shadow(0 0 1px rgba(255,255,255,.32));
+                will-change: opacity;
             }
             #vass-startup.vass-logo-reveal .vass-flight-logo {
                 animation: vxVassLogoRevealV13 1.05s cubic-bezier(.16,1,.3,1) both;
             }
             @keyframes vxVassLogoRevealV13 {
-                0% { opacity: 0; transform: translateZ(0) scale(.965); }
-                100% { opacity: 1; transform: translateZ(0) scale(1); }
+                from { opacity: 0; }
+                to { opacity: 1; }
             }
             #vass-startup .vass-company {
                 margin-top: 14px;
@@ -897,19 +896,37 @@
                 cursor: pointer;
             }
             #vass-startup #vass-retry[hidden] { display: none !important; }
-            #vass-startup .vass-flight-overlay {
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-                pointer-events: none;
+            #vass-startup {
                 will-change: opacity;
             }
-            #vass-startup.vass-flight-active {
-                background: transparent !important;
+            #vass-startup .vass-signature {
+                will-change: transform, opacity;
             }
-            #vass-startup.vass-flight-active .vass-signature { visibility: hidden !important; }
+            #vass-startup.vass-flight-active {
+                animation: vxVassCoverOutV14 1.45s cubic-bezier(.22,.61,.36,1) forwards;
+                pointer-events: none;
+            }
+            #vass-startup.vass-flight-active .vass-signature {
+                animation: vxVassLogoToGarageV14 1.45s cubic-bezier(.22,.61,.36,1) forwards;
+            }
+            @keyframes vxVassLogoToGarageV14 {
+                0% {
+                    opacity: 1;
+                    transform: translate(-50%, -50%) translateZ(0) scale(1);
+                }
+                58% {
+                    opacity: .96;
+                    transform: translate(-50%, -50%) translateZ(0) scale(1.55);
+                }
+                100% {
+                    opacity: 0;
+                    transform: translate(-50%, -50%) translateZ(0) scale(2.35);
+                }
+            }
+            @keyframes vxVassCoverOutV14 {
+                0%, 28% { opacity: 1; }
+                100% { opacity: 0; }
+            }
             @keyframes vxVassCompanyIn { to { opacity: 1; } }
             #vass-startup.vass-awakening-complete .vass-company {
                 opacity: 1;
@@ -1052,239 +1069,21 @@
                 }
 
                 function playVassCinematicFlight() {
-                    const signature = root.querySelector(".vass-signature");
-                    const logo = root.querySelector(".vass-flight-logo");
-
-                    if (
-                        !signature ||
-                        !logo ||
-                        matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ) {
+                    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
                         root.remove();
                         return;
                     }
 
-                    const ns = "http://www.w3.org/2000/svg";
-
-                    function create(tag, attributes = {}) {
-                        const node = document.createElementNS(ns, tag);
-
-                        for (const [key, value] of Object.entries(attributes)) {
-                            node.setAttribute(key, String(value));
-                        }
-
-                        return node;
-                    }
-
-                    const bounds = root.getBoundingClientRect();
-
-                    const width = bounds.width;
-                    const height = bounds.height;
-
-                    const matrix = logo.getScreenCTM();
-
-                    if (!width || !height || !matrix) {
-                        root.remove();
-                        return;
-                    }
-
-                    function screenPoint(x, y) {
-                        const point = new DOMPoint(x, y).matrixTransform(matrix);
-
-                        return {
-                            x: point.x - bounds.left,
-                            y: point.y - bounds.top,
-                        };
-                    }
-
-                    // Exact triangular opening of A.
-
-                    const points = [
-                        screenPoint(350, 207),
-                        screenPoint(370, 207),
-                        screenPoint(365, 181),
-                    ];
-
-                    const ax = points.reduce((sum, p) => sum + p.x, 0) / 3;
-
-                    const ay = points.reduce((sum, p) => sum + p.y, 0) / 3;
-
-                    const centerX = width / 2;
-                    const centerY = height / 2;
-
-                    const overlay = create("svg", {
-                        viewBox: `0 0 ${width} ${height}`,
-                        class: "vass-flight-overlay",
-                        preserveAspectRatio: "none",
-                        "aria-hidden": "true",
-                    });
-
-                    const defs = create("defs");
-
-                    const mask = create("mask", {
-                        id: "vx-flight-mask",
-                        maskUnits: "userSpaceOnUse",
-                        maskContentUnits: "userSpaceOnUse",
-                        x: 0,
-                        y: 0,
-                        width,
-                        height,
-                    });
-
-                    mask.style.maskType = "luminance";
-
-                    mask.append(
-                        create("rect", {
-                            width,
-                            height,
-                            fill: "white",
-                        })
-                    );
-
-                    const hole = create("polygon", {
-                        points: points.map((p) => `${p.x},${p.y}`).join(" "),
-                        fill: "white",
-                    });
-
-                    mask.append(hole);
-                    defs.append(mask);
-                    overlay.append(defs);
-
-                    const masked = create("g", {
-                        mask: "url(#vx-flight-mask)",
-                    });
-
-                    masked.append(
-                        create("rect", {
-                            width,
-                            height,
-                            fill: "#050608",
-                        })
-                    );
-
-                    const world = create("g");
-
-                    // Reproduce the stationary logo exactly.
-
-                    const logoCopy = logo.cloneNode(true);
-                    const lb = logo.getBoundingClientRect();
-
-                    logoCopy.removeAttribute("class");
-
-                    logoCopy.setAttribute("x", lb.left - bounds.left);
-                    logoCopy.setAttribute("y", lb.top - bounds.top);
-                    logoCopy.setAttribute("width", lb.width);
-                    logoCopy.setAttribute("height", lb.height);
-
-                    logoCopy
-                        .querySelector("#vx-flight-metal")
-                        ?.setAttribute("id", "vx-flight-metal-copy");
-
-                    logoCopy.querySelectorAll('[fill="url(#vx-flight-metal)"]').forEach((node) => {
-                        node.setAttribute("fill", "url(#vx-flight-metal-copy)");
-                    });
-
-                    world.append(logoCopy);
-
-                    // Preserve the RACING GAMES signature.
-
-                    const company = signature.querySelector(".vass-company");
-
-                    const cb = company.getBoundingClientRect();
-                    const cs = getComputedStyle(company);
-
-                    const companyText = create("text", {
-                        x: cb.left - bounds.left + cb.width / 2,
-                        y: cb.top - bounds.top + cb.height / 2,
-                        fill: "#d0d3d9",
-                        "text-anchor": "middle",
-                        "dominant-baseline": "central",
-                        "font-family": "Arial, sans-serif",
-                        "font-size": parseFloat(cs.fontSize),
-                        "font-weight": "800",
-                        "letter-spacing": cs.letterSpacing,
-                    });
-
-                    companyText.textContent = "RACING GAMES";
-
-                    world.append(companyText);
-
-                    // VX_VASS_CROSSFADE_FLIGHT_V11
-                    // Keep the logo zoom bounded. The previous tiny A-aperture
-                    // perspective required extreme scale values near the end,
-                    // which caused a visible acceleration/jump.
-                    const maxDepth = 5.5;
-
-                    root.append(overlay);
-
+                    // VX_VASS_GPU_TRANSITION_V14
+                    // The actual VASS DOM remains visible and is composited by
+                    // the browser. The garage is already rendered underneath.
+                    // No SVG clone/mask and no requestAnimationFrame loop.
+                    const finish = () => root.remove();
+                    root.addEventListener("animationend", (event) => {
+                        if (event.animationName === "vxVassCoverOutV14") finish();
+                    }, { once: true });
                     root.classList.add("vass-flight-active");
-
-                    // ------------------------------------------------
-                    // APPROVED CAMERA MOVEMENT
-                    // ------------------------------------------------
-
-                    const duration = 2350;
-                    const start = performance.now();
-
-                    let completed = false;
-                    let frame = 0;
-                    let watchdog;
-
-                    function finish() {
-                        if (completed) return;
-
-                        completed = true;
-
-                        cancelAnimationFrame(frame);
-                        clearTimeout(watchdog);
-
-                        window.removeEventListener("resize", finish);
-
-                        root.remove();
-                    }
-
-                    window.addEventListener("resize", finish, { once: true });
-
-                    function animate(now) {
-                        if (completed) return;
-
-                        const elapsed = now - start;
-
-                        const p = Math.min(1, Math.max(0, elapsed / duration));
-
-                        // VX_VASS_SMOOTH_FLIGHT_V10
-                        // Quintic smootherstep gives zero velocity at both ends,
-                        // avoiding the abrupt launch/finish visible on 60 Hz displays.
-                        const travel = p * p * p * (p * (p * 6 - 15) + 10);
-
-                        // Bounded cinematic zoom centered on the logo target.
-                        const depth = 1 + (maxDepth - 1) * travel;
-                        const cameraX = ax + (centerX - ax) / depth;
-                        const cameraY = ay + (centerY - ay) / depth;
-                        const transform =
-                            `translate(${centerX} ${centerY}) ` +
-                            `scale(${depth}) ` +
-                            `translate(${-cameraX} ${-cameraY})`;
-
-                        world.setAttribute("transform", transform);
-
-                        // Reveal the already-running garage progressively over
-                        // the final 42% instead of exposing it through a tiny
-                        // aperture at extreme scale.
-                        const reveal = Math.max(0, Math.min(1, (p - 0.46) / 0.54));
-                        const revealEase = reveal * reveal * (3 - 2 * reveal);
-                        masked.setAttribute("opacity", String(1 - revealEase));
-
-                        if (p < 1) {
-                            frame = requestAnimationFrame(animate);
-                        } else {
-                            finish();
-                        }
-                    }
-
-                    watchdog = setTimeout(finish, duration + 650);
-
-                    frame = requestAnimationFrame(animate);
+                    setTimeout(finish, 1550);
                 }
 
                 const vxRevealLogo = root.querySelector(".vass-flight-logo");
