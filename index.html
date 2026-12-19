@@ -492,7 +492,7 @@
 
                 color: #fff;
 
-                font-family: "Orbitron Variable", Orbitron, sans-serif;
+                font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
 
                 opacity: 1;
 
@@ -687,7 +687,38 @@
             #vx-loading small,
             #vx-loading [data-race-info],
             #vx-loading [data-loading-text] {
-                font-family: "Orbitron Variable", Orbitron, sans-serif !important;
+                /*
+                 * Barlow Condensed is loaded by typography.css in the document
+                 * head, before the transition loader can become visible.
+                 * Do not depend on the later JS-imported Orbitron font here:
+                 * that caused a fallback-font first paint followed by a
+                 * mid-loader metric/size jump when Orbitron arrived.
+                 */
+                font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif !important;
+                font-synthesis: none;
+            }
+
+            /* Lock the complete loader metrics across normal and internal
+             * map-transition documents. Later runtime styles may not alter
+             * these values while the same loader is visible. */
+            #vx-loading h1,
+            html.vx-internal-game-load #vx-loading h1 {
+                font-size: clamp(52px, 8.4vw, 128px) !important;
+            }
+
+            #vx-loading small,
+            html.vx-internal-game-load #vx-loading small {
+                font-size: clamp(10px, 0.9vw, 14px) !important;
+            }
+
+            #vx-loading [data-race-info],
+            html.vx-internal-game-load #vx-loading [data-race-info] {
+                font-size: clamp(12px, 1vw, 16px) !important;
+            }
+
+            #vx-loading [data-loading-text],
+            html.vx-internal-game-load #vx-loading [data-loading-text] {
+                font-size: clamp(11px, 0.85vw, 14px) !important;
             }
         </style>
     <style id="vx-online-loading-feedback">
