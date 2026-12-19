@@ -653,97 +653,15 @@ export function createUltraGraphics(renderer) {
     }
 
 
-    let vxBasePixelRatio = null;
-    let vxAppliedPixelRatio = null;
-    let vxResolutionScale = 1.0;
+    // Rendering resolution is owned by the selected graphics preset.
+    // Do not silently lower pixel ratio when Pacific Rush is under load:
+    // reallocating the drawing buffer/framebuffer causes GPU churn and makes
+    // Ultra visibly soft. Motion blur already adapts its sample count/strength
+    // without changing native scene resolution.
 
-    let vxPreviousFrameTime = 0;
-    let vxAverageFrameTime = 16.67;
-    let vxLastAdjustment = 0;
-    let vxStableSince = 0;
-    let vxPreviousQuality = null;
+    function render(scene, camera, quality, motionState) {
 
-    function updateAdaptiveResolutionV7(quality, state) {
-        const now = performance.now();
-        const currentRatio = renderer.getPixelRatio();
 
-        // Respect external graphics and resolution changes.
-
-        if (
-            vxBasePixelRatio === null ||
-            vxPreviousQuality !== quality ||
-            (vxAppliedPixelRatio !== null && Math.abs(currentRatio - vxAppliedPixelRatio) > 0.001)
-        ) {
-            vxBasePixelRatio = currentRatio;
-            vxAppliedPixelRatio = currentRatio;
-            vxResolutionScale = 1.0;
-            vxPreviousQuality = quality;
-            vxAverageFrameTime = 16.67;
-            vxLastAdjustment = now;
-            vxStableSince = 0;
-        }
-
-        const elapsed = vxPreviousFrameTime > 0 ? now - vxPreviousFrameTime : 16.67;
-
-        vxPreviousFrameTime = now;
-
-        if (!state?.active || state.paused || elapsed > 250 || elapsed <= 0) {
-            vxStableSince = 0;
-            vxLastAdjustment = now;
-            return;
-        }
-
-        vxAverageFrameTime += (elapsed - vxAverageFrameTime) * 0.08;
-
-        const targetFps = state.fpsLimit > 0 ? Math.min(state.fpsLimit, 60) : 60;
-
-        const targetFrameTime = 1000 / targetFps;
-
-        let nextScale = vxResolutionScale;
-
-        // Reduce resolution gradually under sustained load.
-
-        if (vxAverageFrameTime > targetFrameTime * 1.12 && now - vxLastAdjustment >= 1500) {
-            const reduction = vxAverageFrameTime > targetFrameTime * 1.45 ? 0.1 : 0.05;
-            const minimumScale = 0.85;
-
-            nextScale = Math.max(
-                minimumScale,
-                vxResolutionScale - reduction
-            );
-
-            vxStableSince = 0;
-        } else if (vxAverageFrameTime <= targetFrameTime * 1.03) {
-            if (!vxStableSince) {
-                vxStableSince = now;
-            }
-
-            // Recover visual quality slowly.
-
-            if (now - vxStableSince >= 8000 && now - vxLastAdjustment >= 8000) {
-                nextScale = Math.min(1.0, vxResolutionScale + 0.05);
-            }
-        } else {
-            vxStableSince = 0;
-        }
-
-        if (Math.abs(nextScale - vxResolutionScale) < 0.001) {
-            return;
-        }
-
-        vxResolutionScale = nextScale;
-
-        vxAppliedPixelRatio = vxBasePixelRatio * vxResolutionScale;
-
-        renderer.setPixelRatio(vxAppliedPixelRatio);
-
-        vxLastAdjustment = now;
-        vxStableSince = 0;
-    }
-
-        function render(scene, camera, quality, motionState) {
-
-        updateAdaptiveResolutionV7(quality, motionState);
 
         updateMotionBlur(quality, motionState);
 
