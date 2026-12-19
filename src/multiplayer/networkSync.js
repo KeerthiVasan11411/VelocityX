@@ -23,7 +23,6 @@ const motionAcceleration = new T.Vector3();
 const syncVecA = new T.Vector3();
 const syncVecB = new T.Vector3();
 
-// VX_MULTIPLAYER_NETCODE_V4_STAGE1
 
 function snapshotInterval(current, previous) {
     if (Number.isFinite(current.captured) && Number.isFinite(previous.captured)) {
@@ -82,7 +81,6 @@ export function receiveSnapshot(p, d, now) {
 
         p.jitter += 0.1 * (variation - p.jitter);
 
-        // VX_NETCODE_V5_STAGE1
         //
         // Track recent packet timing variation separately from the
         // long-term jitter average. The percentile reacts to short
@@ -98,11 +96,8 @@ export function receiveSnapshot(p, d, now) {
 
         const sourceInterval = p.sourceInterval || 16.67;
 
-        // VX_LAN_SMOOTH_SYNC_V113
 
-        // VX_LOW_LATENCY_SYNC_V121
 
-        // VX_FINAL_MULTIPLAYER_SYNC_V1
         //
         // Low-latency adaptive jitter buffer.
         //
@@ -114,7 +109,6 @@ export function receiveSnapshot(p, d, now) {
             burstJitter * 1.2
         );
 
-        // VX_PUBLIC_NETWORK_SMOOTHING_V1
         //
         // A LAN can safely run close to the source cadence. Public hosting
         // needs a little more reserve when RTT rises, otherwise normal WAN
@@ -130,7 +124,6 @@ export function receiveSnapshot(p, d, now) {
             24 + wanReserve
         );
 
-        // VX_ADVANCED_SYNC_V2
         // Add a measured buffer-health reserve. The receiver expands quickly
         // when packets repeatedly arrive too late for interpolation, then
         // sheds that reserve slowly once the connection becomes stable.
@@ -276,7 +269,6 @@ function hermite(a, b, va, vb, f, seconds) {
     });
 }
 
-// VX_TRAJECTORY_COMPENSATION_V122
 
 const vxLeadVelocity = new T.Vector3();
 const vxLeadAcceleration = new T.Vector3();
@@ -285,7 +277,6 @@ const vxLeadAxis = new T.Vector3();
 const vxLeadRotation = new T.Quaternion();
 const vxLeadDelta = new T.Quaternion();
 
-// VX_TRAJECTORY_STABILITY_V123
 
 function compensateTrajectory(p, pose, now, dt) {
     const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
@@ -317,7 +308,6 @@ function compensateTrajectory(p, pose, now, dt) {
 
     confidence *= clamp(1 - acceleration.length() / 30, 0.35, 1);
 
-    // VX_COLLISION_AWARE_SYNC_V2
     // Close racing favors authoritative accuracy over trajectory lead.
     // Far-away peers can use the full visual compensation budget.
     const collisionDistance = Number.isFinite(p.collisionDistance) ? p.collisionDistance : Infinity;
@@ -404,7 +394,6 @@ export function sampleSnapshot(p, now, dt) {
 
     const sourceInterval = p.sourceInterval || 16.67;
 
-    // VX_FINAL_MULTIPLAYER_SYNC_V1
     // Preserve the adaptive buffer while allowing the clean-network
     // low-latency target selected above.
     const safeDelay = Math.max(24, p.delay);
@@ -425,7 +414,6 @@ export function sampleSnapshot(p, now, dt) {
 
         // Small playback-rate adjustments keep playback centred
         // inside the interpolation buffer without hard snapping.
-        // VX_ADAPTIVE_PLAYBACK_V124
 
         const jitter = Math.max(0, p.jitter || 0);
 
@@ -532,7 +520,6 @@ export function sampleSnapshot(p, now, dt) {
 
     const t = Math.min(0.26, raw);
 
-    // VX_NETCODE_V5_STAGE1
     //
     // Dead-reckon briefly through a missing packet, then gradually
     // remove velocity instead of allowing a remote vehicle to travel
@@ -598,7 +585,6 @@ export function sampleSnapshot(p, now, dt) {
     );
 }
 
-// VX_NETCODE_V5_STAGE2
 //
 // Smooth remote trajectory reconciliation.
 //
@@ -606,7 +592,6 @@ export function sampleSnapshot(p, now, dt) {
 // preserved briefly and decayed smoothly when fresh snapshots
 // revise a predicted trajectory.
 export function reconcilePose(p, pose, dt) {
-    // VX_NETCODE_V5_STAGE2_FLICKER_FIX
     //
     // IMPORTANT:
     // These must be independent objects. Shared scratch vectors/quaternions
@@ -654,7 +639,6 @@ export function reconcilePose(p, pose, dt) {
                 ? p.lastSampleVelocity
                 : pose.v;
 
-            // VX_VISUAL_RECONCILIATION_V125
 
             const projected = syncVecB
                 .copy(p.renderPosition)
