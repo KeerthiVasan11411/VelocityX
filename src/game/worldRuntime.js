@@ -58,7 +58,7 @@ try {
     renderer.setSize(innerWidth, innerHeight);
     const GRAPHICS_CONFIG = {
         maximumPixelRatio: 3,
-        maximumRenderPixels: 4100000,
+        maximumRenderPixels: PACIFIC_RUSH ? 3000000 : 4100000,
         qualityScales: {
             Low: 0.6,
             Medium: 0.8,
@@ -97,7 +97,8 @@ try {
     function applyRenderQuality(width = innerWidth, height = innerHeight) {
         const ultra = renderQuality === "Ultra";
 
-        const pixelBudget = ultra ? 4100000 : GRAPHICS_CONFIG.maximumRenderPixels;
+        const pixelBudget =
+            ultra && !PACIFIC_RUSH ? 4100000 : GRAPHICS_CONFIG.maximumRenderPixels;
 
         const ratio = Math.min(
             (window.devicePixelRatio || 1) * GRAPHICS_CONFIG.qualityScales[renderQuality],
