@@ -1,6 +1,7 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // Common structure verified in the selected GLB files.
 
@@ -22,6 +23,32 @@ export const VEHICLES = [
 
 const loader = new GLTFLoader();
 
+// One parsed GLTF template per vehicle for the lifetime of the page.
+// Garage previews and gameplay instances clone the scene graph from this
+// template, so switching modes never reparses the same multi-megabyte GLB.
+const vehicleTemplateLoads = new Map();
+
+function loadVehicleTemplate(config) {
+    if (!vehicleTemplateLoads.has(config.id)) {
+        const task = loadSmartGLB(loader, config.url).catch((error) => {
+            vehicleTemplateLoads.delete(config.id);
+            throw error;
+        });
+
+        vehicleTemplateLoads.set(config.id, task);
+    }
+
+    return vehicleTemplateLoads.get(config.id);
+}
+
+export function preloadVehicle(id) {
+    const config = VEHICLES.find((v) => v.id === id);
+
+    if (!config) throw new Error(`Unknown vehicle: ${id}`);
+
+    return loadVehicleTemplate(config).then(() => undefined);
+}
+
 export async function loadVehicle(id) {
     const config = VEHICLES.find((v) => v.id === id);
 
@@ -29,10 +56,12 @@ export async function loadVehicle(id) {
         throw new Error(`Unknown vehicle: ${id}`);
     }
 
-    const gltf = await loadSmartGLB(loader, config.url);
+    const gltf = await loadVehicleTemplate(config);
 
     const root = new THREE.Group();
-    const model = gltf.scene;
+    // SkeletonUtils.clone gives every consumer independent Object3D nodes
+    // while safely sharing immutable geometry/material/texture resources.
+    const model = cloneSkeleton(gltf.scene);
 
     root.add(model);
     root.updateMatrixWorld(true);
@@ -299,6 +328,7 @@ export async function loadVehicle(id) {
         triangles,
         meshes,
         materialCount: materials.size,
+        sharedAssetResources: true,
     };
 }
 
@@ -324,6 +354,11 @@ export function disposeVehicle(vehicle) {
     });
 
     vehicle.root.removeFromParent();
+
+    // Geometry/material/texture resources belong to the page-lifetime parsed
+    // template cache and may still be used by Garage or another instance.
+    // Disposing them here would corrupt warm-cache instances and force reloads.
+    if (vehicle.sharedAssetResources) return;
 
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
