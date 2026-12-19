@@ -60,7 +60,11 @@ function scheduleSelectedMapTransferPreload() {
     setTimeout(start, 700);
 }
 
-scheduleSelectedMapTransferPreload();
+const gameplayTransitionPending = sessionStorage.getItem("vx-gameplay-transition-v4") !== null;
+
+if (!gameplayTransitionPending) {
+    scheduleSelectedMapTransferPreload();
+}
 
 //
 // Prepare the selected map's GLTF during Garage idle.
@@ -145,7 +149,9 @@ function scheduleSelectedMapParsePreload() {
     setTimeout(start, 1500);
 }
 
-scheduleSelectedMapParsePreload();
+if (!gameplayTransitionPending) {
+    scheduleSelectedMapParsePreload();
+}
 
 let worldRuntimePromise = null;
 
