@@ -787,33 +787,54 @@ export function installLobby() {
         }
 
         /*
-         * Different map, but gameplay has not been created yet.
-         * Update the URL in-place so worldRuntime sees the selected map
-         * while the prepared GLTF remains alive in this document.
+         * Different map.
+         *
+         * If a gameplay world already exists, worldRuntime and its selected
+         * map modules are already instantiated for that map. Rewriting only
+         * the URL cannot rebuild Three/Rapier state, and waiting for another
+         * vx:world-ready would deadlock the loader. Use the established
+         * controlled document transition for this case.
+         *
+         * Before the first world exists we keep the fast in-document path so
+         * the prepared GLTF remains alive and can be consumed immediately.
          */
         departing = true;
         worldLoadPercent = 0;
         render();
 
+        const pendingFree = {
+            map: selectedMap,
+            car: selected,
+            weather: selectedWeather,
+        };
+
         sessionStorage.setItem(
             "vx-free-after-map-load-v4",
-            JSON.stringify({
-                map: selectedMap,
-                car: selected,
-                weather: selectedWeather,
-            })
+            JSON.stringify(pendingFree)
         );
+
+        if (worldReady) {
+            sessionStorage.setItem(
+                "vx-gameplay-transition-v4",
+                JSON.stringify({
+                    mode: "free",
+                    map: selectedMap,
+                    car: selected,
+                    weather: selectedWeather,
+                })
+            );
+
+            document.documentElement.classList.add("vx-internal-game-load");
+            location.replace(mapUrl(selectedMap));
+
+            return;
+        }
 
         history.replaceState(history.state, "", mapUrl(selectedMap));
 
         window.dispatchEvent(
             new CustomEvent("vx:load-world", {
-                detail: {
-                    mode: "free",
-                    map: selectedMap,
-                    car: selected,
-                    weather: selectedWeather,
-                },
+                detail: pendingFree,
             })
         );
     };
