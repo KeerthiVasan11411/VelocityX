@@ -117,7 +117,7 @@ export function installLobbyAudio(panel, socket) {
                 }
             }
         } catch (e) {
-            console.warn("Lobby audio:", e);
+            
         }
     }
     for (const event of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
