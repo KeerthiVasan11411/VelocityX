@@ -136,22 +136,33 @@ async function prepareSelectedMapGLB(mapOverride = null) {
 }
 
 function scheduleSelectedMapParsePreload() {
+    let started = false;
+
     const start = () => {
-        void prepareSelectedMapGLB().catch(() => {
-            // Normal world loading remains the fallback.
-        });
+        if (started) return;
+        started = true;
+
+        const prepare = () => {
+            void prepareSelectedMapGLB().catch(() => {
+                // Normal world loading remains the fallback.
+            });
+        };
+
+        if ("requestIdleCallback" in window) {
+            window.requestIdleCallback(prepare, { timeout: 1800 });
+            return;
+        }
+
+        setTimeout(prepare, 120);
     };
 
-    if ("requestIdleCallback" in window) {
-        window.requestIdleCallback(
-            start,
-            { timeout: 2500 }
-        );
+    // Do not let a large map parse race the first visible vehicle and its
+    // Next/Previous neighbours. Once those three are warm, map preparation
+    // gets priority over the remaining low-probability showroom cars.
+    window.addEventListener("vx:showroom-priority-ready", start, { once: true });
 
-        return;
-    }
-
-    setTimeout(start, 1500);
+    // Safety fallback for unusual startup paths where the showroom is hidden.
+    setTimeout(start, 5000);
 }
 
 if (!gameplayTransitionPending) {
