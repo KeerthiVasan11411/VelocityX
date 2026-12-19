@@ -1,11 +1,9 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
-console.info("[VX WORLD] 1 - worldRuntime module started");
 import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 import { installNetworkRace } from "../multiplayer/networkRace.js";
-
 
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
@@ -13,7 +11,6 @@ import { createUltraGraphics } from "../graphics/ultraGraphics.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-
 
 import {
     PACIFIC_RUSH,
@@ -166,9 +163,6 @@ try {
             return null;
         });
 
-    console.info("[VX PRELOAD] Driving + Rapier preload started");
-    console.info("[VX WORLD] 2 - starting map GLB load");
-
     // VX_GARAGE_PARSED_MAP_PRELOAD_V1
     const mapAssetUrl = PACIFIC_RUSH
         ? "/assets/maps/pacific-rush/tahiti_maze.glb"
@@ -217,7 +211,6 @@ try {
 
     const root = mapGLTF.scene;
 
-    console.info("[VX WORLD] 3 - map GLB loaded");
 root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     scene.add(root);
     scene.updateMatrixWorld(true);
@@ -253,7 +246,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             }
         }
     });
-
 
     const roads = [];
     const terrain = [];
@@ -360,11 +352,9 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     // Cache the transformation matrices of the static map.
     root.updateMatrixWorld(true);
 
-
     root.traverse((object) => {
         object.matrixAutoUpdate = false;
         object.matrixWorldAutoUpdate = false;
-
 
     });
 
@@ -444,7 +434,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         });
     }
 
-
     if (PACIFIC_RUSH) optimizeStaticMap(root, scene);
 
     function overview() {
@@ -460,15 +449,12 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     if (!PACIFIC_RUSH) installRoadSafety(scene);
     const { createRace } = await import("../racing/raceManager.js");
     const race = createRace(scene, track);
-    console.info("[VX WORLD] 4 - waiting for preloaded driving system");
 
     const { createDrivingSystem } = await drivingModulePromise;
 
     // Rapier preload is intentionally not awaited here.
     // createPhysicsWorld() will reuse the cached module promise when driving starts.
     void rapierPreloadPromise;
-
-    console.info("[VX WORLD] 5 - driving system ready");
 
     const driving = createDrivingSystem({
         scene,
@@ -490,27 +476,17 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         const { car, weather, done } = e.detail;
         try {
             if (race.online || driving.active) throw Error("Driving session active");
-            console.info("[VX FREE] 1 - free drive event received", car);
 
             driving.selectCar(car);
-            console.info("[VX FREE] 2 - car selected");
 
             race.setFreeMode();
             environment.setMode(weather ?? "day");
 
-            console.info("[VX FREE] 3 - starting driving system");
-
             await driving.start();
 
-            console.info(
-                "[VX FREE] 4 - driving start resolved",
-                "active:",
-                driving.active
-            );
 
             done(driving.active);
 
-            console.info("[VX FREE] 5 - completion callback sent");
         } catch (err) {
             console.error(err);
             done(false);
@@ -530,7 +506,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         getPerformanceText: () => performanceText,
     });
     const audioRight = new T.Vector3();
-    console.info("[VX WORLD] 6 - WORLD READY");
 
     window.dispatchEvent(new Event("vx:world-ready"));
 
@@ -549,7 +524,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             audio.update(dt, null);
             return;
         }
-
 
         if (driving.active) {
             if (!motorsportHUD.paused) {
