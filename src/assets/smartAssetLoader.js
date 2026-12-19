@@ -29,7 +29,6 @@ function reportProgress(loaded, total, started) {
     );
 }
 
-// VX_VEHICLE_ASSET_LOADING_V2
 // Production GLBs are immutable deployment assets. Let the browser/CDN cache
 // them normally instead of forcing HEAD + multiple no-store Range requests.
 // This removes request round trips from showroom switching while preserving
