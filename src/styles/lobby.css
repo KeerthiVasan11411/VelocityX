@@ -1008,3 +1008,56 @@
     font-size: 8px;
     letter-spacing: 0.06em;
 }
+
+
+/* Compact top-right graphics settings control */
+#vx-graphics-control {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+#vx-graphics-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 48px !important;
+    min-width: 48px !important;
+    padding: 0 !important;
+}
+
+.vx-settings-icon {
+    position: relative;
+    display: block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.vx-settings-icon::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+}
+
+.vx-settings-icon::after {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: -5px;
+    width: 2px;
+    height: 26px;
+    background: currentColor;
+    box-shadow: 0 0 0 0 currentColor;
+    transform: rotate(45deg);
+    transform-origin: center;
+    opacity: 0.9;
+}
+
+#vx-graphics-menu {
+    left: auto;
+    right: 0;
+}
