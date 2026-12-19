@@ -218,11 +218,13 @@ export function createDrivingSystem({
 
         lookAhead: 5.0,
 
-        pitchResponse: 3.0,
+        pitchResponse: 5.2,
 
-        maximumPitch: THREE.MathUtils.degToRad(30),
+        heightResponse: 6.5,
 
-        slopeInfluence: 0.85,
+        maximumPitch: THREE.MathUtils.degToRad(34),
+
+        slopeInfluence: 0.94,
 
         minimumRoadClearance: 1.5,
 
@@ -393,17 +395,21 @@ export function createDrivingSystem({
 
             const heightError = p.y - chase.y;
 
-            const heightRate = 4 + Math.min(Math.abs(heightError) * 2, 8);
-
-            chase.y += heightError * (1 - Math.exp(-heightRate * frameTime));
-
-            chase.y = THREE.MathUtils.clamp(
-                chase.y,
-
-                p.y - 0.45,
-
-                p.y + 0.45
+            // Smooth road-elevation spring. Large hill/crest errors catch up
+            // faster, while small suspension movement remains filtered.
+            const elevationUrgency = THREE.MathUtils.smoothstep(
+                Math.abs(heightError),
+                0.15,
+                2.5
             );
+
+            const heightRate =
+                CHASE_CONFIG.heightResponse +
+                elevationUrgency * 5.5;
+
+            chase.y +=
+                heightError *
+                (1 - Math.exp(-heightRate * frameTime));
 
             chase.pitch +=
                 (desiredPitch - chase.pitch) *
@@ -438,7 +444,7 @@ export function createDrivingSystem({
         // Keep the camera attached to the interpolated
         // vehicle position without excessive vertical lag.
 
-        const stableHeight = THREE.MathUtils.clamp(chase.y, p.y - 0.35, p.y + 0.35);
+        const stableHeight = chase.y;
 
         chasePosition.set(p.x, stableHeight + verticalOffset, p.z);
 
