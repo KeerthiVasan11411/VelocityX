@@ -812,56 +812,7 @@
                 updateOrientation();
             })();
         </script>
-        <style>
-            #vass-startup {
-                position: fixed;
-                inset: 0;
-                z-index: 2147483647;
-                background: #050608;
-                color: #fff;
-                font:
-                    15px Orbitron Variable,
-                    sans-serif;
-                display: grid;
-                place-items: end center;
-                transition: opacity 0.4s ease;
-                box-sizing: border-box;
-                padding: 0 16px 13vh;
-            }
-            #vass-startup .vass-progress {
-                width: min(48vw, 650px);
-                min-width: 230px;
-                text-align: center;
-            }
-            #vass-startup .vass-track {
-                height: 8px;
-                background: #ffffff26;
-                border: 1px solid #ffffff50;
-                transform: skewX(-18deg);
-                overflow: hidden;
-                margin-top: 16px;
-            }
-            #vass-startup .vass-fill {
-                height: 100%;
-                width: 0;
-                background: linear-gradient(90deg, #b90016, #ff3347);
-                transition: width 0.35s ease;
-            }
-            #vass-startup button {
-                margin-top: 16px;
-                padding: 8px 18px;
-                color: white;
-                background: #b90016;
-                border: 0;
-                cursor: pointer;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                #vass-startup,
-                #vass-startup .vass-fill {
-                    transition: none;
-                }
-            }
-        </style>
+        
 
         <!-- VX_VASS_FINAL_STARTUP_V12 -->
         <style>
@@ -901,7 +852,17 @@
                 margin: auto;
                 overflow: visible;
                 opacity: 1;
+                transform: translateZ(0) scale(1);
+                transform-origin: center;
+                will-change: opacity, transform;
                 filter: drop-shadow(0 0 1px rgba(255,255,255,.32));
+            }
+            #vass-startup.vass-logo-reveal .vass-flight-logo {
+                animation: vxVassLogoRevealV13 1.05s cubic-bezier(.16,1,.3,1) both;
+            }
+            @keyframes vxVassLogoRevealV13 {
+                0% { opacity: 0; transform: translateZ(0) scale(.965); }
+                100% { opacity: 1; transform: translateZ(0) scale(1); }
             }
             #vass-startup .vass-company {
                 margin-top: 14px;
@@ -979,43 +940,9 @@
                                 <stop offset="100%" stop-color="#9399a4" />
                             </linearGradient>
 
-                            <linearGradient id="vx-awakening-beam">
-                                <stop offset="0" stop-color="white" stop-opacity="0" />
-                                <stop offset=".5" stop-color="white" />
-                                <stop offset="1" stop-color="white" stop-opacity="0" />
-                            </linearGradient>
-                            <mask
-                                id="vx-awakening-mask"
-                                maskUnits="userSpaceOnUse"
-                                maskContentUnits="userSpaceOnUse"
-                                x="217"
-                                y="145"
-                                width="386"
-                                height="106"
-                                style="mask-type: alpha"
-                            >
-                                <rect
-                                    id="vx-reveal-base"
-                                    x="217"
-                                    y="145"
-                                    width="386"
-                                    height="106"
-                                    fill="white"
-                                    opacity="0"
-                                />
-                                <rect
-                                    id="vx-reveal-beam"
-                                    x="50"
-                                    y="100"
-                                    width="160"
-                                    height="220"
-                                    fill="url(#vx-awakening-beam)"
-                                    transform="skewX(-12)"
-                                />
-                            </mask>
                         </defs>
 
-                        <g fill="url(#vx-flight-metal)" mask="url(#vx-awakening-mask)">
+                        <g fill="url(#vx-flight-metal)">
                             <!-- V -->
 
                             <path
@@ -1363,9 +1290,6 @@
                 const vxRevealLogo = root.querySelector(".vass-flight-logo");
                 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
                 function vxCompleteLogoReveal() {
-                    vxRevealLogo.querySelector(":scope > g").removeAttribute("mask");
-                    vxRevealLogo.querySelector("#vx-awakening-mask")?.remove();
-                    vxRevealLogo.querySelector("#vx-awakening-beam")?.remove();
                     root.classList.add("vass-awakening-complete");
                 }
                 function vxBeginFinalFlight() {
@@ -1387,27 +1311,20 @@
                             resolve();
                             return;
                         }
-                        const base = document.getElementById("vx-reveal-base");
-                        const beam = document.getElementById("vx-reveal-beam");
-                        const smooth = (x) => {
-                            x = Math.max(0, Math.min(1, x));
-                            return x * x * (3 - 2 * x);
-                        };
-                        let start;
-                        function draw(now) {
-                            start ??= now;
-                            const t = (now - start) / 1000;
-                            base.setAttribute("opacity", smooth((t - 0.12) / 1.12));
-                            beam.setAttribute("x", 50 + 700 * smooth((t - 0.08) / 1.08));
-                            beam.setAttribute("opacity", 1 - smooth((t - 1.02) / 0.38));
-                            if (t < 1.62) {
-                                requestAnimationFrame(draw);
-                                return;
-                            }
+
+                        // VX_VASS_COMPOSITOR_REVEAL_V13
+                        // No SVG mask, moving white beam, or per-frame DOM writes.
+                        // Opacity/transform are compositor-friendly and do not
+                        // compete with the garage/GLB startup work on the CPU.
+                        root.classList.add("vass-logo-reveal");
+
+                        const done = () => {
                             vxCompleteLogoReveal();
-                            requestAnimationFrame(() => requestAnimationFrame(resolve));
-                        }
-                        requestAnimationFrame(draw);
+                            resolve();
+                        };
+
+                        vxRevealLogo.addEventListener("animationend", done, { once: true });
+                        setTimeout(done, 1150);
                     });
                 }
 
