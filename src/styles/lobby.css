@@ -1027,21 +1027,18 @@
 
 .vx-settings-icon {
     display: block;
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    color: #eef3f8;
     overflow: visible;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
     transition: transform 160ms ease, filter 160ms ease;
 }
 
 #vx-graphics-button:hover .vx-settings-icon,
 #vx-graphics-button[aria-expanded="true"] .vx-settings-icon {
-    transform: rotate(24deg);
-    filter: drop-shadow(0 0 4px currentColor);
+    transform: rotate(30deg);
+    filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35));
 }
 
 #vx-graphics-menu {
