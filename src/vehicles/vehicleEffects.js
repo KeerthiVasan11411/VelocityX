@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function createVehicleEffects(scene, vehicle) {
+export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } = {}) {
     const MAX_MARKS = 1600;
     const MAX_SMOKE = 100;
 
@@ -605,23 +605,35 @@ export function createVehicleEffects(scene, vehicle) {
 
         // VX_HEADLIGHT_ILLUMINATION_V8
 
-        const light = new THREE.SpotLight(0xfff8ed, 2400, 150, Math.PI / 8, 0.55, 1.5);
-
-        light.position.copy(position);
-        light.castShadow = false;
-
-        // VX_HEADLIGHT_DIRECTION_V81
-
+        // VX_HEADLIGHT_PERFORMANCE_V2
+        //
+        // Only the locally driven car needs real world illumination.
+        // Remote cars retain the same visible LED and volumetric beam but
+        // skip SpotLights, avoiding dynamic scene-light shader variants.
         const beamDistance = 35;
         const beamPitch = THREE.MathUtils.degToRad(5);
-
-        light.target.position.set(
+        const targetPosition = new THREE.Vector3(
             position.x + side * 0.7,
             position.y - Math.tan(beamPitch) * beamDistance,
             position.z + beamDistance
         );
 
-        beams.add(light, light.target);
+        if (worldHeadlights) {
+            const light = new THREE.SpotLight(
+                0xfff8ed,
+                2400,
+                150,
+                Math.PI / 8,
+                0.55,
+                1.5
+            );
+
+            light.position.copy(position);
+            light.castShadow = false;
+            light.target.position.copy(targetPosition);
+
+            beams.add(light, light.target);
+        }
 
         const visibleBeam = new THREE.Mesh(beamGeometry, beamMaterial);
 
@@ -629,7 +641,7 @@ export function createVehicleEffects(scene, vehicle) {
 
         visibleBeam.position.copy(position);
 
-        const beamDirection = light.target.position.clone().sub(position).normalize();
+        const beamDirection = targetPosition.clone().sub(position).normalize();
 
         visibleBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), beamDirection);
 
@@ -712,6 +724,43 @@ export function createVehicleEffects(scene, vehicle) {
                 child.visible = headlightsEnabled;
             }
         }
+    }
+
+    let headlightWarmupPromise = null;
+
+    function warmHeadlights(renderer, renderScene, camera) {
+        if (!renderer || !renderScene || !camera) return Promise.resolve();
+        if (headlightWarmupPromise) return headlightWarmupPromise;
+
+        const entries = beams.children
+            .filter(
+                (child) =>
+                    child.isSpotLight ||
+                    child.name === "VelocityX Front LED Glow" ||
+                    child.name?.startsWith("VelocityX Volumetric Headlight")
+            )
+            .map((object) => ({ object, visible: object.visible }));
+
+        if (!entries.length) return Promise.resolve();
+
+        headlightWarmupPromise = (async () => {
+            try {
+                // Compile the exact first-use state, including local SpotLights.
+                // The previous implementation warmed only beam meshes, leaving
+                // the expensive light-count shader variant for the first L press.
+                for (const entry of entries) entry.object.visible = true;
+
+                if (typeof renderer.compileAsync === "function") {
+                    await renderer.compileAsync(renderScene, camera);
+                } else if (typeof renderer.compile === "function") {
+                    renderer.compile(renderScene, camera);
+                }
+            } finally {
+                for (const entry of entries) entry.object.visible = entry.visible;
+            }
+        })();
+
+        return headlightWarmupPromise;
     }
 
     function setHeadlights(enabled) {
@@ -881,6 +930,7 @@ export function createVehicleEffects(scene, vehicle) {
         hide,
         dispose,
         setHeadlights,
+        warmHeadlights,
         get headlightsEnabled() {
             return headlightsEnabled;
         },
