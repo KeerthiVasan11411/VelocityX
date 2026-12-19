@@ -1,11 +1,20 @@
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 import { installRaceEvents, abortRace, departRace } from "./raceEvents.js";
 import express from "express";
-import { ENVIRONMENTS } from "../src/environment/environmentConfig.js";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
-import { randomInt } from "node:crypto";
 import { Server } from "socket.io";
+import { createOriginValidator } from "./originPolicy.js";
+import {
+    MAX_PLAYERS,
+    clearReady,
+    generateRoomCode,
+    publicRoom,
+    validCallSign,
+    validLaps,
+    validMap,
+    validWeather,
+} from "./roomState.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -17,26 +26,7 @@ const configuredOrigins = new Set(
         .filter(Boolean)
 );
 
-function isAllowedOrigin(origin) {
-    if (!origin) return true;
-
-    try {
-        const url = new URL(origin);
-        const hostname = url.hostname;
-
-        const isLocal =
-            hostname === "localhost" ||
-            hostname === "127.0.0.1" ||
-            hostname === "::1" ||
-            hostname.startsWith("192.168.") ||
-            hostname.startsWith("10.") ||
-            /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
-
-        return isLocal || configuredOrigins.has(origin);
-    } catch {
-        return false;
-    }
-}
+const isAllowedOrigin = createOriginValidator(configuredOrigins);
 
 const io = new Server(httpServer, {
     cors: {
@@ -49,50 +39,7 @@ const io = new Server(httpServer, {
 });
 
 const PORT = Number(process.env.PORT || 3000);
-const MAX_PLAYERS = 8;
-
 const rooms = new Map();
-
-function generateRoomCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-    let code;
-
-    do {
-        code = Array.from({ length: 6 }, () => chars[randomInt(chars.length)]).join("");
-    } while (rooms.has(code));
-
-    return code;
-}
-
-function validCallSign(value) {
-    return typeof value === "string" && /^[a-zA-Z0-9 _-]{2,16}$/.test(value.trim());
-}
-
-function validLaps(value) {
-    return Number.isInteger(value) && value >= 1 && value <= 5;
-}
-
-function validMap(value) {
-    return value === "chamonix" || value === "pacific-rush";
-}
-
-function validWeather(value) {
-    return typeof value === "string" && Object.hasOwn(ENVIRONMENTS, value);
-}
-
-function publicRoom(room) {
-    return {
-        code: room.code,
-        hostId: room.hostId,
-        laps: room.laps,
-        weather: room.weather,
-        map: room.map,
-        status: room.status,
-        maxPlayers: MAX_PLAYERS,
-        players: [...room.players.values()],
-    };
-}
 
 function broadcastRoom(room) {
     io.to(room.code).emit("room:update", publicRoom(room));
@@ -100,12 +47,6 @@ function broadcastRoom(room) {
 
 function getRoom(socket) {
     return rooms.get(socket.data.roomCode);
-}
-
-function clearReady(room) {
-    for (const player of room.players.values()) {
-        player.ready = false;
-    }
 }
 
 function leaveRoom(socket) {
@@ -179,7 +120,7 @@ io.on("connection", (socket) => {
 
         leaveRoom(socket);
 
-        const code = generateRoomCode();
+        const code = generateRoomCode(rooms);
 
         const room = {
             code,
