@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { VEHICLES, loadVehicle } from "../vehicles/vehicleLoader.js";
+import { VEHICLES, loadVehicle, preloadVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
@@ -158,38 +158,19 @@ export function installShowroom(host, onSelect) {
             orbitResume = performance.now() + 3500;
         });
     }
-    // Keep showroom vehicles alive after their first load.
-    // Returning to an already-viewed vehicle is therefore instant and
-    // does not repeat GLB parsing, texture upload and geometry setup.
-    const vehicleCache = new Map();
-
-    // Prepare remaining showroom vehicles progressively after the
-    // first visible vehicle is ready. Only one GLB is prepared at a
-    // time to avoid competing with the active showroom render loop.
+    // Cache only the parsed GLTF templates, not nine complete showroom
+    // vehicle instances. loadVehicle() clones a warm template quickly while
+    // avoiding a second full set of Object3D/wheel/bounds metadata in memory.
     const vehicleLoads = new Map();
 
-    let preloadStarted = false;
-
     function getCachedVehicle(id) {
-        const cached = vehicleCache.get(id);
-
-        if (cached) {
-            return Promise.resolve(cached);
-        }
-
         if (vehicleLoads.has(id)) {
             return vehicleLoads.get(id);
         }
 
-        const task = loadVehicle(id)
-            .then((vehicle) => {
-                vehicleCache.set(id, vehicle);
-
-                return vehicle;
-            })
-            .finally(() => {
-                vehicleLoads.delete(id);
-            });
+        const task = loadVehicle(id).finally(() => {
+            vehicleLoads.delete(id);
+        });
 
         vehicleLoads.set(id, task);
 
@@ -231,7 +212,7 @@ export function installShowroom(host, onSelect) {
         // Run both downloads together so Next/Previous do not wait behind
         // unrelated cars in the nine-vehicle preload queue.
         await Promise.allSettled(
-            adjacent.map((id) => getCachedVehicle(id))
+            adjacent.map((id) => preloadVehicle(id))
         );
 
         // The visible car and both likely next choices are now warm. Allow
@@ -249,7 +230,7 @@ export function installShowroom(host, onSelect) {
             await waitForShowroomIdle();
 
             try {
-                await getCachedVehicle(id);
+                await preloadVehicle(id);
             } catch (error) {
                 // Background preparation is optional.
                 // Normal on-demand loading remains available.
