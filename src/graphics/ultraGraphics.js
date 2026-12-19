@@ -485,43 +485,6 @@ export function createUltraGraphics(renderer) {
 
     const cockpitVisibility = [];
     const vxVehicleRenderLayers = [];
-    let cockpitVisibilityScene = null;
-    let cockpitVisibilityRoot = null;
-    let cockpitVisibilityGeneration = null;
-
-    function rebuildCockpitVisibility(scene, root, generation) {
-        if (
-            cockpitVisibilityScene === scene &&
-            cockpitVisibilityRoot === root &&
-            cockpitVisibilityGeneration === generation
-        ) {
-            return;
-        }
-
-        cockpitVisibility.length = 0;
-
-        scene.traverseVisible((object) => {
-            if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
-                return;
-            }
-
-            let parent = object;
-
-            while (parent) {
-                if (parent === root) return;
-                parent = parent.parent;
-            }
-
-            cockpitVisibility.push({
-                object,
-                mask: object.layers.mask,
-            });
-        });
-
-        cockpitVisibilityScene = scene;
-        cockpitVisibilityRoot = root;
-        cockpitVisibilityGeneration = generation;
-    }
 
     function vxRestoreVehicleLayers() {
         for (const entry of vxVehicleRenderLayers) {
@@ -555,7 +518,7 @@ export function createUltraGraphics(renderer) {
         let completed = false;
         let environmentCalls;
 
-        rebuildCockpitVisibility(scene, root, motionState?.generation);
+        cockpitVisibility.length = 0;
 
         try {
             // -----------------------------------------
@@ -625,11 +588,29 @@ export function createUltraGraphics(renderer) {
 
             scene.background = null;
 
-            // Hide cached environment renderables temporarily.
-            // The world is static during a driving generation, so rebuilding
-            // this list every frame only burns CPU without changing output.
+            // Hide environment renderables temporarily.
+            // Keep scene lighting and vehicle hierarchy. This traversal remains
+            // live because multiplayer vehicles/effects can join or leave at
+            // any time during the same driving generation.
+            scene.traverseVisible((object) => {
+                if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
+                    return;
+                }
+
+                let parent = object;
+
+                while (parent) {
+                    if (parent === root) return;
+                    parent = parent.parent;
+                }
+
+                cockpitVisibility.push({
+                    object,
+                    mask: object.layers.mask,
+                });
+            });
+
             for (const entry of cockpitVisibility) {
-                entry.mask = entry.object.layers.mask;
                 entry.object.layers.mask = 0;
             }
 
@@ -652,6 +633,8 @@ export function createUltraGraphics(renderer) {
             for (const entry of cockpitVisibility) {
                 entry.object.layers.mask = entry.mask;
             }
+
+            cockpitVisibility.length = 0;
 
             root.visible = previousRootVisibility;
 
