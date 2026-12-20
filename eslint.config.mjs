@@ -12,7 +12,7 @@ export default [
     },
 
     {
-        files: ["src/**/*.js", "server/**/*.js"],
+        files: ["src/**/*.js", "server/**/*.js", "tools/**/*.js"],
 
         languageOptions: {
             ecmaVersion: "latest",
