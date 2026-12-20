@@ -84,13 +84,6 @@ try {
         }
     } catch {}
 
-    function setMotionBlurQuality(quality) {
-        if (["Off", "Low", "Medium", "High", "Ultra"].includes(quality)) {
-            motionBlurQuality = quality;
-            ultraGraphicsRef?.setMotionBlurQuality?.(quality);
-        }
-    }
-
     // Remove the obsolete saved 30 FPS cap once.
     try {
         if (!localStorage.getItem("vx-fps-v3-migrated")) {
@@ -137,16 +130,6 @@ try {
 
             ultraGraphicsRef?.handleResolutionChange?.();
         }
-    }
-
-    function setRenderQuality(quality) {
-        if (!(quality in GRAPHICS_CONFIG.qualityScales)) return;
-
-        renderQuality = quality;
-
-        const rect = renderer.domElement.getBoundingClientRect();
-
-        applyRenderQuality(rect.width || innerWidth, rect.height || innerHeight);
     }
 
     function setFpsLimit(limit) {
@@ -378,15 +361,12 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     if (PACIFIC_RUSH) {
         const convertedMaterials = new Map();
 
-        let inspected = 0;
-        let converted = 0;
 
         function makeRoadLightResponsive(material) {
             if (!material) {
                 return material;
             }
 
-            inspected++;
 
             if (!material.isMeshBasicMaterial) {
                 return material;
@@ -425,7 +405,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
             convertedMaterials.set(material, replacement);
 
-            converted++;
 
             return replacement;
         }
