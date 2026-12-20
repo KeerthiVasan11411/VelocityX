@@ -183,8 +183,6 @@ export async function createPhysicsWorld(scene) {
                         F.FIX_INTERNAL_EDGES |
                         (F.MERGE_DUPLICATE_VERTICES ?? 0) |
                         (F.DELETE_DEGENERATE_TRIANGLES ?? 0);
-                } else {
-                    
                 }
             }
 
