@@ -1,4 +1,4 @@
-// VelocityX map adapter: Pacific Rush (Tahiti Maze) â€“ Free Drive V1.
+// VelocityX map adapter: Pacific Rush (Tahiti Maze) - Free Drive V1.
 // The supplied model uses material groups rather than descriptive road object names.
 export const PACIFIC_RUSH = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
 
