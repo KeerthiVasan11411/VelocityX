@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server/index.js",
   "scripts": {
-    "test": "node --check server/index.js && node --check src/game/main.js",
+    "test": "node tools/checkSyntax.js && node tools/networkSync.test.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
