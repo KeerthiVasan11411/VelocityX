@@ -125,6 +125,13 @@ export function createUltraGraphics(renderer) {
         recoveryTime = 0.25;
 
         material.uniforms.uMotionBlur.value = 0;
+
+        // Capture failures are sticky only until an explicit graphics reset.
+        // A resize/quality transition can recreate valid framebuffer storage.
+        framebufferCopyFailed = false;
+        cockpitBlurFailed = false;
+        cockpitCaptureValidated = false;
+        chaseCaptureValidated = false;
     }
 
     function setMotionBlurQuality(quality) {
@@ -726,13 +733,6 @@ export function createUltraGraphics(renderer) {
         renderer.render(scene, camera);
 
         lastSceneCalls = renderer.info.render.calls;
-
-        // Never run post-processing over the cockpit.
-        // Preserve the original first-person frame.
-
-        if (motionState?.interior) {
-            return;
-        }
 
         if (framebufferCopyFailed) {
             return;
