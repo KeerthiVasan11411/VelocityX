@@ -315,7 +315,7 @@ export function installShowroom(host, onSelect) {
             void preloadRemainingVehicles(id);
         } catch (e) {
             if (t === token) {
-                $("status").textContent = "Vehicle preview failed: " + e.message + " ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â retrying...";
+                $("status").textContent = "Vehicle preview failed: " + e.message + " - retrying...";
                 if (!selected) {
                     onSelect(id);
                     window.dispatchEvent(new Event("vx:preview-ready"));
