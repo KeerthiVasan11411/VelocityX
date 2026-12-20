@@ -263,7 +263,7 @@ body.vx-menu-open #vx-live-standings {
         }
         if (p.car) disposeVehicle(p.car);
     }
-    function updateVisual(p, pose) {
+    function updateVisual(p) {
         const v = p.visual;
         if (!v) return;
         const root = p.car.root;
@@ -328,6 +328,7 @@ body.vx-menu-open #vx-live-standings {
         }
         if (got && session === clockSession) {
             offset = bestOffset;
+            ping = bestRtt;
             clockSamples = [{ rtt: bestRtt, offset: bestOffset }];
         }
     }
@@ -388,8 +389,6 @@ body.vx-menu-open #vx-live-standings {
         for (const p of session.players) {
             if (p.id === socket.id) continue;
             const peer = {
-                p: new T.Vector3(),
-                q: new T.Quaternion(),
                 seen: false,
                 car: null,
                 buffer: [],
@@ -508,6 +507,8 @@ body.vx-menu-open #vx-live-standings {
     document.head.append(resultStyle);
     function showResults(d) {
         const me = d.results.find((p) => p.id === socket.id);
+        const circuitName =
+            session?.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX GRAND CIRCUIT";
         if (!me || me.status === "RACING") return;
         const winner = me.position === 1,
             podium = me.position === 2 || me.position === 3;
@@ -574,8 +575,8 @@ body.vx-menu-open #vx-live-standings {
             hero
         );
         add("h2", String(me.name).toUpperCase(), hero);
-        add("small", me.survivor ? "LAST DRIVER STANDING" : "CHAMONIX GRAND CIRCUIT", hero);
-        if (me.survivor) add("small", "CHAMONIX GRAND CIRCUIT", hero);
+        add("small", me.survivor ? "LAST DRIVER STANDING" : circuitName, hero);
+        if (me.survivor) add("small", circuitName, hero);
         const fmt = (s) => {
             if (!Number.isFinite(s)) return "--";
             const n = Math.max(0, Math.round(s * 100));
@@ -686,6 +687,7 @@ body.vx-menu-open #vx-live-standings {
                     probePending = false;
                     const rtt = performance.now() - now;
                     if (err || !Number.isFinite(server)) return;
+                    ping = ping === null ? rtt : ping + 0.15 * (rtt - ping);
                     clockSamples.push({ rtt, offset: server - t0 - rtt / 2 });
                     if (clockSamples.length > 12) clockSamples.shift();
                     const best = clockSamples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));
@@ -699,33 +701,19 @@ body.vx-menu-open #vx-live-standings {
                 if (age > 3000) {
                     driving.removeOpponent(id);
                     root.visible = false;
-                    updateVisual(p, null);
+                    updateVisual(p);
                     p.effects?.setHeadlights(false);
                     p.effects?.reset();
+                    p.buffer.length = 0;
                     p.renderPosition = null;
                     p.renderRotation = null;
-                    p.playback = undefined;
-                    p.playbackRate = 1;
-                    p.trajectoryLead = 0;
-                    p.trajectoryOffset = null;
-                    p.trajectoryRotation = null;
+                    p.correction = null;
+                    p.rotationCorrection = null;
+                    p.lastMode = undefined;
                     continue;
                 }
-                // Feed measured client/server RTT into the adaptive receiver.
-                // It is used only as a bounded smoothing reserve; packet
-                // arrival jitter remains the main interpolation signal.
+                // Feed measured RTT into the adaptive interpolation buffer.
                 p.networkRtt = ping;
-
-                // Near-car synchronization prioritizes authoritative accuracy.
-                const localPose = driving.snapshot;
-                p.collisionDistance =
-                    localPose?.p && p.state?.p
-                        ? Math.hypot(
-                              localPose.p[0] - p.state.p[0],
-                              localPose.p[1] - p.state.p[1],
-                              localPose.p[2] - p.state.p[2]
-                          )
-                        : Infinity;
 
                 const sampled = sample(p, now, dt);
                 if (!sampled) continue;
@@ -733,10 +721,12 @@ body.vx-menu-open #vx-live-standings {
                 root.position.fromArray(s.p);
                 root.quaternion.fromArray(s.q).normalize();
                 root.visible = true;
-                updateVisual(p, null);
+                updateVisual(p);
 
                 if (age <= 300 && now - (p.respawnAt ?? -Infinity) >= 180) {
-                    driving.syncOpponent(id, s, p.car.size);
+                    // Physics/collision follows the authoritative sampled pose.
+                    // Visual reconciliation is intentionally render-only.
+                    driving.syncOpponent(id, sampled, p.car.size);
                 } else {
                     driving.removeOpponent(id);
                 }
