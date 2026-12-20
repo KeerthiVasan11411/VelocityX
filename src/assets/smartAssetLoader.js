@@ -55,7 +55,7 @@ async function downloadAsset(url) {
         }
 
         const reader = response.body.getReader();
-        const chunks = [];
+        const output = new Uint8Array(total);
         let loaded = 0;
 
         while (true) {
@@ -63,21 +63,17 @@ async function downloadAsset(url) {
 
             if (done) break;
 
-            chunks.push(value);
+            if (loaded + value.byteLength > output.byteLength) {
+                throw new Error(`Asset exceeded declared size: ${url}`);
+            }
+
+            output.set(value, loaded);
             loaded += value.byteLength;
             reportProgress(loaded, total, started);
         }
 
         if (loaded !== total) {
             throw new Error(`Incomplete asset download: ${loaded}/${total}`);
-        }
-
-        const output = new Uint8Array(total);
-        let offset = 0;
-
-        for (const chunk of chunks) {
-            output.set(chunk, offset);
-            offset += chunk.byteLength;
         }
 
         return output.buffer;
