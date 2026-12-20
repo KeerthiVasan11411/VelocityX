@@ -49,8 +49,14 @@ async function downloadAsset(url) {
         }
 
         const total = Number(response.headers.get("Content-Length"));
+        const contentEncoding = response.headers.get("Content-Encoding");
 
-        if (!response.body || !Number.isSafeInteger(total) || total <= 0) {
+        if (
+            !response.body ||
+            !Number.isSafeInteger(total) ||
+            total <= 0 ||
+            (contentEncoding && contentEncoding.toLowerCase() !== "identity")
+        ) {
             return response.arrayBuffer();
         }
 
