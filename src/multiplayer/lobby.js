@@ -484,9 +484,6 @@ export function installLobby() {
         worldReady = true;
         multiplayerWorldLoadRequested = false;
 
-        if (room) {
-            
-        }
 
         // Garage-first Free Ride can request the gameplay world without
         // navigating/reloading the page. Resume that pending session now
