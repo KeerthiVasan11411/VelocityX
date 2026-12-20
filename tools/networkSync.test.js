@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import {
+    receiveSnapshot,
+    sampleSnapshot,
+    reconcilePose,
+} from "../src/multiplayer/networkSync.js";
+
+const FRAME_MS = 1000 / 60;
+const SPEED = 10;
+
+function makePose(seq, generation = 0) {
+    const seconds = (seq * FRAME_MS) / 1000;
+    return {
+        seq,
+        generation,
+        captured: seq * FRAME_MS,
+        sent: seq * FRAME_MS,
+        p: [SPEED * seconds, 0, 0],
+        q: [0, 0, 0, 1],
+        v: [SPEED, 0, 0],
+        spin: [0, 0, 0, 0],
+        steer: 0,
+        flags: [true, false, false],
+        headlights: false,
+        contacts: [null, null, null, null],
+    };
+}
+
+const peer = {
+    buffer: [],
+    delay: 30,
+    jitter: 0,
+    lastSeq: -1,
+};
+
+for (let seq = 0; seq < 6; seq++) {
+    receiveSnapshot(peer, makePose(seq), 5 + seq * FRAME_MS);
+}
+
+const normal = sampleSnapshot(peer, 5 + 5 * FRAME_MS);
+assert.equal(peer.mode, "INTERP");
+assert.ok(normal.p[0] >= makePose(3).p[0] - 0.05);
+assert.ok(normal.p[0] <= makePose(5).p[0] + 0.05);
+
+const visual = reconcilePose(peer, normal, 1 / 60);
+assert.ok(Math.abs(visual.p[0] - normal.p[0]) < 1e-6);
+
+const latestTime = peer.buffer.at(-1).t;
+const predicted = sampleSnapshot(peer, latestTime + peer.delay + 50);
+assert.equal(peer.mode, "PREDICT");
+assert.ok(predicted.p[0] >= peer.buffer.at(-1).d.p[0]);
+
+const held = sampleSnapshot(peer, latestTime + peer.delay + 150);
+assert.equal(peer.mode, "HOLD");
+assert.deepEqual(held.v, [0, 0, 0]);
+
+peer.renderPosition.x += 0.5;
+peer.lastMode = "PREDICT";
+peer.lastRenderedSeq = peer.lastSeq;
+peer.lastSeq += 1;
+peer.mode = "INTERP";
+const corrected = reconcilePose(peer, normal, 1 / 60);
+assert.ok(corrected.p[0] > normal.p[0]);
+assert.ok(corrected.p[0] < normal.p[0] + 0.5);
+
+receiveSnapshot(peer, makePose(7, 1), 250);
+assert.equal(peer.generation, 1);
+assert.equal(peer.buffer.length, 1);
+assert.equal(peer.renderPosition, null);
+
+console.log("Network sync tests passed.");
