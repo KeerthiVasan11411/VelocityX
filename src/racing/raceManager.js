@@ -463,15 +463,25 @@ export function createRace(scene, track) {
         return { distance: Math.sqrt(best), index };
     }
     function crossed(a, b, g) {
-        const da = a.clone().sub(g.p).dot(g.f),
-            db = b.clone().sub(g.p).dot(g.f);
+        const ax = a.x - g.p.x;
+        const ay = a.y - g.p.y;
+        const az = a.z - g.p.z;
+        const bx = b.x - g.p.x;
+        const by = b.y - g.p.y;
+        const bz = b.z - g.p.z;
+
+        const da = ax * g.f.x + ay * g.f.y + az * g.f.z;
+        const db = bx * g.f.x + by * g.f.y + bz * g.f.z;
+
         if (!(da < 0 && db >= 0)) return false;
-        const p = a
-            .clone()
-            .lerp(b, -da / (db - da))
-            .sub(g.p);
-        const lateral = p.dot(g.n);
-        return lateral >= g.lo - 1 && lateral <= g.hi + 1 && Math.abs(p.y) < 6;
+
+        const t = -da / (db - da);
+        const ix = ax + (bx - ax) * t;
+        const iy = ay + (by - ay) * t;
+        const iz = az + (bz - az) * t;
+        const lateral = ix * g.n.x + iy * g.n.y + iz * g.n.z;
+
+        return lateral >= g.lo - 1 && lateral <= g.hi + 1 && Math.abs(iy) < 6;
     }
     function tick(dt, pos, velocity) {
         if (state === "idle" || state === "finished") return;
