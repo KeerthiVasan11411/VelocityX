@@ -1962,8 +1962,9 @@ export function createDrivingSystem({
         if (inspectionMode && !snap) return;
 
         if (!vehicle) return;
-
-        const projection = [camera.near, camera.fov, camera.far];
+        const previousNear = camera.near;
+        const previousFov = camera.fov;
+        const previousFar = camera.far;
         const root = vehicle.root;
 
         root.updateMatrixWorld(true);
@@ -2030,13 +2031,13 @@ export function createDrivingSystem({
             camera.up.set(0, 1, 0);
             camera.lookAt(cameraTarget);
         }
-
         if (
-            projection[0] !== camera.near ||
-            projection[1] !== camera.fov ||
-            projection[2] !== camera.far
-        )
+            previousNear !== camera.near ||
+            previousFov !== camera.fov ||
+            previousFar !== camera.far
+        ) {
             camera.updateProjectionMatrix();
+        }
     }
 
     function physicsStep() {
