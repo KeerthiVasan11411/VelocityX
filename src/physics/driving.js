@@ -1953,6 +1953,7 @@ export function createDrivingSystem({
     const headYaw = new THREE.Quaternion();
     const headTilt = new THREE.Quaternion();
     const headForward = new THREE.Vector3();
+    const cockpitLookOffset = new THREE.Vector3();
     const headView = new THREE.Quaternion();
     let headReady = false;
     function updateCamera(dt, snap = false) {
@@ -1985,7 +1986,7 @@ export function createDrivingSystem({
 
             cameraTarget
                 .copy(vehicle.eye)
-                .add(new THREE.Vector3(0, cockpitProfile.lookY, cockpitProfile.lookDistance));
+                .add(cockpitLookOffset.set(0, cockpitProfile.lookY, cockpitProfile.lookDistance));
 
             root.localToWorld(cameraPosition);
             root.localToWorld(cameraTarget);
