@@ -333,6 +333,14 @@ export async function loadVehicle(id) {
 }
 
 export function disposeVehicle(vehicle) {
+    vehicle.root.removeFromParent();
+
+    // Geometry/material/texture resources belong to the page-lifetime parsed
+    // template cache and may still be used by Garage or another instance.
+    // Shared clones only need to leave the scene; traversing the whole model
+    // here adds avoidable work during peer departures and vehicle switches.
+    if (vehicle.sharedAssetResources) return;
+
     const geometries = new Set();
     const materials = new Set();
     const textures = new Set();
@@ -352,13 +360,6 @@ export function disposeVehicle(vehicle) {
             }
         });
     });
-
-    vehicle.root.removeFromParent();
-
-    // Geometry/material/texture resources belong to the page-lifetime parsed
-    // template cache and may still be used by Garage or another instance.
-    // Disposing them here would corrupt warm-cache instances and force reloads.
-    if (vehicle.sharedAssetResources) return;
 
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
