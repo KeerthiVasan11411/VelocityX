@@ -134,12 +134,15 @@ export function createRace(scene, track) {
     }
     let online = null;
     const originalFrame = track.getFrame;
+    const currentPosition = new T.Vector3();
+    const previousPosition = new T.Vector3();
+    let hasPrevious = false;
+
     let state = "idle",
         next = 1,
         lap = 1,
         clock = 0,
         count = 3,
-        previous = null,
         lapStart = 0,
         best = Infinity,
         wrong = 0,
@@ -377,7 +380,7 @@ export function createRace(scene, track) {
         lap = 1;
         clock = 0;
         count = 3;
-        previous = null;
+        hasPrevious = false;
         lapStart = 0;
         best = Infinity;
         wrong = off = 0;
@@ -392,7 +395,7 @@ export function createRace(scene, track) {
         panel.hidden = true;
         group.visible = false;
         hud.hidden = true;
-        previous = null;
+        hasPrevious = false;
     }
     track.getFrame = (...args) =>
         online ? online.frame : mode === "race" ? spawn : originalFrame(...args);
@@ -472,10 +475,11 @@ export function createRace(scene, track) {
     }
     function tick(dt, pos, velocity) {
         if (state === "idle" || state === "finished") return;
-        const p = new T.Vector3(pos.x, pos.y, pos.z);
+        const p = currentPosition.set(pos.x, pos.y, pos.z);
         if (state === "countdown") {
             count = online ? (online.startAt - Date.now()) / 1000 : count - dt;
-            previous = p;
+            previousPosition.copy(p);
+            hasPrevious = true;
             const audioStep = Math.max(0, Math.ceil(count));
             if (Number.isFinite(audioStep) && audioStep <= 3 && audioStep !== audioCount) {
                 audioCount = audioStep;
@@ -499,18 +503,18 @@ export function createRace(scene, track) {
                 r = points[(i + points.length - 2) % points.length];
             wrong = velocity.x * (q[0] - r[0]) + velocity.z * (q[2] - r[2]) < -15 ? wrong + dt : 0;
         }
-        if (previous) {
-            if (previous.distanceTo(p) > 12) {
+        if (hasPrevious) {
+            if (previousPosition.distanceTo(p) > 12) {
                 invalid = true;
             } else if (!started) {
-                if (crossed(previous, p, start)) {
+                if (crossed(previousPosition, p, start)) {
                     started = true;
                     lapStart = clock;
                     invalid = false;
                     off = 0;
                     wrong = 0;
                 }
-            } else if (crossed(previous, p, gs[next])) {
+            } else if (crossed(previousPosition, p, gs[next])) {
                 if (next === 0) {
                     attempt++;
                     if (!invalid) {
@@ -529,7 +533,8 @@ export function createRace(scene, track) {
             }
         }
         measure(near);
-        previous = p;
+        previousPosition.copy(p);
+        hasPrevious = true;
         refresh += dt;
         if (refresh > 0.1 || state === "finished") {
             refresh = 0;
@@ -544,10 +549,11 @@ export function createRace(scene, track) {
     }
     function onRecovery(pos, token) {
         if (state !== "running") return;
-        previous = new T.Vector3(pos.x, pos.y, pos.z);
+        previousPosition.set(pos.x, pos.y, pos.z);
+        hasPrevious = true;
         off = 0;
         wrong = 0;
-        display(previous);
+        display(previousPosition);
     }
     return {
         setFreeMode() {
