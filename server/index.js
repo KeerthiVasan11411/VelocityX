@@ -200,7 +200,11 @@ io.on("connection", (socket) => {
             });
         }
 
-        if (validMap(data?.map) && data.map !== room.map) {
+        if (!validMap(data?.map)) {
+            return ack({ ok: false, error: "Invalid map selection." });
+        }
+
+        if (data.map !== room.map) {
             return ack({ ok: false, error: "MAP_MISMATCH", map: room.map });
         }
 
