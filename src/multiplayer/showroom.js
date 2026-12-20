@@ -27,6 +27,7 @@ export function installShowroom(host, onSelect) {
         visible = false,
         locked = false,
         selected = null;
+    let preloadStarted = false;
     const name = (id) => VEHICLES.find((v) => v.id === id)?.name ?? "No vehicle";
     function buttons() {
         $("prev").disabled = $("next").disabled = locked || pending;
