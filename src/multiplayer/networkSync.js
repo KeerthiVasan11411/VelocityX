@@ -47,6 +47,7 @@ function resetPlayback(p, resetNetworkMetrics = false) {
         p.jitterWindow = [];
         p.missing = 0;
         p.count = 0;
+        p.lossRatio = 0;
         p.hz = undefined;
         p.interval = undefined;
         p.delay = 30;
@@ -74,13 +75,19 @@ function updateNetworkMetrics(p, d, previous, now) {
     const burstJitter = percentile(p.jitterWindow, 0.95);
     const sourceInterval = p.sourceInterval || 16.67;
     const networkRtt = Number.isFinite(p.networkRtt) ? p.networkRtt : 0;
-    const totalPackets = Math.max(1, (p.count || 0) + (p.missing || 0));
-    const lossRatio = (p.missing || 0) / totalPackets;
+
+    // Use recent loss pressure for buffer sizing rather than lifetime totals.
+    // A short startup/Wi-Fi burst must not keep the interpolation delay high
+    // for the remainder of the race.
+    const instantLoss = Math.max(0, sequenceGap - 1) / sequenceGap;
+    const previousLoss = Number.isFinite(p.lossRatio) ? p.lossRatio : 0;
+    const lossGain = instantLoss > previousLoss ? 0.25 : 0.03;
+    p.lossRatio = previousLoss + lossGain * (instantLoss - previousLoss);
 
     const baseDelay = Math.max(30, sourceInterval * 1.8);
     const jitterReserve = Math.max(p.jitter * 1.25, burstJitter * 0.9);
     const rttReserve = clamp((networkRtt - 40) * 0.1, 0, 20);
-    const lossReserve = clamp(lossRatio * 180, 0, 18);
+    const lossReserve = clamp(p.lossRatio * 180, 0, 18);
     const desiredDelay = clamp(
         baseDelay + jitterReserve + rttReserve + lossReserve,
         28,
