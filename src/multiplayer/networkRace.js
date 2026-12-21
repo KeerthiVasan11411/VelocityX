@@ -8,7 +8,7 @@ import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({ scene, camera, renderer, driving, race, environment }) {
-    let session = null, offset = 0, boardElapsed = 0, rows = [], prediction = null;
+    let session = null, offset = 0, rows = [], prediction = null;
     let ping = null, probeAt = 0, probePending = false, statusTimer = 0;
     const netYaw = new T.Quaternion(),
         netRoll = new T.Quaternion(),
@@ -334,7 +334,6 @@ body.vx-menu-open #vx-live-standings {
         probePending = false;
         probeAt = 0;
         rows = [];
-        boardElapsed = 0;
         status.hidden = false;
         status.textContent = "Loading multiplayer race...";
         try {
@@ -600,6 +599,20 @@ body.vx-menu-open #vx-live-standings {
         }
     });
     return {
+        get diagnostics() {
+            return {
+                protocol: PROTOCOL, session: session?.id ?? null,
+                rttMs: ping, clockOffsetMs: offset,
+                predictedTick: prediction?.tick ?? null, confirmedTick: prediction?.confirmed ?? null,
+                inputLeadTicks: prediction?.leadTicks ?? null,
+                corrections: prediction?.corrections ?? 0, hardResyncs: prediction?.hardResyncs ?? 0,
+                peers: [...peers].map(([id, p]) => ({
+                    id, interpolationDelayMs: p.delay, transitMs: p.transit ?? null,
+                    snapshotAgeMs: p.received === undefined ? null : performance.now() - p.received,
+                    jitterMs: p.jitter, lossRatio: p.lossRatio ?? 0, mode: p.mode ?? "WAITING",
+                })),
+            };
+        },
         get audioStates() {
             return [...peers]
                 .filter(
@@ -697,11 +710,6 @@ body.vx-menu-open #vx-live-standings {
                         handbrake: s.flags[2],
                     });
                 } else p.effects?.reset();
-            }
-            boardElapsed += dt;
-            if (boardElapsed >= 0.2) {
-                boardElapsed = 0;
-                if (!race.locked) renderBoard();
             }
         },
     };

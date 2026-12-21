@@ -207,4 +207,21 @@ assert.ok(client.confirmed > 1750);
 assert.ok(corrections >= 2 && client.hardResyncs >= 1);
 assert.ok(maxError < 4, "bounded prediction difference under simulated impairment: " + maxError);
 console.log("Impaired-network prediction: " + sent + " batches, " + delivered + " snapshots, " + corrections + " corrections, max position difference " + maxError.toFixed(2));
+// 240 Hz display sampling must interpolate without reversing presentation time
+// while the RTT estimate changes.
+let renderTime = 0, renderRtt = 20;
+const highRefresh = new ClientPrediction({
+    epoch: 0, clock: () => renderTime, rtt: () => renderRtt, send: () => {},
+    adapter: { capture: () => createState(0), restore: () => {}, step: () => {}, progress: () => {}, correctVisual: () => {} },
+});
+let fractional = 0, priorRenderTick = 0;
+for (let i = 1; i <= 600; i++) {
+    renderTime = i * 1000 / 240;
+    if (i === 240) renderRtt = 140;
+    highRefresh.advance({});
+    assert.ok(highRefresh.renderTick >= priorRenderTick);
+    priorRenderTick = highRefresh.renderTick;
+    if (highRefresh.renderAlpha > 0.05 && highRefresh.renderAlpha < 0.95) fractional++;
+}
+assert.ok(fractional > 100);
 console.log("Authoritative netcode tests passed.");

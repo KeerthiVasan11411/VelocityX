@@ -599,7 +599,7 @@ Run the project's source validation:
 npm test
 ```
 
-Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, and deterministic latency/jitter/loss/recovery simulations. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`.
+Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, and deterministic latency/jitter/loss/recovery simulations. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`. The live integration test drives eight Socket.IO clients through the real worker, snapshots and disconnect cleanup. For live browser playtests, run `vxNetcodeDiagnostics()` in the developer console to inspect RTT, input lead, acknowledged/predicted ticks, corrections and per-peer buffer metrics.
 
 ---
 

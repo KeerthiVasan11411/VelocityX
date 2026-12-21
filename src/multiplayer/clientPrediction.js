@@ -18,6 +18,10 @@ export class ClientPrediction {
         this.recoverUntil = 0;
         this.corrections = 0;
         this.hardResyncs = 0;
+        this.renderTick = 0;
+        this.renderAlpha = 1;
+        this.leadTicks = null;
+        this.lastLeadAdjustment = -Infinity;
     }
 
     requestRecovery() { this.recoverUntil = this.clock() + 250; }
@@ -57,6 +61,7 @@ export class ClientPrediction {
             } else {
                 this.history.clear();
                 this.hardResyncs++;
+                this.renderTick = packet.tick;
             }
             this.history.set(packet.tick, { mask: 0, state: packet.own });
             this.corrections++;
@@ -68,9 +73,19 @@ export class ClientPrediction {
     advance(input) {
         this.reconcile();
         const now = this.clock();
-        const serverTick = Math.max(0, Math.floor((now - this.epoch) / TICK_MS));
-        const lead = Math.min(36, Math.max(4, Math.ceil(((this.rtt() ?? 40) / 2 + 25) / TICK_MS)));
-        const target = serverTick < GREEN_TICK ? Math.min(GREEN_TICK, serverTick + lead) : serverTick + lead;
+        const serverTime = Math.max(0, (now - this.epoch) / TICK_MS);
+        const serverTick = Math.floor(serverTime);
+        const desiredLead = Math.min(36, Math.max(4, Math.ceil(((this.rtt() ?? 40) / 2 + 25) / TICK_MS)));
+        if (this.leadTicks === null) this.leadTicks = desiredLead;
+        // Slew the prediction horizon instead of instantly adding/removing
+        // several physics ticks when the measured RTT fluctuates.
+        else if (desiredLead !== this.leadTicks && now - this.lastLeadAdjustment >= 100) {
+            this.leadTicks += Math.sign(desiredLead - this.leadTicks);
+            this.lastLeadAdjustment = now;
+        }
+        const targetTime = serverTime < GREEN_TICK
+            ? Math.min(GREEN_TICK, serverTime + this.leadTicks) : serverTime + this.leadTicks;
+        const target = Math.floor(targetTime);
         const mask = packControls({ ...input, recover: now < this.recoverUntil });
         // Do not attempt hundreds of physics steps after a suspended tab.
         // A fresh snapshot will rebase the timeline on the next frame.
@@ -81,6 +96,10 @@ export class ClientPrediction {
             this.adapter.step(unpackControls(mask), this.tick <= GREEN_TICK, false);
             this.history.set(this.tick, { mask, state: this.adapter.capture() });
         }
+        // Interpolate between the last two predicted ticks, even at 144/240 Hz.
+        // The presentation timeline never runs backwards when lead changes.
+        this.renderTick = Math.min(this.tick, Math.max(this.tick - 1, this.renderTick, targetTime - 1));
+        this.renderAlpha = Math.max(0, Math.min(1, this.renderTick - (this.tick - 1)));
         while (this.history.size > HISTORY_LIMIT) this.history.delete(this.history.keys().next().value);
         if (now - this.lastSent >= 1000 / 60 - 0.5 && this.tick > this.confirmed) {
             const commands = [];

@@ -346,6 +346,8 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         race,
         environment,
     });
+    // Read-only diagnostics for multiplayer playtests (no extra HUD work).
+    window.vxNetcodeDiagnostics = () => net.diagnostics;
     window.addEventListener("vx:lobby-open", () => {
         if (!race.online) overview();
     });

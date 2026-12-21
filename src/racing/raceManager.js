@@ -430,14 +430,20 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
     function launch(at, authoritative = false) {
         if (online) { online.startAt = at; online.authoritative = authoritative; }
     }
+    let authoritativeDisplayAt = -Infinity;
     function applyStandings(s, pos) {
         if (!online?.authoritative || !s || state === "countdown") return;
+        const gateChanged = next !== s.next || lap !== s.lap;
         ({ lap, next, progress, attempt, started, invalid, lastLap, clock } = s);
         best = s.best ?? Infinity;
         wrong = s.wrong ? 2 : 0;
         if (s.finished) { state = "finished"; group.visible = false; }
-        showGate();
-        display(currentPosition.set(pos.x, pos.y, pos.z));
+        if (gateChanged) showGate();
+        const at = now();
+        if (gateChanged || s.finished || at - authoritativeDisplayAt >= 100) {
+            authoritativeDisplayAt = at;
+            display(currentPosition.set(pos.x, pos.y, pos.z));
+        }
     }
     function endOnline() {
         online = null;

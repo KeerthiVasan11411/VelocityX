@@ -1890,7 +1890,7 @@ export function createDrivingSystem({
 
         const position = body.translation();
 
-        const alpha = networkPrediction ? 1 : THREE.MathUtils.clamp(accumulator / step, 0, 1);
+        const alpha = networkPrediction ? networkPrediction.renderAlpha : THREE.MathUtils.clamp(accumulator / step, 0, 1);
 
         vehicle.root.position.lerpVectors(previousPhysicsPosition, currentPhysicsPosition, alpha);
 
