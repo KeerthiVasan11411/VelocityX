@@ -32,6 +32,11 @@ export function stateError(predicted, authoritative) {
         angularVelocity: delta(predicted.w, authoritative.w),
         angle: 2 * Math.acos(Math.min(1, dot)),
         steering: Math.abs(predicted.dynamics.steering - authoritative.dynamics.steering),
-        driftChanged: predicted.dynamics.driftActive !== authoritative.dynamics.driftActive,
+        driftChanged: predicted.dynamics.driftActive !== authoritative.dynamics.driftActive ||
+            predicted.dynamics.driftConsumed !== authoritative.dynamics.driftConsumed ||
+            predicted.dynamics.driftSide !== authoritative.dynamics.driftSide ||
+            Math.abs(predicted.dynamics.driftBlend - authoritative.dynamics.driftBlend) > 0.15 ||
+            Math.abs(predicted.dynamics.driftDirection - authoritative.dynamics.driftDirection) > 0.15 ||
+            Math.abs(predicted.dynamics.driftSlipFactor - authoritative.dynamics.driftSlipFactor) > 0.2,
     };
 }

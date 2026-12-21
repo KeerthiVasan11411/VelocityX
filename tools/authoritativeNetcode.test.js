@@ -128,6 +128,32 @@ assert.equal(rules.finished, false);
 cross(gates.at(-1));
 assert.equal(rules.finished, false);
 assert.equal(rules.standings.invalid, true);
+rules.prepare(0, 1);
+rules.launch(ruleTime);
+let previous = new THREE.Vector3(...start.p).addScaledVector(new THREE.Vector3(...start.f), -2);
+rules.tick(PHYSICS_DT, previous, new THREE.Vector3(...start.f));
+function moveTo(target) {
+    const origin = previous.clone(), delta = target.clone().sub(origin);
+    const steps = Math.max(1, Math.ceil(delta.length() / 5));
+    for (let i = 1; i <= steps; i++) {
+        ruleTime += TICK_MS;
+        rules.tick(PHYSICS_DT, origin.clone().lerp(target, i / steps), delta);
+    }
+    previous = target;
+}
+function driveGate(gate) {
+    const p = new THREE.Vector3(...gate.p), f = new THREE.Vector3(...gate.f);
+    moveTo(p.clone().addScaledVector(f, -1));
+    moveTo(p.clone().addScaledVector(f, 1));
+}
+driveGate(start);
+assert.equal(rules.standings.started, true);
+for (const gate of gates.slice(1)) driveGate(gate);
+assert.equal(rules.standings.next, 0);
+driveGate(start);
+assert.equal(rules.finished, true);
+assert.equal(rules.standings.progress, 1);
+
 
 // Actual Rapier reconciliation state serialization/restoration.
 const physics = fixturePhysics();

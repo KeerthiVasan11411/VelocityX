@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { LoadingManager, Texture } from "three";
+import { LoadingManager, Texture, Scene } from "three";
 import { VEHICLES, instantiateVehicle } from "../../src/vehicles/vehicleLoader.js";
 import { extractBodyHull } from "../../src/vehicles/bodyCollision.js";
 import { prepareTrack } from "../../src/maps/trackGeometry.js";
+import { installRoadSafety } from "../../src/physics/roadSafety.js";
 import { createPhysicsWorld } from "../../src/physics/vehiclePhysics.js";
 
 // GLTFLoader's embedded textures use ImageBitmapLoader. Decode real RGBA
@@ -42,7 +43,10 @@ export async function loadRaceAssets(map, players) {
     const path = map === "pacific-rush" ? "/assets/maps/pacific-rush/tahiti_maze.glb" : "/assets/maps/chamonix/map.glb";
     const root = (await loadGLB(path, map === "chamonix")).scene;
     const { track } = await prepareTrack(root, map);
-    const physics = await createPhysicsWorld(root);
+    const scene = new Scene();
+    scene.add(root);
+    if (map === "chamonix") installRoadSafety(scene);
+    const physics = await createPhysicsWorld(scene);
     try {
         const cars = new Map();
         // Parse one model at a time to bound peak memory per isolated worker.
