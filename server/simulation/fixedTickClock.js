@@ -1,12 +1,12 @@
 // Fixed-step server scheduling. Independent of packet arrival and rendering.
-import { PHYSICS_HZ } from "../../src/physics/vehicleDynamics.js";
-export const TICK_HZ = PHYSICS_HZ;
+import { ONLINE_HZ } from "../../src/multiplayer/authoritativeProtocol.js";
+export const TICK_HZ = ONLINE_HZ;
 export const STEP_MS = 1000 / TICK_HZ;
 export const STEP_SECONDS = 1 / TICK_HZ;
 
 // Accommodate short scheduler stalls on CPU-constrained hosts. The fixed
 // physics step is unchanged; no elapsed simulation time is discarded.
-export const HOST_CLOCK_LIMITS = Object.freeze({ maxCatchUp: 32, maxBacklogMs: 2000 });
+export const HOST_CLOCK_LIMITS = Object.freeze({ maxCatchUp: 12, maxBacklogMs: 2500 });
 export class FixedTickClock {
     constructor({ step, now, maxCatchUp = 8, maxBacklogMs = 250 }) {
         if (typeof step !== "function" || typeof now !== "function")

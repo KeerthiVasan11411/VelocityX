@@ -9,9 +9,8 @@ export function initialDynamics() {
 
 // Shared physics controller: every driver prepares forces, then the world
 // advances exactly once, then each vehicle receives its post-step correction.
-export function createVehicleDynamics({ vehicle, body, controller }) {
+export function createVehicleDynamics({ vehicle, body, controller, step = PHYSICS_DT }) {
     const state = initialDynamics();
-    const step = PHYSICS_DT;
     const spec = VEHICLE_SPECS[vehicle.config.id];
     const DRIFT_CONFIG = Object.freeze({
         entrySpeed: 35 / 3.6,

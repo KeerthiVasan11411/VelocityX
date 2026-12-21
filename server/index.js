@@ -1,5 +1,5 @@
 import { verifyPreparedManifest } from "./simulation/preparedAssets.js";
-import { PROTOCOL } from "../src/multiplayer/authoritativeProtocol.js";
+import { PROTOCOL, ONLINE_HZ } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 import { installRaceEvents, abortRace, departRace } from "./raceEvents.js";
 import express from "express";
@@ -97,6 +97,7 @@ app.get("/health", (req, res) => {
         activeRooms: rooms.size,
         connectedPlayers: io.engine.clientsCount,
         protocol: PROTOCOL,
+        tickHz: ONLINE_HZ,
         raceAssets: "prepared",
         deployment: process.env.RENDER_GIT_COMMIT ?? null,
     });

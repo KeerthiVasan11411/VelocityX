@@ -1,11 +1,27 @@
-name: Verify exact Render deployment
+name: Validate constrained hosting profile and live deployment
 on:
   push:
     branches: [render-race-diagnostics-20261221]
 permissions:
   contents: read
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
   live:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
@@ -17,4 +33,4 @@ jobs:
       - run: npm ci
       - run: node tools/renderRaceDiagnostic.js
         env:
-          VX_EXPECTED_DEPLOY: "522ab0ab4615a1244fe4ef39642494fe85467cf0"
+          VX_EXPECTED_DEPLOY: "1a2215070278b32adb6e8dfee328c4644348cf1d"

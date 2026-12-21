@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { io } from "socket.io-client";
-import { encodeInputs, GREEN_TICK, PROTOCOL } from "../src/multiplayer/authoritativeProtocol.js";
+import { encodeInputs, GREEN_TICK, PROTOCOL, ONLINE_HZ } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLES } from "../src/vehicles/vehicleLoader.js";
 import { decodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 
@@ -117,7 +117,7 @@ async function runMap(map, count, cancelFirst) {
         a.emit("race:pose:v3", { id: pa.id, p: [9000, 9000, 9000] });
         a.emit("race:finish", { id: pa.id, progress: { lap: 1, progress: 1, started: true, next: 0 } });
         const deadline = Date.now() + 20000;
-        while (Math.min(...stats.map((s) => s.tick)) < GREEN_TICK + 360 && Date.now() < deadline) await sleep(50);
+        while (Math.min(...stats.map((s) => s.tick)) < GREEN_TICK + ONLINE_HZ * 5 && Date.now() < deadline) await sleep(50);
         assert.ok(stats.every((s) => s.received > 100), "all clients received live snapshots");
         assert.ok(stats.every((s) => Math.hypot(s.lastPosition[0] - s.firstPosition[0],
             s.lastPosition[2] - s.firstPosition[2]) > 0.5), "all cars drove from server inputs");

@@ -4,7 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { FixedTickClock, HOST_CLOCK_LIMITS } from "../server/simulation/fixedTickClock.js";
 import { AuthoritativeRace } from "../server/simulation/authoritativeRace.js";
 import { ClientPrediction } from "../src/multiplayer/clientPrediction.js";
-import { InputQueue, encodeInputs, decodeInputs, GREEN_TICK, TICK_MS } from "../src/multiplayer/authoritativeProtocol.js";
+import { InputQueue, encodeInputs, decodeInputs, GREEN_TICK, TICK_MS, ONLINE_HZ, ONLINE_DT, INPUT_HOLD_TICKS } from "../src/multiplayer/authoritativeProtocol.js";
 import { encodeWorldPoses, decodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 import { captureBody, restoreBody } from "../src/physics/networkState.js";
 import { createVehicleChassis } from "../src/physics/vehicleChassis.js";
@@ -13,28 +13,28 @@ import { createRace } from "../src/racing/raceManager.js";
 import { gates } from "../src/maps/chamonix/raceRoute.js";
 
 let now = 0, count = 0;
-const clock = new FixedTickClock({ now: () => now, step: (tick, dt) => { assert.equal(tick, ++count); assert.equal(dt, PHYSICS_DT); } });
+const clock = new FixedTickClock({ maxCatchUp: 4, now: () => now, step: (tick, dt) => { assert.equal(tick, ++count); assert.equal(dt, ONLINE_DT); } });
 clock.advance();
 for (let i = 0; i < 1000; i++) { now++; clock.advance(); }
-assert.equal(count, 120);
-now += 100;
-assert.equal(clock.advance(), 8);
-assert.ok(clock.accumulator > 30);
-assert.equal(clock.advance(), 4); // backlog preserved, not dropped
+assert.equal(count, ONLINE_HZ);
+now += 200;
+assert.equal(clock.advance(), 4);
+assert.ok(clock.accumulator > 60);
+assert.equal(clock.advance(), 2); // backlog preserved, not dropped
 now += 1000;
 assert.throws(() => clock.advance(), /tick budget/);
 
 // Production worker must recover from a transient scheduler pause without
-// skipping any 120 Hz steps, yet still bound an unrecoverable backlog.
+// skipping any online physics steps, yet still bound an unrecoverable backlog.
 let hostNow = 0, hostTick = 0;
 const hostClock = new FixedTickClock({ ...HOST_CLOCK_LIMITS, now: () => hostNow,
-    step: (tick, dt) => { assert.equal(tick, ++hostTick); assert.equal(dt, PHYSICS_DT); } });
+    step: (tick, dt) => { assert.equal(tick, ++hostTick); assert.equal(dt, ONLINE_DT); } });
 hostClock.advance();
-hostNow += 400;
-assert.equal(hostClock.advance(), 32);
-assert.equal(hostClock.advance(), 16);
-assert.equal(hostTick, 48);
-hostNow += 2100;
+hostNow += 600;
+assert.equal(hostClock.advance(), 12);
+assert.equal(hostClock.advance(), 6);
+assert.equal(hostTick, 18);
+hostNow += 2600;
 assert.throws(() => hostClock.advance(), /tick budget/);
 
 const queue = new InputQueue();
@@ -47,8 +47,8 @@ queue.accept([{ tick: 11, mask: 2 }], 10);
 assert.equal(queue.pending.size, 2);
 assert.ok(queue.consume(11).accelerate);
 assert.ok(queue.consume(12).brake);
-assert.ok(queue.consume(25).brake);
-assert.equal(queue.consume(31).brake, false);
+assert.ok(queue.consume(12 + INPUT_HOLD_TICKS).brake);
+assert.equal(queue.consume(13 + INPUT_HOLD_TICKS).brake, false);
 assert.equal(queue.pending.size, 0);
 
 await RAPIER.init();
@@ -211,7 +211,7 @@ for (let i = 1; i <= 1800; i++) {
     if (i === 1400) { server += 2; generation++; } // authoritative recovery
     if (i % 2 === 0 && i % 14 !== 0)
         messages.push({ at: epoch + 30 + (i % 5) * 4, snapshot: { tick: serverTick, own: createState(server), progress: {} } });
-    if (i % 2 === 0) client.advance({ accelerate: i % 240 < 180 });
+    client.advance({ accelerate: i % 240 < 180 });
     if (i > GREEN_TICK + 100) maxError = Math.max(maxError, Math.abs(local - server));
     assert.ok(client.history.size <= 180);
 }

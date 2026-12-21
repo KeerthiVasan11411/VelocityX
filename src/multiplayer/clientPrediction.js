@@ -1,9 +1,9 @@
 import { GREEN_TICK, TICK_MS, encodeInputs, packControls, unpackControls } from "./authoritativeProtocol.js";
 import { stateError } from "../physics/networkState.js";
 
-const HISTORY_LIMIT = 180;
-const MAX_REPLAY = 48;
-const MAX_ADVANCE = 12;
+const HISTORY_LIMIT = 60;
+const MAX_REPLAY = 45;
+const MAX_ADVANCE = 6;
 
 // Input prediction is local and immediate; server commands are stamped for a
 // near-future tick. Acknowledged tick snapshots provide bounded rollback/replay.
@@ -75,7 +75,7 @@ export class ClientPrediction {
         const now = this.clock();
         const serverTime = Math.max(0, (now - this.epoch) / TICK_MS);
         const serverTick = Math.floor(serverTime);
-        const desiredLead = Math.min(36, Math.max(4, Math.ceil(((this.rtt() ?? 40) / 2 + 25) / TICK_MS)));
+        const desiredLead = Math.min(9, Math.max(2, Math.ceil(((this.rtt() ?? 40) / 2 + 25) / TICK_MS)));
         if (this.leadTicks === null) this.leadTicks = desiredLead;
         // Slew the prediction horizon instead of instantly adding/removing
         // several physics ticks when the measured RTT fluctuates.
@@ -101,7 +101,7 @@ export class ClientPrediction {
         this.renderTick = Math.min(this.tick, Math.max(this.tick - 1, this.renderTick, targetTime - 1));
         this.renderAlpha = Math.max(0, Math.min(1, this.renderTick - (this.tick - 1)));
         while (this.history.size > HISTORY_LIMIT) this.history.delete(this.history.keys().next().value);
-        if (now - this.lastSent >= 1000 / 60 - 0.5 && this.tick > this.confirmed) {
+        if (now - this.lastSent >= TICK_MS - 0.5 && this.tick > this.confirmed) {
             const commands = [];
             for (let tick = Math.max(1, this.confirmed + 1, this.tick - 31); tick <= this.tick; tick++) {
                 const command = this.history.get(tick);
