@@ -4,7 +4,8 @@ import { encodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 
 // Bound concurrent map decoding and physics. Each race has a separate worker,
 // keeping lobby/socket traffic responsive during GLB preparation and stepping.
-const MAX_ACTIVE_RACES = 2;
+// A free/low-memory host must not restore two physics worlds simultaneously.
+const MAX_ACTIVE_RACES = 1;
 const workers = new Set();
 
 function stopWorker(a) {
@@ -88,7 +89,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             if (r.race !== a || r.status !== "loading" || !a.ready || a.loaded.size !== players.length) return;
             clearTimeout(a.timer);
             r.status = "running";
-            a.epoch = monotonicEpoch() + 500;
+            a.epoch = monotonicEpoch() + 1000;
             const startAt = a.epoch + GREEN_TICK * TICK_MS;
             io.to(r.code).emit("race:go", { id: a.id, epoch: a.epoch, startAt });
             a.worker.postMessage({ type: "start", epoch: a.epoch });
@@ -106,10 +107,12 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             if (r.race !== a) return;
             a.lastHeartbeat = performance.now();
             if (message.type === "error") {
-                console.error("Race simulation error:", message.message);
+                console.error("Race simulation error:", { map: r.map, stage: a.stage, tick: message.tick, rss: message.rss, error: message.message });
                 return fail(message.message?.startsWith("Prepared race asset")
                     ? "Server collision assets unavailable. The service must be rebuilt."
-                    : "The race simulation failed. Please retry.");
+                    : message.message?.startsWith("Simulation exceeded its tick budget")
+                        ? "Server could not sustain the simulation tick rate."
+                        : "The race simulation failed. Please retry.");
             }
             if (message.type === "loading") {
                 a.stage = message.stage;
@@ -117,6 +120,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                 return;
             }
             if (message.type === "ready") {
+                console.log("Race simulation ready:", { map: r.map, players: players.length, rss: process.memoryUsage.rss() });
                 a.ready = true;
                 a.stage = "Server ready";
                 a.publishLoading();

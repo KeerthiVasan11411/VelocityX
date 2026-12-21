@@ -1,13 +1,13 @@
-name: Render-size collision diagnostics
+name: Real collision and race validation
 on:
   push:
     branches: [render-race-diagnostics-20261221]
 permissions:
   contents: read
 jobs:
-  inspect:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +15,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run prepare:race-assets
+      - run: npm run lint
+      - run: npm run build
       - run: node tools/inspectCollisionPacks.js
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
