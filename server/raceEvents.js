@@ -7,11 +7,17 @@ import { encodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 // A free/low-memory host must not restore two physics worlds simultaneously.
 const MAX_ACTIVE_RACES = 1;
 const workers = new Set();
+const stopping = new Map();
 
 function stopWorker(a) {
     if (!a) return;
     clearTimeout(a.timer);
-    if (a.worker) void a.worker.terminate().catch((error) => console.error("Race worker termination:", error)).finally(() => workers.delete(a.worker));
+    const worker = a.worker;
+    if (worker && !stopping.has(worker)) {
+        const done = worker.terminate().catch((error) => console.error("Race worker termination:", error))
+            .finally(() => { stopping.delete(worker); workers.delete(worker); });
+        stopping.set(worker, done);
+    }
 }
 
 export function abortRace(room, io, reason) {
@@ -47,8 +53,14 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
     socket.on("race:protocol", (ack) => { if (typeof ack === "function") ack(PROTOCOL); });
     socket.on("race:clock", (ack) => { if (typeof ack === "function") ack(monotonicEpoch()); });
 
-    socket.on("race:start", (ack) => {
+    socket.on("race:start", async (ack) => {
         if (typeof ack !== "function") return;
+        // A completed/cancelled worker still owns its memory until termination.
+        // Briefly wait for that slot rather than rejecting an immediate rematch.
+        if (workers.size >= MAX_ACTIVE_RACES && stopping.size) {
+            await Promise.race([...stopping.values(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+        }
+        // Re-read room state after the asynchronous wait (host may have left).
         const r = getRoom(socket);
         if (!r || r.hostId !== socket.id || r.status !== "waiting" ||
             r.players.size < 2 || ![...r.players.values()].every((p) => p.ready))
