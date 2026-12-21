@@ -6,6 +6,11 @@ const cache = new Map();
 
 export function extractBodyHull(vehicle) {
     const id = vehicle.config.id;
+    if (vehicle.collisionHull instanceof Float32Array) {
+        if (vehicle.collisionHull.length < 12 || vehicle.collisionHull.length % 3 !== 0 ||
+            !vehicle.collisionHull.every(Number.isFinite)) throw Error("Invalid prepared hull: " + id);
+        return vehicle.collisionHull;
+    }
 
     if (cache.has(id)) {
         return cache.get(id);

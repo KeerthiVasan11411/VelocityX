@@ -162,6 +162,8 @@ VelocityX protocol **7** uses an authoritative, input-driven racing simulation.
 
 The client never submits a vehicle position, collision impulse, lap result or finish claim. Race workers load trusted assets from the repository; no rendering is performed on the server. Offline mode retains the original shared driving system and camera.
 
+Production builds prepare trusted static Rapier collision snapshots and vehicle hulls in `.vx-race-assets/` (generated locally, not committed). Race workers restore these assets instead of decoding the complete map at match start. Use `npm ci && npm run build` as the Render build command and `npm start` as the start command. The multiplayer lobby prepares the selected map before accepting readiness; internal map transitions preserve the room request and skip the VASS startup animation. The loading screen reports server and driver preparation, supports cancellation, and releases the room on timeout or failure.
+
 The server runs a five-second tick-based countdown, after both the server and every participating client have loaded the required assets. A worker overload fails the race rather than silently dropping physics ticks. Match sessions are not cross-compatible with protocol 4.
 
 Reconciliation restores rigid-body and driving-controller state, then replays pending commands. Rapier's internal contact/wheel caches are not fully serialized, and peer collisions are authoritative rather than predicted against delayed remote cars. Small residual corrections are therefore expected. This is an original architecture inspired by competitive-game networking principles, not a reproduction of any proprietary game's implementation or guaranteed WAN performance.

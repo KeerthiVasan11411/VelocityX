@@ -180,52 +180,34 @@ window.addEventListener("vx:map-selection-changed", (event) => {
 });
 
 let worldRuntimePromise = null;
+let requestedMap = null;
 
-function loadWorldRuntime() {
-    if (worldRuntimePromise) return worldRuntimePromise;
-
-    
-
+function loadWorldRuntime(map) {
+    if (worldRuntimePromise) {
+        if (requestedMap !== map) {
+            window.dispatchEvent(new CustomEvent("vx:world-load-error", {
+                detail: { error: Error("A different map is already initialized.") },
+            }));
+        }
+        return worldRuntimePromise;
+    }
+    requestedMap = map;
+    // A failed ES module evaluation cannot be retried in the same document.
+    // Report it to the lobby, which can start a guarded internal transition.
     worldRuntimePromise = import("./worldRuntime.js").catch((error) => {
-        worldRuntimePromise = null;
-
-        
-
-        window.dispatchEvent(
-            new CustomEvent("vx:world-load-error", {
-                detail: { error },
-            })
-        );
-
-        throw error;
+        console.error("VelocityX world preparation failed", error);
+        window.dispatchEvent(new CustomEvent("vx:world-load-error", { detail: { error } }));
     });
-
     return worldRuntimePromise;
 }
 
-window.addEventListener(
-    "vx:load-world",
-    () => {
-        void loadWorldRuntime();
-    }
-);
+window.addEventListener("vx:load-world", (event) => {
+    void loadWorldRuntime(event.detail?.map || selectedMapAsset().map);
+});
 
-// Existing URL-transition flows may arrive here specifically to build
-// the selected gameplay world.
-const gameplayTransition = (() => {
-    try {
-        return JSON.parse(
-            sessionStorage.getItem("vx-gameplay-transition-v4") || "null"
-        );
-    } catch {
-        return null;
-    }
-})();
-
-if (gameplayTransition) {
-    
-
-    void loadWorldRuntime();
+// Only a free-ride continuation starts a world automatically. A multiplayer
+// continuation must connect and successfully reissue its room request first.
+const gameplayTransition = window.vxGameplayTransitionV4;
+if (gameplayTransition?.mode === "free") {
+    void loadWorldRuntime(gameplayTransition.map);
 }
-
-// Normal initial VelocityX startup intentionally does NOT load a map.

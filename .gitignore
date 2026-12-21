@@ -30,3 +30,6 @@ public/pacific-route-editor.html
 *.tsbuildinfo
 
 .vx-backups/
+
+# Build-time authoritative collision artifacts
+.vx-race-assets/

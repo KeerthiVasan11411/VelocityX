@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "main": "server/index.js",
   "scripts": {
-    "test": "node tools/checkSyntax.js && node tools/networkSync.test.js && node tools/authoritativeNetcode.test.js && node tools/authoritativeAssets.test.js && node tools/authoritativeSocket.test.js",
+    "test": "node tools/checkSyntax.js && node tools/mapTransition.test.js && node tools/mapBootstrap.test.js && node tools/networkSync.test.js && node tools/authoritativeNetcode.test.js && npm run prepare:race-assets && node tools/authoritativeAssets.test.js && node tools/authoritativeSocket.test.js",
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "npm run prepare:race-assets && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "server": "node server/index.js",
     "server:dev": "nodemon server/index.js",
     "start": "node server/index.js",
     "lint": "eslint src server tools",
-    "test:assets": "node tools/authoritativeAssets.test.js --required"
+    "test:assets": "npm run prepare:race-assets && node tools/authoritativeAssets.test.js --required",
+    "prepare:race-assets": "node tools/prepareRaceAssets.js"
   },
   "license": "ISC",
   "type": "module",

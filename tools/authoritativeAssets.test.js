@@ -16,6 +16,7 @@ if (!required.every(existsSync)) {
         const started = performance.now();
         const players = VEHICLES.slice(0, 8).map((v, slot) => ({ id: String(slot), callSign: v.name, car: v.id, slot }));
         const assets = await loadRaceAssets(map, [...players, { car: VEHICLES[8].id }]);
+        assert.equal(assets.prepared, true, "build-time cache must be used");
         const race = new AuthoritativeRace({ ...assets, players, laps: 1 });
         try {
             assert.equal(assets.cars.size, 9);
@@ -40,7 +41,7 @@ if (!required.every(existsSync)) {
             const p99 = tickTimes[Math.floor(tickTimes.length * 0.99)];
             const mean = tickTimes.reduce((a, b) => a + b, 0) / tickTimes.length;
             assert.ok(mean < 1000 / 120, "average server tick fits 120 Hz budget");
-            console.log(map + " actual 8-car map + all 9 car hulls loaded, simulation smoke passed in " +
+            console.log(map + " prepared actual 8-car map + all 9 car hulls restored, simulation smoke passed in " +
                 ((performance.now() - started) / 1000).toFixed(2) + " s; mean " + mean.toFixed(2) + " ms; p95 " + p95.toFixed(2) + " ms; p99 " + p99.toFixed(2) + " ms; max " + tickTimes.at(-1).toFixed(2) + " ms.");
         } finally { race.dispose(); }
     }

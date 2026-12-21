@@ -22,7 +22,7 @@ installMapPicker();
 let performanceText = "";
 
 
-try {
+{
     const scene = new T.Scene();
     scene.background = new T.Color(0x91b9d6);
     const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 70000);
@@ -384,7 +384,15 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     });
     const audioRight = new T.Vector3();
 
-    window.dispatchEvent(new Event("vx:world-ready"));
+    window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
+        detail: { text: "Building track collision data..." },
+    }));
+    // The room cannot report ready until the static Rapier world is complete.
+    // Avoid constructing the entire track when Start Race is clicked.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await driving.preparePhysics();
+    const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
+    window.dispatchEvent(new CustomEvent("vx:world-ready", { detail: { map: activeMap } }));
 
     let last = performance.now(),
         lastFrame = last,
@@ -397,7 +405,8 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             0.05
         );
         last = now;
-        if (!document.getElementById("vx-multiplayer")?.hidden && !race.online) {
+        if ((!document.getElementById("vx-multiplayer")?.hidden && !race.online) ||
+            (race.online && !net.running)) {
             audio.update(dt, null);
             return;
         }
@@ -470,10 +479,4 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     document.addEventListener("fullscreenchange", fitGame);
     new ResizeObserver(fitGame).observe(renderer.domElement);
     fitGame();
-} catch (e) {
-    
-    const st = document.getElementById("vass-status"),
-        rt = document.getElementById("vass-retry");
-    if (st) st.textContent = "FAILED TO INITIALIZE VELOCITYX: " + (e?.message || "Unknown error");
-    if (rt) rt.hidden = false;
 }

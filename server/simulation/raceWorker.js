@@ -20,7 +20,8 @@ function publishResult() {
 }
 
 try {
-    const assets = await loadRaceAssets(workerData.map, workerData.players);
+    const assets = await loadRaceAssets(workerData.map, workerData.players, (stage) => post("loading", { stage }));
+    post("loading", { stage: "Creating authoritative grid" });
     race = new AuthoritativeRace({ ...assets, ...workerData });
     post("ready");
     parentPort.on("message", (message) => {

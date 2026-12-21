@@ -10,7 +10,7 @@ const workers = new Set();
 function stopWorker(a) {
     if (!a) return;
     clearTimeout(a.timer);
-    if (a.worker) void a.worker.terminate().finally(() => workers.delete(a.worker));
+    if (a.worker) void a.worker.terminate().catch((error) => console.error("Race worker termination:", error)).finally(() => workers.delete(a.worker));
 }
 
 export function abortRace(room, io, reason) {
@@ -59,7 +59,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
         }));
         const a = {
             id: crypto.randomUUID(), players, slots: new Map(players.map((p) => [p.id, p.slot])),
-            loaded: new Set(), ready: false, inputBuckets: new Map(), departed: new Set(),
+            loaded: new Set(), ready: false, stage: "Preparing server track", inputBuckets: new Map(), departed: new Set(),
         };
         try {
             a.worker = new Worker(new URL("./simulation/raceWorker.js", import.meta.url), {
@@ -76,6 +76,13 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             if (r.race !== a) return;
             abortRace(r, io, reason);
             broadcastRoom(r);
+        };
+        a.publishLoading = () => {
+            if (r.race !== a || r.status !== "loading") return;
+            io.to(r.code).emit("race:loading", {
+                id: a.id, ready: a.ready, stage: a.stage,
+                loaded: a.loaded.size, total: players.length,
+            });
         };
         a.tryStart = () => {
             if (r.race !== a || r.status !== "loading" || !a.ready || a.loaded.size !== players.length) return;
@@ -102,7 +109,18 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                 console.error("Race simulation error:", message.message);
                 return fail("The race simulation failed. Please retry.");
             }
-            if (message.type === "ready") { a.ready = true; a.tryStart(); return; }
+            if (message.type === "loading") {
+                a.stage = message.stage;
+                a.publishLoading();
+                return;
+            }
+            if (message.type === "ready") {
+                a.ready = true;
+                a.stage = "Server ready";
+                a.publishLoading();
+                a.tryStart();
+                return;
+            }
             if (r.status !== "running") return;
             if (message.type === "snapshot") {
                 // Replace stale queued snapshots with the newest available sample.
@@ -133,19 +151,28 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
         });
         a.worker.on("error", (error) => { console.error(error); fail("Race worker failed."); });
         a.worker.on("exit", () => { workers.delete(a.worker); fail("Race worker stopped."); });
-        a.timer = setTimeout(() => fail("Race loading timed out."), 120000);
+        a.timer = setTimeout(() => fail(a.ready
+            ? "Race loading timed out waiting for " + players.filter((p) => !a.loaded.has(p.id)).map((p) => p.callSign).join(", ") + "."
+            : "Server track preparation timed out. Please retry."), 120000);
         broadcastRoom(r);
         io.to(r.code).emit("race:prepare", {
             protocol: PROTOCOL, id: a.id, laps: r.laps, weather: r.weather, map: r.map, players,
         });
+        a.publishLoading();
         ack({ ok: true });
     });
 
-    socket.on("race:loaded", (d) => {
+    socket.on("race:loaded", (d, ack) => {
+        const respond = (value) => { if (typeof ack === "function") ack(value); };
         const r = getRoom(socket), a = r?.race;
         if (r?.status !== "loading" || !a || d?.id !== a.id || d.protocol !== PROTOCOL ||
-            d.car !== r.players.get(socket.id)?.car) return;
+            d.car !== r.players.get(socket.id)?.car) {
+            respond({ ok: false, error: "Race readiness is outdated or incompatible." });
+            return;
+        }
         a.loaded.add(socket.id);
+        respond({ ok: true });
+        a.publishLoading();
         a.tryStart();
     });
 
@@ -166,7 +193,12 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
     socket.on("race:cancel", (d) => {
         const r = getRoom(socket);
         if (r?.status !== "loading" || d?.id !== r.race?.id) return;
-        abortRace(r, io, "Race loading cancelled by a participant.");
+        const name = r.players.get(socket.id)?.callSign ?? "A driver";
+        const reason = d.reason === "track-not-ready" ? name + " has not finished loading the track."
+            : d.reason === "client-preparation" ? name + " could not prepare the vehicle or connection."
+            : d.reason === "timeout" ? name + " timed out preparing the race."
+            : "Race loading cancelled by " + name + ".";
+        abortRace(r, io, reason);
         broadcastRoom(r);
     });
 }

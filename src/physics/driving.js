@@ -22,6 +22,20 @@ export function createDrivingSystem({
     onStart,
 }) {
     let physics = null;
+    let physicsPromise = null;
+    function preparePhysics() {
+        if (physics) return Promise.resolve(physics);
+        if (!physicsPromise) {
+            physicsPromise = createPhysicsWorld(scene).then((prepared) => {
+                physics = prepared;
+                return physics;
+            }).catch((error) => {
+                physicsPromise = null;
+                throw error;
+            });
+        }
+        return physicsPromise;
+    }
     let cockpitWarmupGeneration = 0;
 
     async function warmCockpitPrograms() {
@@ -1616,9 +1630,8 @@ export function createDrivingSystem({
         let next = null;
 
         try {
-            if (!physics) {
-                physics = await createPhysicsWorld(scene);
-            }
+            await preparePhysics();
+            if (generation !== startGeneration) return;
 
             next = await loadVehicle(selectedCar);
             if (generation !== startGeneration) { disposeVehicle(next); return; }
@@ -1664,9 +1677,9 @@ export function createDrivingSystem({
 
             
 
+            if (generation !== startGeneration) return;
             stop();
-
-            alert("Vehicle setup failed: " + error.message);
+            throw error;
         } finally {
             loading = false;
         }
@@ -1999,6 +2012,7 @@ export function createDrivingSystem({
     }
 
     return {
+        preparePhysics,
         start,
         stop,
         update,

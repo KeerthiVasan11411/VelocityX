@@ -297,6 +297,10 @@ body.vx-menu-open #vx-live-standings {
         cleanup("");
         window.dispatchEvent(new Event("vx:return-lobby"));
     });
+    function reportLoading(d, text, error = false) {
+        window.dispatchEvent(new CustomEvent("vx:race-load-stage", { detail: { id: d.id, text, error } }));
+    }
+
     async function syncServerClock() {
         const clockSession = session;
         let bestRtt = Infinity,
@@ -347,13 +351,12 @@ body.vx-menu-open #vx-live-standings {
             driving.selectCar(me.car);
             race.prepare(me.slot, d.laps);
             environment.setMode(d.weather ?? "day");
-            await driving.start(true);
-            if (session !== d) {
-                driving.stop();
-                return;
-            }
-            if (!driving.active) throw Error("Vehicle unavailable");
-            await Promise.all([syncServerClock(), ...d.players.filter((p) => p.id !== socket.id).map(async (p) => {
+            reportLoading(d, "Preparing your vehicle...");
+            // Start the clock probes and peer model transfers concurrently
+            // with the already-prepared local physics/chassis setup.
+            const localSetup = driving.start(true);
+            const clockSetup = syncServerClock();
+            const peerSetup = Promise.all(d.players.filter((p) => p.id !== socket.id).map(async (p) => {
                 const peer = { seen: false, car: null, buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
                 peers.set(p.id, peer);
                 const car = await loadVehicle(p.car);
@@ -367,13 +370,22 @@ body.vx-menu-open #vx-live-standings {
                 peer.visual = decorate(car, p.callSign);
                 peer.effects = createVehicleEffects(scene, car, { worldHeadlights: false });
                 void peer.effects.warmHeadlights?.(renderer, scene, camera);
-            })]);
+            }));
+            await Promise.all([localSetup, clockSetup, peerSetup]);
             if (session !== d) return;
+            if (!driving.active) throw Error("Vehicle unavailable");
             if (!Number.isFinite(ping)) throw Error("Server clock synchronization failed.");
-            socket.emit("race:loaded", { id: d.id, car: driving.selectedCar, protocol: PROTOCOL });
+            reportLoading(d, "Vehicle and opponents ready. Waiting for grid...");
+            await new Promise((resolve, reject) => {
+                socket.timeout(8000).emit("race:loaded", { id: d.id, car: driving.selectedCar, protocol: PROTOCOL }, (error, reply) => {
+                    if (error || !reply?.ok) reject(Error(reply?.error ?? "Server did not acknowledge race readiness."));
+                    else resolve();
+                });
+            });
         } catch (e) {
             if (session !== d) return;
-            socket.emit("race:cancel", { id: d.id });
+            reportLoading(d, "Race preparation failed: " + e.message, true);
+            socket.emit("race:cancel", { id: d.id, reason: "client-preparation" });
             cleanup(e.message);
         }
     });
@@ -421,7 +433,7 @@ body.vx-menu-open #vx-live-standings {
         clearTimeout(noticeTimer);
         noticeTimer = setTimeout(() => (notice.hidden = true), 3000);
     });
-    socket.on("race:abort", (reason) => cleanup(reason));
+    socket.on("race:abort", (reason) => { if (session) cleanup(reason); });
     socket.on("disconnect", () => {
         if (session) cleanup("Disconnected from race.");
     });
@@ -599,6 +611,7 @@ body.vx-menu-open #vx-live-standings {
         }
     });
     return {
+        get running() { return !!prediction; },
         get diagnostics() {
             return {
                 protocol: PROTOCOL, session: session?.id ?? null,
