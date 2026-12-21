@@ -1,13 +1,13 @@
-name: One-time live Render race diagnostic
+name: Render-size collision diagnostics
 on:
   push:
     branches: [render-race-diagnostics-20261221]
 permissions:
   contents: read
 jobs:
-  probe:
+  inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,4 +15,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node tools/renderRaceDiagnostic.js
+      - run: npm run prepare:race-assets
+      - run: node tools/inspectCollisionPacks.js
