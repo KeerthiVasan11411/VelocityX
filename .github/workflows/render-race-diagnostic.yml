@@ -1,13 +1,13 @@
-name: Real collision and race validation
+name: Verify exact Render deployment
 on:
   push:
     branches: [render-race-diagnostics-20261221]
 permissions:
   contents: read
 jobs:
-  verify:
+  live:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,9 +15,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: node tools/inspectCollisionPacks.js
-      - run: npm test
+      - run: node tools/renderRaceDiagnostic.js
         env:
-          VX_TEST_PRODUCTION: "1"
+          VX_EXPECTED_DEPLOY: "522ab0ab4615a1244fe4ef39642494fe85467cf0"

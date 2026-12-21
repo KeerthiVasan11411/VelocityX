@@ -1,9 +1,23 @@
 import { io } from "socket.io-client";
 import { PROTOCOL, encodeInputs, GREEN_TICK } from "../src/multiplayer/authoritativeProtocol.js";
 const url = "https://velocityx-0s3h.onrender.com";
-const health = await fetch(url + "/health", { signal: AbortSignal.timeout(30000) });
-console.log("PRODUCTION HEALTH:", await health.text());
 const delay = ms => new Promise(r => setTimeout(r, ms));
+const expected = process.env.VX_EXPECTED_DEPLOY;
+let matched = false;
+const deployDeadline = Date.now() + 240000;
+while (Date.now() < deployDeadline) {
+  try {
+    const response = await fetch(url + "/health", { signal: AbortSignal.timeout(15000) });
+    const health = await response.json();
+    console.log("PRODUCTION HEALTH:", JSON.stringify(health));
+    if (response.ok && health.deployment === expected && health.raceAssets === "prepared" && health.protocol === PROTOCOL) {
+      matched = true;
+      break;
+    }
+  } catch (error) { console.log("Waiting for deploy:", error.message); }
+  await delay(5000);
+}
+if (!matched) throw Error("Expected production deployment not active: " + expected);
 function client(name) {
   const s = io(url, { autoConnect: false, transports: ["websocket"], reconnection: false, timeout: 15000, extraHeaders: { Origin: url } });
   s.on("connect_error", error => console.log(name, "connect_error", error.message));
@@ -27,7 +41,7 @@ async function test(map) {
   const a = client("host"), b = client("guest"), clients = [a,b];
   const cars = ["executive-sedan","sport-sedan"];
   const begin = Date.now(), log = (...args) => console.log(map, Date.now()-begin+"ms",...args);
-  const stats = clients.map(() => ({tick:-1,count:0,green:0,maxGap:0,last:0}));
+  const stats = clients.map(() => ({tick:-1,count:0,green:0,maxGap:0,last:0,firstPosition:null,lastPosition:null,invalid:0}));
   let abort, load, id, started = false, interval;
   try {
     const connected = clients.map(s=>until(s,"connect",20000)); clients.forEach(s=>s.connect()); await Promise.all(connected);
@@ -42,7 +56,13 @@ async function test(map) {
       s.on("race:snapshot:v7", d => {
         if(d.id!==id) return;
         const x=stats[i], now=Date.now(); if(x.last) x.maxGap=Math.max(x.maxGap,now-x.last); x.last=now;
-        x.count++; x.tick=d.tick; if(d.tick>GREEN_TICK) x.green++;
+        x.count++; x.tick=d.tick;
+        if (!d.own?.p?.every(Number.isFinite)) x.invalid++;
+        if(d.tick>GREEN_TICK) {
+          x.green++;
+          x.firstPosition ??= d.own.p;
+          x.lastPosition = d.own.p;
+        }
         if(x.count===1 || x.count%60===0) log("SNAPSHOT",i,x.count,"tick",d.tick);
       });
     }
@@ -54,10 +74,12 @@ async function test(map) {
       const start=Math.max(1,stats[i].tick+4);
       s.volatile.emit("race:input:v7",{id,packet:encodeInputs(Array.from({length:12},(_,j)=>({tick:start+j,mask:1})))});
     }}, 25);
-    const deadline=Date.now()+45000;
+    const deadline=Date.now()+60000;
     while(Date.now()<deadline && !abort && clients.every(s=>s.connected) && !stats.every(x=>x.tick>GREEN_TICK+1200)) await delay(200);
     log("RESULT",JSON.stringify({abort,load,started,stats}));
-    if(abort || !stats.every(x=>x.green>=120)) throw Error("Live production race did not sustain running snapshots");
+    if(abort || !clients.every(s=>s.connected) || !stats.every(x=>x.tick>=GREEN_TICK+1200 && x.green>=120 && x.invalid===0 &&
+      Math.hypot(x.lastPosition[0]-x.firstPosition[0],x.lastPosition[2]-x.firstPosition[2])>0.5))
+      throw Error("Live production race did not sustain ten seconds of valid running snapshots and server-side car movement");
   } finally {
     clearInterval(interval); for(const s of clients) s.disconnect();
   }
@@ -65,6 +87,6 @@ async function test(map) {
 let errors=0;
 for(const map of ["chamonix","pacific-rush"]) {
  try {await test(map);} catch(e){console.error("PROBE FAILURE",map,e.message);errors++;}
- await delay(800);
+ await delay(2500);
 }
 process.exitCode=errors?1:0;
