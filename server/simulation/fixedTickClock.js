@@ -4,6 +4,9 @@ export const TICK_HZ = PHYSICS_HZ;
 export const STEP_MS = 1000 / TICK_HZ;
 export const STEP_SECONDS = 1 / TICK_HZ;
 
+// Accommodate short scheduler stalls on CPU-constrained hosts. The fixed
+// physics step is unchanged; no elapsed simulation time is discarded.
+export const HOST_CLOCK_LIMITS = Object.freeze({ maxCatchUp: 32, maxBacklogMs: 2000 });
 export class FixedTickClock {
     constructor({ step, now, maxCatchUp = 8, maxBacklogMs = 250 }) {
         if (typeof step !== "function" || typeof now !== "function")
@@ -32,7 +35,7 @@ export class FixedTickClock {
         this.last = current;
         // Carry backlog forward instead of discarding simulation time.
         // An unrecoverable deadline miss ends the race explicitly.
-        if (this.accumulator > this.maxBacklogMs) throw new Error("Simulation exceeded its tick budget");
+        if (this.accumulator > this.maxBacklogMs) throw new Error("Simulation exceeded its tick budget (" + Math.round(this.accumulator) + " ms backlog)");
         let count = 0;
         while (count < this.maxCatchUp && this.accumulator + 1e-9 >= STEP_MS) {
             this.step(this.tick + 1, STEP_SECONDS);

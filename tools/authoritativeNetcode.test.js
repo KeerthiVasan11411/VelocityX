@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { FixedTickClock } from "../server/simulation/fixedTickClock.js";
+import { FixedTickClock, HOST_CLOCK_LIMITS } from "../server/simulation/fixedTickClock.js";
 import { AuthoritativeRace } from "../server/simulation/authoritativeRace.js";
 import { ClientPrediction } from "../src/multiplayer/clientPrediction.js";
 import { InputQueue, encodeInputs, decodeInputs, GREEN_TICK, TICK_MS } from "../src/multiplayer/authoritativeProtocol.js";
@@ -23,6 +23,19 @@ assert.ok(clock.accumulator > 30);
 assert.equal(clock.advance(), 4); // backlog preserved, not dropped
 now += 1000;
 assert.throws(() => clock.advance(), /tick budget/);
+
+// Production worker must recover from a transient scheduler pause without
+// skipping any 120 Hz steps, yet still bound an unrecoverable backlog.
+let hostNow = 0, hostTick = 0;
+const hostClock = new FixedTickClock({ ...HOST_CLOCK_LIMITS, now: () => hostNow,
+    step: (tick, dt) => { assert.equal(tick, ++hostTick); assert.equal(dt, PHYSICS_DT); } });
+hostClock.advance();
+hostNow += 400;
+assert.equal(hostClock.advance(), 32);
+assert.equal(hostClock.advance(), 16);
+assert.equal(hostTick, 48);
+hostNow += 2100;
+assert.throws(() => hostClock.advance(), /tick budget/);
 
 const queue = new InputQueue();
 const commands = [{ tick: 11, mask: 1 }, { tick: 12, mask: 2 }];

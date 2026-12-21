@@ -1,6 +1,10 @@
 
 import * as T from "three";
 let rapierPromise = null;
+// Vehicle-scale collision proxy for alpha-cutout scenery. At most 16
+// subtriangles per source face, rather than 256 texture-scale fragments.
+// Both browser and build-time server physics use this exact policy.
+const ALPHA_COLLISION_MAX_DEPTH = 2;
 
 async function loadRapier() {
     rapierPromise ??= import("@dimforge/rapier3d-compat").then(
@@ -147,15 +151,14 @@ export async function createPhysicsWorld(scene) {
                         ca = mid(c, a),
                         center = mid(ab, c);
                     const hits = [a, b, c, ab, bc, ca, center].filter(solid).length;
-                    if (depth >= 1 && hits === 7) {
+                    if (hits === 7) {
                         emit(a, b, c);
                         return;
                     }
-                    if (depth >= 4) {
+                    if (depth >= ALPHA_COLLISION_MAX_DEPTH) {
                         if (hits >= 2) emit(a, b, c);
                         return;
                     }
-                    if (depth >= 2 && hits === 0) return;
                     split(a, ab, ca, depth + 1);
                     split(ab, b, bc, depth + 1);
                     split(ca, bc, c, depth + 1);
@@ -180,7 +183,11 @@ export async function createPhysicsWorld(scene) {
 
             let flags = 0;
 
-            if (isRoad && !alpha) {
+            if (alpha) {
+                const F = RAPIER.TriMeshFlags;
+                flags = (F?.MERGE_DUPLICATE_VERTICES ?? 0) |
+                    (F?.DELETE_DEGENERATE_TRIANGLES ?? 0);
+            } else if (isRoad) {
                 const F = RAPIER.TriMeshFlags;
 
                 if (F && typeof F.FIX_INTERNAL_EDGES === "number") {
