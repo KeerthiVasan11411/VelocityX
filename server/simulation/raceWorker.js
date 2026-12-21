@@ -1,5 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { loadRaceAssets } from "./loadAssets.js";
+import { loadRaceAssets } from "./preparedAssets.js";
 import { AuthoritativeRace } from "./authoritativeRace.js";
 import { FixedTickClock } from "./fixedTickClock.js";
 import { monotonicEpoch } from "../../src/multiplayer/authoritativeProtocol.js";
@@ -20,7 +20,7 @@ function publishResult() {
 }
 
 try {
-    const assets = await loadRaceAssets(workerData.map, workerData.players, (stage) => post("loading", { stage }));
+    const assets = await loadRaceAssets(workerData.map, workerData.players, (stage) => post("loading", { stage }), workerData.preparedAssets);
     post("loading", { stage: "Creating authoritative grid" });
     race = new AuthoritativeRace({ ...assets, ...workerData });
     post("ready");

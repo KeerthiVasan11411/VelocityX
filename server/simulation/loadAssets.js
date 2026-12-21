@@ -8,7 +8,7 @@ import { extractBodyHull } from "../../src/vehicles/bodyCollision.js";
 import { prepareTrack } from "../../src/maps/trackGeometry.js";
 import { installRoadSafety } from "../../src/physics/roadSafety.js";
 import { createPhysicsWorld } from "../../src/physics/vehiclePhysics.js";
-import { MAP_FILES, restoreMap, restoreCars } from "./preparedAssets.js";
+import { MAP_FILES } from "./preparedAssets.js";
 
 // GLTFLoader's embedded textures use ImageBitmapLoader. Decode real RGBA
 // on Node so Chamonix alpha-cutout collision geometry matches the browser.
@@ -69,24 +69,4 @@ export async function loadCarPhysics(players) {
         });
     }
     return cars;
-}
-
-export async function loadRaceAssets(map, players, onStage = () => {}) {
-    if (!Object.hasOwn(MAP_FILES, map)) throw Error("Invalid map");
-    onStage("Restoring prepared track");
-    let prepared = await restoreMap(map);
-    const mapPrepared = !!prepared;
-    if (!prepared) {
-        onStage("Building server track collisions");
-        prepared = await loadMapPhysics(map);
-    }
-    try {
-        onStage("Preparing server vehicle collision hulls");
-        const cachedCars = await restoreCars(players);
-        const cars = cachedCars ?? await loadCarPhysics(players);
-        return { ...prepared, cars, prepared: mapPrepared && !!cachedCars };
-    } catch (err) {
-        prepared.physics.world.free();
-        throw err;
-    }
 }

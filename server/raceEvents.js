@@ -42,7 +42,7 @@ function publishResults(room, a, io, message, clearReady, broadcastRoom) {
     }
 }
 
-export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady }) {
+export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady, preparedAssets }) {
     socket.on("race:protocol", (ack) => { if (typeof ack === "function") ack(PROTOCOL); });
     socket.on("race:clock", (ack) => { if (typeof ack === "function") ack(monotonicEpoch()); });
 
@@ -63,7 +63,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
         };
         try {
             a.worker = new Worker(new URL("./simulation/raceWorker.js", import.meta.url), {
-                workerData: { map: r.map, players, laps: r.laps },
+                workerData: { map: r.map, players, laps: r.laps, preparedAssets },
             });
         } catch (error) {
             console.error("Race worker creation failed", error);
@@ -107,7 +107,9 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             a.lastHeartbeat = performance.now();
             if (message.type === "error") {
                 console.error("Race simulation error:", message.message);
-                return fail("The race simulation failed. Please retry.");
+                return fail(message.message?.startsWith("Prepared race asset")
+                    ? "Server collision assets unavailable. The service must be rebuilt."
+                    : "The race simulation failed. Please retry.");
             }
             if (message.type === "loading") {
                 a.stage = message.stage;

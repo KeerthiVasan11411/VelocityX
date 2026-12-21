@@ -1,4 +1,6 @@
-import { readFile, writeFile, mkdir, rename, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { serialize, deserialize } from "node:v8";
@@ -7,18 +9,29 @@ import { VEHICLES } from "../../src/vehicles/vehicleLoader.js";
 import { preloadRapier } from "../../src/physics/vehiclePhysics.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-export const CACHE_DIR = join(ROOT, ".vx-race-assets");
-const SCHEMA = 1;
+// Keep the entire production artifact together. Express never serves this
+// private directory; the HTTP server exposes only index.html and dist/assets.
+export const CACHE_DIR = join(ROOT, "dist", "vx-server-assets");
+const SCHEMA = 2;
+const cacheDir = (root) => join(root, "dist", "vx-server-assets");
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+async function hashFile(file) {
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(file)) hash.update(chunk);
+    return hash.digest("hex");
+}
 
 export const MAP_FILES = Object.freeze({
     chamonix: "/assets/maps/chamonix/map.glb",
     "pacific-rush": "/assets/maps/pacific-rush/tahiti_maze.glb",
 });
+const KINDS = [...Object.keys(MAP_FILES), "cars"];
 const COMMON_SOURCES = [
     "package-lock.json", "server/simulation/preparedAssets.js", "server/simulation/loadAssets.js",
     "src/physics/vehiclePhysics.js", "src/vehicles/bodyCollision.js", "src/vehicles/vehicleLoader.js",
 ];
-function sources(kind) {
+export function preparedSources(kind) {
+    if (!KINDS.includes(kind)) throw Error("Invalid prepared asset kind");
     return kind === "cars"
         ? [...COMMON_SOURCES, ...VEHICLES.map((v) => "public" + v.url)]
         : [...COMMON_SOURCES, "public" + MAP_FILES[kind], "src/maps/trackGeometry.js",
@@ -26,11 +39,80 @@ function sources(kind) {
             "src/maps/pacificRush/pacificRush.js", "src/maps/pacificRush/spawn.js",
             "src/physics/roadSafety.js"];
 }
-async function signature(kind) {
-    return Promise.all(sources(kind).map(async (file) => {
-        const info = await stat(join(ROOT, file));
-        return [file, info.size, info.mtimeMs];
-    }));
+// A deployment may re-extract the exact same bytes with different timestamps.
+// Compare content, not mtime, inode, absolute checkout path or permissions.
+// Build from public/ and validate the served dist/ assets in production.
+export async function sourceSignature(kind, { root = ROOT, production = false } = {}) {
+    const entries = [];
+    for (const file of preparedSources(kind)) {
+        const relative = production && file.startsWith("public/") ? "dist/" + file.slice(7) : file;
+        try {
+            entries.push([file, await hashFile(join(root, relative))]);
+        } catch (error) {
+            throw Error("Cannot fingerprint " + relative + ": " + error.message, { cause: error });
+        }
+    }
+    return entries;
+}
+
+async function atomicWrite(path, bytes) {
+    await writeFile(path + ".tmp", bytes);
+    await rename(path + ".tmp", path);
+}
+
+function packError(kind, reason) {
+    return Error("Prepared race asset " + kind + ": " + reason +
+        ". Run npm ci && npm run build before starting VelocityX.");
+}
+
+// The manifest is generated only after every collision pack has completed.
+// Both the source hashes and the entire pack hash are checked at startup.
+// Once checked, workers receive only those trusted digests, so they never
+// hash tens of megabytes of visual GLBs or construct raw map geometry per race.
+export async function writePreparedManifest({ root = ROOT } = {}) {
+    const packs = {};
+    for (const kind of KINDS) {
+        const path = join(cacheDir(root), kind + ".v8");
+        const bytes = await readFile(path);
+        const packet = deserialize(bytes);
+        if (packet.schema !== SCHEMA || packet.kind !== kind ||
+            JSON.stringify(packet.signature) !== JSON.stringify(await sourceSignature(kind, { root }))) {
+            throw packError(kind, "invalid or stale bake");
+        }
+        packs[kind] = { sha256: digest(bytes), signature: packet.signature };
+    }
+    await atomicWrite(join(cacheDir(root), "manifest.json"), JSON.stringify({ schema: SCHEMA, packs }));
+}
+
+export async function verifyPreparedManifest({ root = ROOT, production = false } = {}) {
+    let manifest;
+    try {
+        manifest = JSON.parse(await readFile(join(cacheDir(root), "manifest.json"), "utf8"));
+    } catch (error) {
+        throw packError("manifest", error.message);
+    }
+    if (manifest?.schema !== SCHEMA || !manifest.packs) throw packError("manifest", "unsupported schema");
+    const verified = {};
+    for (const kind of KINDS) {
+        const entry = manifest.packs[kind];
+        if (!entry || !/^[a-f0-9]{64}$/.test(entry.sha256 ?? "") || !Array.isArray(entry.signature))
+            throw packError(kind, "missing manifest entry");
+        let actual;
+        try {
+            actual = await hashFile(join(cacheDir(root), kind + ".v8"));
+        } catch (error) {
+            throw packError(kind, error.message);
+        }
+        if (actual !== entry.sha256) throw packError(kind, "collision pack checksum mismatch");
+        const current = await sourceSignature(kind, { root, production });
+        if (JSON.stringify(current) !== JSON.stringify(entry.signature)) {
+            const expected = new Map(entry.signature);
+            const changed = current.find(([file, hash]) => expected.get(file) !== hash)?.[0];
+            throw packError(kind, "source content mismatch" + (changed ? " (" + changed + ")" : ""));
+        }
+        verified[kind] = actual;
+    }
+    return Object.freeze(verified);
 }
 
 function frameData(f) { return [f.p.toArray(), f.tangent.toArray(), f.normal.toArray()]; }
@@ -69,21 +151,25 @@ function restoreTrack(data) {
 }
 async function write(kind, data) {
     await mkdir(CACHE_DIR, { recursive: true });
-    const path = join(CACHE_DIR, kind + ".v8");
-    await writeFile(path + ".tmp", serialize({ schema: SCHEMA, kind, signature: await signature(kind), data }));
-    await rename(path + ".tmp", path);
+    await atomicWrite(join(CACHE_DIR, kind + ".v8"), serialize({
+        schema: SCHEMA, kind, signature: await sourceSignature(kind), data,
+    }));
 }
-async function read(kind) {
+
+async function read(kind, verified) {
+    const expected = verified?.[kind];
+    if (!expected) throw packError(kind, "not verified at server startup");
+    let packet;
     try {
-        const packet = deserialize(await readFile(join(CACHE_DIR, kind + ".v8")));
-        if (packet.schema !== SCHEMA || packet.kind !== kind ||
-            JSON.stringify(packet.signature) !== JSON.stringify(await signature(kind))) return null;
-        return packet.data;
+        const bytes = await readFile(join(CACHE_DIR, kind + ".v8"));
+        if (digest(bytes) !== expected) throw Error("collision pack changed after verification");
+        packet = deserialize(bytes);
     } catch (error) {
-        if (error.code === "ENOENT") return null;
-        console.warn("Prepared race asset rejected:", kind, error.message);
-        return null;
+        throw packError(kind, error.message);
     }
+    if (packet?.schema !== SCHEMA || packet.kind !== kind || !packet.data)
+        throw packError(kind, "invalid payload");
+    return packet.data;
 }
 
 export async function cacheMap(map, { track, physics }) {
@@ -94,12 +180,12 @@ export async function cacheMap(map, { track, physics }) {
         track: trackData(track),
     });
 }
-export async function restoreMap(map) {
-    const data = await read(map);
-    if (!data) return null;
+export async function restoreMap(map, verified) {
+    if (!Object.hasOwn(MAP_FILES, map)) throw Error("Invalid map");
+    const data = await read(map, verified);
     const RAPIER = await preloadRapier();
     await RAPIER.init();
-    if (data.rapier !== RAPIER.version()) return null;
+    if (data.rapier !== RAPIER.version()) throw packError(map, "Rapier snapshot version mismatch");
     const world = RAPIER.World.restoreSnapshot(data.snapshot);
     try {
         if (!world || world.colliders.len() !== data.colliderCount) throw Error("Prepared map collider count mismatch");
@@ -119,9 +205,8 @@ export async function cacheCars(cars) {
         collisionHull: car.collisionHull,
     }]));
 }
-export async function restoreCars(players) {
-    const data = await read("cars");
-    if (!data) return null;
+export async function restoreCars(players, verified) {
+    const data = await read("cars", verified);
     const entries = new Map(data);
     const cars = new Map();
     for (const id of new Set(players.map((p) => p.car))) {
@@ -134,4 +219,20 @@ export async function restoreCars(players) {
         });
     }
     return cars;
+}
+
+// Runtime deliberately has no raw-GLB fallback. Missing or damaged deployment
+// artifacts fail immediately instead of blocking drivers in the loading screen.
+export async function loadRaceAssets(map, players, onStage = () => {}, verified) {
+    const trusted = verified ?? await verifyPreparedManifest();
+    onStage("Restoring prepared track");
+    const prepared = await restoreMap(map, trusted);
+    try {
+        onStage("Restoring prepared vehicle collision hulls");
+        const cars = await restoreCars(players, trusted);
+        return { ...prepared, cars, prepared: true };
+    } catch (error) {
+        prepared.physics.world.free();
+        throw error;
+    }
 }

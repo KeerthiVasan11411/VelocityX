@@ -1,3 +1,5 @@
+import { verifyPreparedManifest } from "./simulation/preparedAssets.js";
+import { PROTOCOL } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 import { installRaceEvents, abortRace, departRace } from "./raceEvents.js";
 import express from "express";
@@ -15,6 +17,19 @@ import {
     validMap,
     validWeather,
 } from "./roomState.js";
+
+// Render must never advertise a ready game server if the deployed collision
+// packs are missing, corrupt, or do not match the served track assets.
+const production = process.env.NODE_ENV === "production" || process.env.RENDER === "true" ||
+    Boolean(process.env.RENDER_SERVICE_ID);
+let preparedAssets;
+try {
+    preparedAssets = await verifyPreparedManifest({ production });
+    console.log("[VelocityX] Prepared race assets verified:", Object.keys(preparedAssets).join(", "));
+} catch (error) {
+    console.error("[VelocityX] Server startup refused:", error.message);
+    process.exit(1);
+}
 
 const app = express();
 const httpServer = createServer(app);
@@ -74,12 +89,16 @@ function leaveRoom(socket) {
 }
 
 app.get("/health", (req, res) => {
+    res.set("Cache-Control", "no-store");
     res.json({
         status: "online",
         game: "VelocityX",
         multiplayer: "online",
         activeRooms: rooms.size,
         connectedPlayers: io.engine.clientsCount,
+        protocol: PROTOCOL,
+        raceAssets: "prepared",
+        deployment: process.env.RENDER_GIT_COMMIT ?? null,
     });
 });
 
@@ -356,7 +375,7 @@ io.on("connection", (socket) => {
         broadcastRoom(room);
         ack({ ok: true });
     });
-    installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady });
+    installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady, preparedAssets });
     socket.on("room:leave", (ack) => {
         leaveRoom(socket);
 
@@ -372,14 +391,12 @@ io.on("connection", (socket) => {
     });
 });
 
-app.use(express.static(fileURLToPath(new URL("../dist/", import.meta.url))));
+// Public build output is explicitly allowlisted. The server collision packs
+// sit alongside assets/ (not inside it) and cannot be retrieved over HTTP.
+const clientIndex = fileURLToPath(new URL("../dist/index.html", import.meta.url));
+app.get(["/", "/index.html"], (_req, res) => res.sendFile(clientIndex));
+app.use("/assets", express.static(fileURLToPath(new URL("../dist/assets/", import.meta.url)), { dotfiles: "deny" }));
 
 httpServer.listen(PORT, "0.0.0.0", () => {
-    
-    
-    
-    
-    
-    
-    
+    console.log("[VelocityX] Multiplayer online on port " + PORT + "; verified collision assets ready.");
 });

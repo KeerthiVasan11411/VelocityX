@@ -16,7 +16,8 @@ const reserve = createServer();
 await new Promise((resolve) => reserve.listen(0, "127.0.0.1", resolve));
 const port = reserve.address().port;
 await new Promise((resolve) => reserve.close(resolve));
-const child = spawn(process.execPath, ["server/index.js"], { env: { ...process.env, PORT: String(port) }, stdio: "inherit" });
+const child = spawn(process.execPath, ["server/index.js"], { env: { ...process.env, PORT: String(port),
+    ...(process.env.VX_TEST_PRODUCTION ? { NODE_ENV: "production" } : {}) }, stdio: "inherit" });
 const client = () => io("http://127.0.0.1:" + port, { autoConnect: false, transports: ["websocket"], reconnection: false });
 const req = (s, event, data) => s.timeout(5000).emitWithAck(event, ...data);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -142,7 +143,16 @@ try {
         if (ready) break;
         await sleep(100);
     }
-    assert.ok(ready, "server started");
+    assert.ok(ready, "server started with verified collision packs");
+    const response = await fetch("http://127.0.0.1:" + port + "/health");
+    const health = await response.json();
+    assert.equal(health.raceAssets, "prepared");
+    assert.equal(health.protocol, PROTOCOL);
+    for (const path of ["/vx-server-assets/manifest.json", "/%76x-server-assets/chamonix.v8"]) {
+        const privatePack = await fetch("http://127.0.0.1:" + port + path);
+        assert.ok(privatePack.status === 403 || privatePack.status === 404, "collision packs are private");
+    }
+    console.log("Deployment health and private collision artifact checks passed.");
     await runMap("chamonix", 2, true);
     await runMap("pacific-rush", 8, false);
 } finally { child.kill(); }
