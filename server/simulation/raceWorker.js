@@ -2,7 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { loadRaceAssets } from "./preparedAssets.js";
 import { AuthoritativeRace } from "./authoritativeRace.js";
 import { FixedTickClock, HOST_CLOCK_LIMITS } from "./fixedTickClock.js";
-import { monotonicEpoch } from "../../src/multiplayer/authoritativeProtocol.js";
+import { monotonicEpoch, ONLINE_HZ } from "../../src/multiplayer/authoritativeProtocol.js";
 
 let race, timer, clock, epoch, finished = false;
 const post = (type, data = {}) => parentPort.postMessage({ type, ...data });
@@ -39,7 +39,7 @@ try {
                         if (finished) return;
                         const result = race.step(tick);
                         snapshotDue ||= result.snapshot;
-                        standingsDue ||= tick % 24 === 0;
+                        standingsDue ||= tick % Math.max(1, Math.round(ONLINE_HZ / 5)) === 0;
                         if (result.changed) publishResult();
                     },
                 });
@@ -54,7 +54,7 @@ try {
                         if (!finished && snapshotDue) post("snapshot", race.snapshot(epoch));
                         if (!finished && standingsDue) post("standings", { rows: race.standings() });
                     } catch (error) { fail(error); }
-                }, 8);
+                }, 16);
                 post("snapshot", race.snapshot(epoch));
             } else if (message.type === "inputs") race.accept(message.id, message.commands);
             else if (message.type === "depart") {

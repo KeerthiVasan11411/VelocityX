@@ -88,6 +88,6 @@ export function createVehicleChassis(physics, vehicle) {
         controller.setWheelSideFrictionStiffness(i, 1.15);
     }
 
-    const dynamics = createVehicleDynamics({ vehicle, body, controller });
+    const dynamics = createVehicleDynamics({ vehicle, body, controller, step: world.timestep });
     return { body, controller, collider, dynamics, wheelRestLength, wheelStaticEq };
 }

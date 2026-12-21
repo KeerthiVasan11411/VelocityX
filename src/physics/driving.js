@@ -1,6 +1,7 @@
 import { captureBody, restoreBody } from "./networkState.js";
 import { createVehicleChassis } from "./vehicleChassis.js";
 import { PHYSICS_DT } from "./vehicleDynamics.js";
+import { ONLINE_DT } from "../multiplayer/authoritativeProtocol.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
@@ -682,7 +683,7 @@ export function createDrivingSystem({
     let startGeneration = 0;
     let travelled = 0;
 
-    const step = PHYSICS_DT;
+    let step = PHYSICS_DT;
 
     // MOBILITY_RECOVERY
     let stuckTime = 0,
@@ -1652,6 +1653,8 @@ export function createDrivingSystem({
             // Prepare first-person resources before the player's first C press.
             void warmCockpitPrograms();
 
+            step = network ? ONLINE_DT : PHYSICS_DT;
+            physics.world.timestep = step;
             const chassis = createVehicleChassis(physics, vehicle);
             ({ body, controller, collider: audioCollider, dynamics, wheelRestLength, wheelStaticEq } = chassis);
             audioQueue ??= new RAPIER.EventQueue(true);

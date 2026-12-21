@@ -1,19 +1,19 @@
 import * as THREE from "three";
 import { createRace } from "../../src/racing/raceManager.js";
 import { createVehicleChassis } from "../../src/physics/vehicleChassis.js";
-import { PHYSICS_DT } from "../../src/physics/vehicleDynamics.js";
 import { captureBody, restoreBody } from "../../src/physics/networkState.js";
-import { GREEN_TICK, InputQueue, SNAPSHOT_INTERVAL, TICK_MS } from "../../src/multiplayer/authoritativeProtocol.js";
+import { GREEN_TICK, InputQueue, SNAPSHOT_INTERVAL, TICK_MS, ONLINE_HZ, ONLINE_DT } from "../../src/multiplayer/authoritativeProtocol.js";
 
 const vec = (v) => [v.x, v.y, v.z];
 const neutral = { accelerate: false, brake: false, left: false, right: false, handbrake: false };
 const up = new THREE.Vector3();
 const quat = new THREE.Quaternion();
-const MAX_RACE_TICKS = GREEN_TICK + 120 * 60 * 30;
+const MAX_RACE_TICKS = GREEN_TICK + ONLINE_HZ * 60 * 30;
 
 export class AuthoritativeRace {
     constructor({ physics, track, cars, players, laps }) {
         this.physics = physics;
+        physics.world.timestep = ONLINE_DT;
         this.track = track;
         this.tick = 0;
         this.drivers = new Map();
@@ -58,7 +58,7 @@ export class AuthoritativeRace {
     }
 
     recover(d) {
-        if (this.tick - d.lastRecovery < 240) return;
+        if (this.tick - d.lastRecovery < ONLINE_HZ * 2) return;
         const { p, q, token } = d.safe;
         // Do not teleport on top of another live chassis.
         for (const other of this.drivers.values()) {
@@ -91,9 +91,9 @@ export class AuthoritativeRace {
             for (const d of live) {
                 const a = event.collider1(), b = event.collider2(), h = d.collider.handle;
                 if (a !== h && b !== h) continue;
-                const strength = event.totalForceMagnitude() * PHYSICS_DT / d.body.mass();
+                const strength = event.totalForceMagnitude() * ONLINE_DT / d.body.mass();
                 if (this.colliders.has(a === h ? b : a)) {
-                    if (strength >= 0.35 && (!d.impact || tick - d.impact.tick >= 14 || strength > d.impact.strength))
+                    if (strength >= 0.35 && (!d.impact || tick - d.impact.tick >= Math.ceil(ONLINE_HZ * 0.117) || strength > d.impact.strength))
                         d.impact = { serial: ++d.impactSerial, strength, tick };
                 } else if (Math.abs(event.maxForceDirection().y) < 0.5 && strength >= 1.1) d.dynamics.wallHit();
             }
@@ -104,13 +104,13 @@ export class AuthoritativeRace {
             const p = d.body.translation(), v = d.body.linvel(), q = d.body.rotation();
             if (![...vec(p), ...vec(v), q.x, q.y, q.z, q.w].every(Number.isFinite))
                 throw Error("Non-finite vehicle physics");
-            d.rules.tick(PHYSICS_DT, p, v);
+            d.rules.tick(ONLINE_DT, p, v);
             if (locked) continue;
             d.top = Math.max(d.top, Math.hypot(v.x, v.z) * 3.6);
             quat.set(q.x, q.y, q.z, q.w);
             up.set(0, 1, 0).applyQuaternion(quat);
             d.tipped = up.y < 0.45 && Math.hypot(v.x, v.z) < 3 ? d.tipped + 1 : 0;
-            if (tick % 30 === 0 && up.y > 0.8 && d.rules.recoveryToken(p) !== false &&
+            if (tick % Math.ceil(ONLINE_HZ / 4) === 0 && up.y > 0.8 && d.rules.recoveryToken(p) !== false &&
                 [0, 1, 2, 3].every((i) => d.controller.wheelIsInContact(i) &&
                     this.physics.roadColliders.has(d.controller.wheelGroundObject(i)?.handle))) {
                 d.safe = { p: [p.x, p.y + 0.15, p.z], q: quat.toArray(), token: d.rules.standings };
@@ -124,7 +124,7 @@ export class AuthoritativeRace {
             } else {
                 if (p.y < this.track.minY - (this.track.recoveryDrop ?? 30) ||
                     Math.abs(p.x) > this.track.limit || Math.abs(p.z) > this.track.limit ||
-                    d.tipped > 180 || (d.input.recover && !d.recovering)) this.recover(d);
+                    d.tipped > ONLINE_HZ * 1.5 || (d.input.recover && !d.recovering)) this.recover(d);
                 d.recovering = d.input.recover;
             }
         }
@@ -134,7 +134,7 @@ export class AuthoritativeRace {
     finish(d, status, survivor = false) {
         d.status = status;
         d.survivor = survivor;
-        d.finishTime = Math.max(0, (this.tick - GREEN_TICK) * PHYSICS_DT);
+        d.finishTime = Math.max(0, (this.tick - GREEN_TICK) * ONLINE_DT);
         d.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         d.body.setEnabled(false);
@@ -173,7 +173,7 @@ export class AuthoritativeRace {
                 const state = captureBody(d, d.generation);
                 return {
                     id: d.id, state, progress: d.rules.standings,
-                    impact: d.impact && this.tick - d.impact.tick <= 30 ? d.impact : null,
+                    impact: d.impact && this.tick - d.impact.tick <= Math.ceil(ONLINE_HZ / 4) ? d.impact : null,
                     pose: {
                         p: state.p, q: state.q, v: state.v, generation: d.generation,
                         seq: Math.floor(this.tick / SNAPSHOT_INTERVAL), captured, sent: captured,
