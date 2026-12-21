@@ -1,6 +1,6 @@
 // VelocityX map adapter: Pacific Rush (Tahiti Maze) - Free Drive V1.
 // The supplied model uses material groups rather than descriptive road object names.
-export const PACIFIC_RUSH = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
+export const PACIFIC_RUSH = typeof location !== "undefined" && new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
 
 // PACIFIC_RUSH_COLLISION_V2
 // Material atlas and mesh-normal classification verified against the supplied Tahiti GLB.

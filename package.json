@@ -3,14 +3,15 @@
   "version": "1.0.0",
   "main": "server/index.js",
   "scripts": {
-    "test": "node tools/checkSyntax.js && node tools/networkSync.test.js",
+    "test": "node tools/checkSyntax.js && node tools/networkSync.test.js && node tools/authoritativeNetcode.test.js && node tools/authoritativeAssets.test.js && node tools/authoritativeSocket.test.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "server": "node server/index.js",
     "server:dev": "nodemon server/index.js",
     "start": "node server/index.js",
-    "lint": "eslint src server tools"
+    "lint": "eslint src server tools",
+    "test:assets": "node tools/authoritativeAssets.test.js --required"
   },
   "license": "ISC",
   "type": "module",
@@ -19,6 +20,7 @@
     "@fontsource-variable/orbitron": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "express": "^5.3.0",
+    "sharp": "0.34.5",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
     "three": "^0.187.0"

@@ -56,7 +56,10 @@ export async function loadVehicle(id) {
         throw new Error(`Unknown vehicle: ${id}`);
     }
 
-    const gltf = await loadVehicleTemplate(config);
+    return instantiateVehicle(config, await loadVehicleTemplate(config));
+}
+
+export function instantiateVehicle(config, gltf) {
 
     const root = new THREE.Group();
     // SkeletonUtils.clone gives every consumer independent Object3D nodes

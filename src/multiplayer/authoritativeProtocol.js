@@ -1,0 +1,69 @@
+import { PHYSICS_HZ } from "../physics/vehicleDynamics.js";
+
+export const PROTOCOL = 7;
+export const TICK_MS = 1000 / PHYSICS_HZ;
+export const SNAPSHOT_INTERVAL = 2;
+export const GREEN_TICK = PHYSICS_HZ * 5;
+export const MAX_FUTURE_TICKS = 90;
+export const INPUT_HOLD_TICKS = 18;
+export const MAX_BATCH = 32;
+export const monotonicEpoch = () => performance.timeOrigin + performance.now();
+
+const keys = ["accelerate", "brake", "left", "right", "handbrake", "headlights", "recover"];
+export const packControls = (input) => keys.reduce((mask, key, i) => mask | (input[key] ? 1 << i : 0), 0);
+export const unpackControls = (mask) => Object.fromEntries(keys.map((key, i) => [key, !!(mask & (1 << i))]));
+
+// A batch repeats a short contiguous range of recent commands. The first accepted
+// command for a tick wins; duplicates and expired ticks cannot change history.
+export function encodeInputs(commands) {
+    if (!commands.length || commands.length > MAX_BATCH) throw Error("Invalid input batch");
+    const data = new Uint8Array(5 + commands.length);
+    const view = new DataView(data.buffer);
+    view.setUint32(0, commands[0].tick, true);
+    data[4] = commands.length;
+    for (let i = 0; i < commands.length; i++) {
+        if (commands[i].tick !== commands[0].tick + i || !validMask(commands[i].mask))
+            throw Error("Invalid input command");
+        data[5 + i] = commands[i].mask;
+    }
+    return data;
+}
+const validMask = (mask) => Number.isInteger(mask) && mask >= 0 && mask <= 127;
+export function decodeInputs(packet) {
+    if (!(packet instanceof ArrayBuffer) && !ArrayBuffer.isView(packet)) return null;
+    const view = packet instanceof ArrayBuffer
+        ? new DataView(packet) : new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
+    if (view.byteLength < 6 || view.byteLength > 5 + MAX_BATCH) return null;
+    const first = view.getUint32(0, true), count = view.getUint8(4);
+    if (!count || count !== view.byteLength - 5 || first + count > 0x100000000) return null;
+    const commands = [];
+    for (let i = 0; i < count; i++) {
+        const mask = view.getUint8(5 + i);
+        if (!validMask(mask)) return null;
+        commands.push({ tick: first + i, mask });
+    }
+    return commands;
+}
+
+export class InputQueue {
+    pending = new Map();
+    mask = 0;
+    lastInput = -Infinity;
+    accept(commands, currentTick) {
+        if (!Array.isArray(commands) || commands.length > MAX_BATCH) return;
+        for (const { tick, mask } of commands) {
+            if (!Number.isInteger(tick) || tick <= currentTick ||
+                tick > currentTick + MAX_FUTURE_TICKS || !validMask(mask) || this.pending.has(tick)) continue;
+            this.pending.set(tick, mask);
+        }
+    }
+    consume(tick) {
+        if (this.pending.has(tick)) {
+            this.mask = this.pending.get(tick);
+            this.lastInput = tick;
+            this.pending.delete(tick);
+        }
+        if (tick - this.lastInput > INPUT_HOLD_TICKS) this.mask &= 32; // keep lights, neutralize motion
+        return unpackControls(this.mask);
+    }
+}

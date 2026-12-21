@@ -151,7 +151,7 @@ function updateMotionEstimate(p, d, previous) {
         : { acceleration, angular };
 }
 
-export function receiveSnapshot(p, d, now) {
+export function receiveSnapshot(p, d, now, timelineTime) {
     const generationChanged = p.generation !== undefined && d.generation !== p.generation;
 
     if (generationChanged) resetPlayback(p, true);
@@ -180,8 +180,12 @@ export function receiveSnapshot(p, d, now) {
     updateMotionEstimate(p, d, previous);
 
     let t = now;
-
-    if (previous) {
+    if (Number.isFinite(timelineTime)) {
+        p.authoritativeTimeline = true;
+        const age = clamp(now - timelineTime, 0, 500);
+        p.transit = p.transit === undefined ? age : p.transit + 0.08 * (age - p.transit);
+        t = previous ? Math.max(previous.t + 1, timelineTime) : timelineTime;
+    } else if (previous) {
         const predicted = previous.t + snapshotInterval(d, previous.d);
         const drift = now - predicted;
 
@@ -227,7 +231,7 @@ export function sampleSnapshot(p, now) {
     if (!b.length) return null;
 
     const delay = clamp(Number.isFinite(p.delay) ? p.delay : 30, 28, 110);
-    const target = now - delay;
+    const target = Math.max(p.sampleTime ?? -Infinity, now - delay - (p.authoritativeTimeline ? p.transit ?? 0 : 0));
     p.sampleTime = target;
 
     while (b.length > 2 && b[1].t <= target) b.shift();

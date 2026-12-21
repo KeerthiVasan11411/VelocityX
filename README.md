@@ -147,34 +147,24 @@ The host controls the race configuration and starts the race after the required 
 
 ## Multiplayer Synchronization
 
-The multiplayer system includes more than basic position broadcasting.
+VelocityX protocol **7** uses an authoritative, input-driven racing simulation.
 
-VelocityX implements:
+| Component | Implementation |
+|---|---|
+| Physics | 120 Hz Rapier, shared vehicle dynamics and original map/body collision geometry |
+| Network snapshots | 60 Hz, server-timestamped, binary world poses and local authoritative state |
+| Client inputs | Tick-stamped control masks, redundant recent commands, bounded input queues |
+| Local response | Client-side prediction, acknowledged-tick reconciliation, bounded replay and visual-only corrections |
+| Remote cars | Adaptive interpolation, synchronized server timeline, bounded extrapolation |
+| Collisions and results | Single server physics world, server checkpoint validation, server-controlled recovery and classification |
+| Isolation | One worker thread per race; a maximum of two concurrent races per process |
+| Transport | Existing Socket.IO (WebSocket/TCP); unreliable-style volatile updates, not UDP |
 
-- Vehicle pose synchronization
-- Position and rotation synchronization
-- Velocity synchronization
-- Steering synchronization
-- Wheel rotation synchronization
-- Vehicle state synchronization
-- Headlight synchronization
-- Snapshot handling
-- Remote vehicle interpolation
-- Pose reconciliation
-- Server clock synchronization
-- Packet sequence validation
-- Respawn generation tracking
-- Multiplayer collision handling
-- Race progress synchronization
-- Server-managed race standings
-- Network telemetry
-- Development network-condition simulation
+The client never submits a vehicle position, collision impulse, lap result or finish claim. Race workers load trusted assets from the repository; no rendering is performed on the server. Offline mode retains the original shared driving system and camera.
 
-The current multiplayer race protocol is:
+The server runs a five-second tick-based countdown, after both the server and every participating client have loaded the required assets. A worker overload fails the race rather than silently dropping physics ticks. Match sessions are not cross-compatible with protocol 4.
 
-```text
-Protocol Version: 4
-```
+Reconciliation restores rigid-body and driving-controller state, then replays pending commands. Rapier's internal contact/wheel caches are not fully serialized, and peer collisions are authoritative rather than predicted against delayed remote cars. Small residual corrections are therefore expected. This is an original architecture inspired by competitive-game networking principles, not a reproduction of any proprietary game's implementation or guaranteed WAN performance.
 
 ---
 
@@ -609,7 +599,7 @@ Run the project's source validation:
 npm test
 ```
 
-The current validation checks the Node.js syntax of the server entry point and main game module.
+Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, and deterministic latency/jitter/loss/recovery simulations. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`.
 
 ---
 
@@ -644,7 +634,7 @@ The CI workflow performs:
 1. Repository checkout
 2. Node.js setup
 3. Dependency installation
-4. Syntax validation
+4. Lint, syntax, protocol, physics and actual-asset tests
 5. Production build
 
 Workflow configuration:
@@ -671,13 +661,11 @@ Server-side protections include:
 - Room-state validation
 - Host permission checks
 - Race-state checks
-- Packet sequence validation
-- Position and rotation bounds
-- Velocity bounds
-- Vehicle-size validation
-- Steering validation
-- Contact validation
-- Respawn generation validation
+- Race ID and protocol validation
+- Bounded input ticks, redundant batches, per-socket input rate limits
+- Neutral controls after stale input
+- Trusted server map and vehicle physics; no client-supplied position or finishing claims
+- Worker capacity limit and loading/runtime watchdog
 - Restricted Socket.IO message size
 - Explicit CORS handling
 

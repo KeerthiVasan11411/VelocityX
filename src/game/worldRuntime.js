@@ -1,4 +1,5 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
+import { prepareTrack } from "../maps/trackGeometry.js";
 import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
@@ -20,35 +21,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 installMapPicker();
 let performanceText = "";
 
-let selectedMapModules = null;
-
-if (PACIFIC_RUSH) {
-    const [
-        pacificMap,
-        pacificSpawn,
-    ] = await Promise.all([
-        import("../maps/pacificRush/pacificRush.js"),
-        import("../maps/pacificRush/spawn.js"),
-    ]);
-
-    selectedMapModules = {
-        identifySurfaces: pacificMap.identifyPacificSurfaces,
-        findSpawn: pacificSpawn.findPacificSafeSpawn,
-    };
-} else {
-    const [
-        chamonixMap,
-        chamonixSpawn,
-    ] = await Promise.all([
-        import("../maps/chamonix/chamonix.js"),
-        import("../maps/chamonix/spawn.js"),
-    ]);
-
-    selectedMapModules = {
-        identifySurfaces: chamonixMap.identifyChamonixSurfaces,
-        findSpawn: chamonixSpawn.findChamonixSpawn,
-    };
-}
 
 try {
     const scene = new T.Scene();
@@ -246,17 +218,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         }
     });
 
-    const roads = [];
-    const terrain = [];
-    const bounds = new T.Box3();
-    selectedMapModules.identifySurfaces(root, roads, terrain, bounds, T);
-    if (!roads.length) throw Error("Road meshes not found");
-
-    const center = bounds.getCenter(new T.Vector3());
-    root.position.set(-center.x, -bounds.min.y, -center.z);
-    scene.updateMatrixWorld(true);
-    bounds.makeEmpty();
-    for (const m of roads) bounds.union(new T.Box3().setFromObject(m));
+    const { track, roads, bounds } = await prepareTrack(root, PACIFIC_RUSH ? "pacific-rush" : "chamonix");
     const environment = createEnvironmentManager({
         scene,
         camera,
@@ -266,88 +228,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     environment.setMode("day");
     environmentRef = environment;
     environment.setPixelRatio(renderer.getPixelRatio());
-    function buildRacingTrack() {
-        const ray = new T.Raycaster();
-        const down = new T.Vector3(0, -1, 0);
-        const samples = [];
-        const roadTriangles = [];
-        for (const m of roads) {
-            const g = m.geometry,
-                p = g.attributes.position,
-                idx = g.index;
-            const count = idx ? idx.count : p.count;
-            for (let i = 0; i + 2 < count; i += 3) {
-                const tri = [0, 1, 2].map((k) =>
-                    new T.Vector3()
-                        .fromBufferAttribute(p, idx ? idx.getX(i + k) : i + k)
-                        .applyMatrix4(m.matrixWorld)
-                );
-                roadTriangles.push(tri);
-                const [a, b, c] = tri;
-                const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-                if (Math.abs(n.y) < (PACIFIC_RUSH ? 0.76 : 0.94)) continue;
-                const edges = [b.clone().sub(a), c.clone().sub(b), a.clone().sub(c)].sort(
-                    (a, b) => b.lengthSq() - a.lengthSq()
-                );
-                const tangent = edges[0].normalize();
-                tangent.y = 0;
-                tangent.normalize();
-                if (tangent.lengthSq() < 0.5) continue;
-                const point = a
-                    .clone()
-                    .add(b)
-                    .add(c)
-                    .multiplyScalar(1 / 3);
-                const normal = new T.Vector3(-tangent.z, 0, tangent.x);
-                let safe = true;
-                if (!PACIFIC_RUSH)
-                    for (const x of [-1.25, 0, 1.25])
-                        for (const z of [-3, 0, 3]) {
-                            const q = point
-                                .clone()
-                                .addScaledVector(normal, x)
-                                .addScaledVector(tangent, z);
-                            ray.set(q.clone().add(new T.Vector3(0, 2, 0)), down);
-                            ray.far = 4;
-                            const hit = ray.intersectObjects(roads, false)[0];
-                            if (!hit || Math.abs(hit.point.y - point.y) > 0.6) safe = false;
-                        }
-                if (safe) samples.push({ p: point, tangent, normal });
-            }
-        }
-        if (!samples.length) throw Error("No usable road spawn candidates in the selected map");
-        const spawn = selectedMapModules.findSpawn({
-            root,
-            samples,
-            roadTriangles,
-            T,
-        });
-        return {
-            samples,
-            roadTriangles,
-            checkpoints: [],
-            getFrame: () => spawn,
-            minY: bounds.min.y,
-            limit:
-                Math.max(
-                    Math.abs(bounds.min.x),
-                    Math.abs(bounds.max.x),
-                    Math.abs(bounds.min.z),
-                    Math.abs(bounds.max.z)
-                ) + 100,
-        };
-    }
-    const track = buildRacingTrack();
-
-    if (PACIFIC_RUSH) {
-        track.pacificRoute = {
-            x: -526.4629736328126 + root.position.x,
-            z: -644.6789160156251 + root.position.z,
-            span: 1049.4176464843752,
-            src: "/assets/maps/pacific-rush/pacific-rush-v7-bold.png?v=71",
-        };
-    }
-
     // Cache the transformation matrices of the static map.
     root.updateMatrixWorld(true);
 
@@ -521,8 +401,8 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         }
 
         if (driving.active) {
-            if (!motorsportHUD.paused) {
-                driving.update(dt);
+            if (!motorsportHUD.paused || race.online) {
+                driving.update(dt, motorsportHUD.paused);
             }
         } else controls.update();
         net.update(dt);

@@ -1,43 +1,32 @@
 import * as T from "three";
 import { points as chamonixPoints, gates as chamonixGates } from "../maps/chamonix/raceRoute.js";
 import { PACIFIC_ROUTE_UV } from "../maps/pacificRush/raceRoute.js";
-export function createRace(scene, track) {
-    const panel = document.createElement("div");
-    panel.style.cssText =
-        "position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px";
-    panel.className = "vx-old-race";
-    panel.hidden = true;
-    panel.innerHTML = "<div data-hud hidden></div>";
-    document.body.append(panel);
-    let mode = "free";
-    const hud = panel.querySelector("[data-hud]");
-    const group = new T.Group();
-    scene.add(group);
-    group.visible = false;
-    const material = new T.MeshBasicMaterial({ color: 0x55e6ff });
-    const vec = (a) => new T.Vector3(...a);
-    const pacific = !!track.pacificRoute;
-    function nearestRoadY(x, z, fallback = 0) {
-        let best = Infinity,
-            y = fallback;
-        for (const s of track.samples) {
-            const d = (s.p.x - x) ** 2 + (s.p.z - z) ** 2;
-            if (d < best) {
-                best = d;
-                y = s.p.y;
-            }
+const geometryCache = new WeakMap();
+const vec = (a) => new T.Vector3(...a);
+function nearestRoadY(track, x, z, fallback = 0) {
+    let best = Infinity,
+        y = fallback;
+    for (const s of track.samples) {
+        const d = (s.p.x - x) ** 2 + (s.p.z - z) ** 2;
+        if (d < best) {
+            best = d;
+            y = s.p.y;
         }
-        return y;
     }
+    return y;
+}
+function raceGeometry(track) {
+    if (geometryCache.has(track.roadTriangles)) return geometryCache.get(track.roadTriangles);
+    const pacific = !!track.pacificRoute;
     let points, gs, start, spawn;
     if (pacific) {
         const r = track.pacificRoute;
         points = PACIFIC_ROUTE_UV.map(([u, v]) => {
             const x = r.x + u * r.span,
                 z = r.z + v * r.span;
-            return [x, nearestRoadY(x, z, track.getFrame().p.y), z];
+            return [x, nearestRoadY(track, x, z, track.getFrame().p.y), z];
         });
-        const safe = track.getFrame();
+        const safe = { p: new T.Vector3(-70.7447738647461, 3.673441171646118, 112.82101440429688) };
         let oi = 0,
             bd = Infinity;
         for (let i = 0; i < points.length; i++) {
@@ -49,6 +38,13 @@ export function createRace(scene, track) {
             }
         }
         points = points.slice(oi).concat(points.slice(0, oi));
+        // Keep gates in the direction of the approved start orientation.
+        const forward = new T.Vector3(0, 0, 1).applyQuaternion(
+            new T.Quaternion(0.006532114464789629, -0.7053436636924744, 0.007057649549096823, -0.7088003158569336)
+        );
+        const tangent = vec(points[2]).sub(vec(points[points.length - 2]));
+        if (tangent.dot(forward) < 0) points = [points[0], ...points.slice(1).reverse()];
+
         const gateCount = 25;
         gs = Array.from({ length: gateCount }, (_, j) => {
             const i = Math.floor((j * points.length) / gateCount),
@@ -88,25 +84,6 @@ export function createRace(scene, track) {
         start.lo = -8;
         start.hi = 8;
 
-        // Professional staggered two-column grid.
-        // Slot 0 is pole position. Following cars alternate left/right.
-        gs = Array.from({ length: 8 }, (_, slot) => {
-            const row = Math.floor(slot / 2);
-            const side = slot % 2 === 0 ? -1 : 1;
-
-            return {
-                p: PACIFIC_START.clone()
-                    .addScaledVector(pacificForward, -row * 7.5)
-                    .addScaledVector(pacificRight, side * 2.35),
-                f: pacificForward.clone(),
-                n: pacificRight.clone(),
-            };
-        });
-
-        // Pole position sits on the captured racing line.
-        gs[0].p.copy(PACIFIC_START);
-        gs[0].f.copy(pacificForward);
-        gs[0].n.copy(pacificRight);
         spawn = {
             p: start.p.clone().addScaledVector(start.f, -7),
             tangent: start.f.clone(),
@@ -132,6 +109,35 @@ export function createRace(scene, track) {
             normal: start.n.clone(),
         };
     }
+    const grid = Array.from({ length: 8 }, (_, i) => ({
+        p: start.p
+            .clone()
+            .addScaledVector(start.f, -8 - Math.floor(i / 2) * 8)
+            .addScaledVector(start.n, i % 2 ? 2 : -2),
+        tangent: start.f.clone(),
+    }));
+
+    const geometry = { points, gs, start, spawn, grid };
+    geometryCache.set(track.roadTriangles, geometry);
+    return geometry;
+}
+export function createRace(scene, track, { headless = false, now = Date.now } = {}) {
+    const panel = headless ? { hidden: true } : document.createElement("div");
+    if (!headless) {
+        panel.style.cssText = "position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px";
+        panel.className = "vx-old-race";
+        panel.hidden = true;
+        panel.innerHTML = "<div data-hud hidden></div>";
+        document.body.append(panel);
+    }
+    let mode = "free";
+    const hud = headless ? { hidden: true } : panel.querySelector("[data-hud]");
+    const group = new T.Group();
+    if (!headless) scene.add(group);
+    group.visible = false;
+    const material = new T.MeshBasicMaterial({ color: 0x55e6ff });
+    const pacific = !!track.pacificRoute;
+    const { points, gs, start, spawn, grid } = raceGeometry(track);
     let online = null;
     const originalFrame = track.getFrame;
     const currentPosition = new T.Vector3();
@@ -150,15 +156,7 @@ export function createRace(scene, track) {
         invalid = false,
         started = false,
         refresh = 0;
-    const grid = Array.from({ length: 8 }, (_, i) => ({
-        p: start.p
-            .clone()
-            .addScaledVector(start.f, -8 - Math.floor(i / 2) * 8)
-            .addScaledVector(start.n, i % 2 ? 2 : -2),
-        tangent: start.f.clone(),
-    }));
-
-    if (pacific) {
+    if (pacific && !headless) {
         const startVisual = new T.Group();
         startVisual.name = "VX_PACIFIC_START_FINISH";
 
@@ -222,7 +220,7 @@ export function createRace(scene, track) {
     }
     const marker = new T.Group();
     group.add(marker);
-    for (const side of [-1, 1]) {
+    for (const side of headless ? [] : [-1, 1]) {
         const pole = new T.Mesh(new T.BoxGeometry(0.25, 5, 0.25), material);
         pole.position.set(side, 2.5, 0);
         marker.add(pole);
@@ -233,6 +231,7 @@ export function createRace(scene, track) {
 
     // Original map supplies the only visible finish marking.
     function showGate() {
+        if (headless) return;
         marker.visible = next !== 0;
         const g = gs[next];
         marker.position.copy(g.p);
@@ -245,6 +244,7 @@ export function createRace(scene, track) {
     const fmt = (s) =>
         Number.isFinite(s) ? `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}` : "--";
     function display(p) {
+        if (headless) return;
         hud.hidden = state === "idle";
 
         if (state === "idle") return;
@@ -418,7 +418,7 @@ export function createRace(scene, track) {
         }
         if (!Number.isFinite(best)) {
             if (pacific) {
-                frame.p.y = nearestRoadY(frame.p.x, frame.p.z, start.p.y);
+                frame.p.y = nearestRoadY(track, frame.p.x, frame.p.z, start.p.y);
             } else {
                 throw Error("Grid road missing");
             }
@@ -427,8 +427,17 @@ export function createRace(scene, track) {
         mode = "race";
         reset();
     }
-    function launch(at) {
-        if (online) online.startAt = at;
+    function launch(at, authoritative = false) {
+        if (online) { online.startAt = at; online.authoritative = authoritative; }
+    }
+    function applyStandings(s, pos) {
+        if (!online?.authoritative || !s || state === "countdown") return;
+        ({ lap, next, progress, attempt, started, invalid, lastLap, clock } = s);
+        best = s.best ?? Infinity;
+        wrong = s.wrong ? 2 : 0;
+        if (s.finished) { state = "finished"; group.visible = false; }
+        showGate();
+        display(currentPosition.set(pos.x, pos.y, pos.z));
     }
     function endOnline() {
         online = null;
@@ -487,13 +496,13 @@ export function createRace(scene, track) {
         if (state === "idle" || state === "finished") return;
         const p = currentPosition.set(pos.x, pos.y, pos.z);
         if (state === "countdown") {
-            count = online ? (online.startAt - Date.now()) / 1000 : count - dt;
+            count = online ? (online.startAt - now()) / 1000 : count - dt;
             previousPosition.copy(p);
             hasPrevious = true;
             const audioStep = Math.max(0, Math.ceil(count));
             if (Number.isFinite(audioStep) && audioStep <= 3 && audioStep !== audioCount) {
                 audioCount = audioStep;
-                window.dispatchEvent(new CustomEvent("vx:countdown-audio", { detail: audioStep }));
+                if (!headless) window.dispatchEvent(new CustomEvent("vx:countdown-audio", { detail: audioStep }));
             }
             if (count <= 0) {
                 state = "running";
@@ -501,7 +510,8 @@ export function createRace(scene, track) {
             } else if (Math.ceil(count + dt) !== Math.ceil(count)) display(p);
             return;
         }
-        clock = online ? Math.max(0, (Date.now() - online.startAt) / 1000) : clock + dt;
+        if (online?.authoritative) return;
+        clock = online ? Math.max(0, (now() - online.startAt) / 1000) : clock + dt;
         const near = nearest(p);
         if (started) {
             off = near.distance > 28 ? off + dt : 0;
@@ -542,7 +552,8 @@ export function createRace(scene, track) {
                 showGate();
             }
         }
-        measure(near);
+        if (state === "finished") progress = 1;
+        else measure(near);
         previousPosition.copy(p);
         hasPrevious = true;
         refresh += dt;
@@ -561,6 +572,7 @@ export function createRace(scene, track) {
         if (state !== "running") return;
         previousPosition.set(pos.x, pos.y, pos.z);
         hasPrevious = true;
+        if (token && (token.lap !== lap || token.next !== next || token.started !== started)) invalid = true;
         off = 0;
         wrong = 0;
         display(previousPosition);
@@ -598,6 +610,7 @@ export function createRace(scene, track) {
         onRecovery,
         prepare,
         launch,
+        applyStandings,
         endOnline,
         get online() {
             return !!online;

@@ -1,26 +1,15 @@
 import * as T from "three";
 
-import { encodePose, decodePose } from "./poseCodec.js";
+import { PROTOCOL, monotonicEpoch } from "./authoritativeProtocol.js";
+import { decodeWorldPoses } from "./worldSnapshotCodec.js";
+import { ClientPrediction } from "./clientPrediction.js";
 import { receiveSnapshot, sampleSnapshot, reconcilePose } from "./networkSync.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({ scene, camera, renderer, driving, race, environment }) {
-    let session = null,
-        offset = 0,
-        finished = false,
-        boardElapsed = 0,
-        rows = [],
-        seq = 0;
-    let lastImpactId = 0,
-        lastSentGeneration = -1,
-        lastPoseSignature = "",
-        lastPoseImpact = -1;
-    let ping = null,
-        probeAt = 0,
-        probePending = false,
-        lastSend = 0,
-        statusTimer = 0;
+    let session = null, offset = 0, boardElapsed = 0, rows = [], prediction = null;
+    let ping = null, probeAt = 0, probePending = false, statusTimer = 0;
     const netYaw = new T.Quaternion(),
         netRoll = new T.Quaternion(),
         netY = new T.Vector3(0, 1, 0),
@@ -278,6 +267,8 @@ body.vx-menu-open #vx-live-standings {
         expanded = false;
         rows = [];
         session = null;
+        prediction = null;
+        driving.setNetworkPrediction(null);
         offset = 0;
         probePending = false;
         probeAt = 0;
@@ -337,23 +328,17 @@ body.vx-menu-open #vx-live-standings {
         results.hidden = true;
         session = d;
         clockSamples = [];
-        seq = 0;
-        lastImpactId = 0;
-        lastSentGeneration = -1;
-        lastPoseSignature = "";
-        lastPoseImpact = -1;
-        lastSend = 0;
+        prediction = null;
         ping = null;
         offset = 0;
         probePending = false;
         probeAt = 0;
-        finished = false;
         rows = [];
         boardElapsed = 0;
         status.hidden = false;
         status.textContent = "Loading multiplayer race...";
         try {
-            if (d.protocol !== 4) throw Error("Incompatible race protocol: " + String(d.protocol));
+            if (d.protocol !== PROTOCOL) throw Error("Incompatible race protocol: " + String(d.protocol));
             const localMap =
                 new URLSearchParams(location.search).get("vxMap") === "pacific-rush"
                     ? "pacific-rush"
@@ -369,105 +354,61 @@ body.vx-menu-open #vx-live-standings {
                 return;
             }
             if (!driving.active) throw Error("Vehicle unavailable");
-            await syncServerClock();
-            if (session === d) socket.emit("race:loaded", { id: d.id, car: driving.selectedCar });
+            await Promise.all([syncServerClock(), ...d.players.filter((p) => p.id !== socket.id).map(async (p) => {
+                const peer = { seen: false, car: null, buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
+                peers.set(p.id, peer);
+                const car = await loadVehicle(p.car);
+                if (session !== d || peers.get(p.id) !== peer) {
+                    disposeVehicle(car);
+                    return;
+                }
+                peer.car = car;
+                car.root.visible = false;
+                scene.add(car.root);
+                peer.visual = decorate(car, p.callSign);
+                peer.effects = createVehicleEffects(scene, car, { worldHeadlights: false });
+                void peer.effects.warmHeadlights?.(renderer, scene, camera);
+            })]);
+            if (session !== d) return;
+            if (!Number.isFinite(ping)) throw Error("Server clock synchronization failed.");
+            socket.emit("race:loaded", { id: d.id, car: driving.selectedCar, protocol: PROTOCOL });
         } catch (e) {
-            socket.emit("race:cancel");
+            if (session !== d) return;
+            socket.emit("race:cancel", { id: d.id });
             cleanup(e.message);
         }
     });
     socket.on("race:go", (d) => {
-        if (session?.id !== d.id) return;
-        const current = session;
-        race.launch(Date.now() + d.startAt - offset - (performance.timeOrigin + performance.now()));
+        if (session?.id !== d.id || !Number.isFinite(d.epoch)) return;
+        race.launch(Date.now() + d.startAt - offset - monotonicEpoch(), true);
+        prediction = new ClientPrediction({
+            epoch: d.epoch,
+            clock: () => monotonicEpoch() + offset,
+            rtt: () => ping,
+            adapter: driving.predictionAdapter,
+            send: (packet) => socket.volatile.emit("race:input:v7", { id: d.id, packet }),
+        });
+        driving.setNetworkPrediction(prediction);
         status.hidden = false;
         status.textContent = "Multiplayer race | " + session.laps + " laps";
         clearTimeout(statusTimer);
-        statusTimer = setTimeout(() => {
-            status.hidden = true;
-        }, 2200);
-        for (const p of session.players) {
-            if (p.id === socket.id) continue;
-            const peer = {
-                seen: false,
-                car: null,
-                buffer: [],
-                // Start close to the low-latency steady-state target.
-                // Adaptive jitter buffering in networkSync.js will
-                // increase this automatically when the network needs it.
-                delay: 28,
-                jitter: 0,
-                lastSeq: -1,
-            };
-            peers.set(p.id, peer);
-            loadVehicle(d.cars[p.id])
-                .then((car) => {
-                    if (session !== current || peers.get(p.id) !== peer) {
-                        disposeVehicle(car);
-                        return;
-                    }
-                    peer.car = car;
-                    car.root.visible = false;
-                    scene.add(car.root);
-                    peer.visual = decorate(car, p.callSign);
-                    // Remote cars keep their visible LED/volumetric beams but
-                    // do not add real world SpotLights. This prevents every
-                    // peer headlight toggle from changing the scene light
-                    // count and recompiling large material shader sets.
-                    peer.effects = createVehicleEffects(scene, car, {
-                        worldHeadlights: false,
-                    });
-                    void peer.effects.warmHeadlights?.(renderer, scene, camera);
-                })
-                .catch(() => {});
-        }
+        statusTimer = setTimeout(() => { status.hidden = true; }, 2200);
     });
-    socket.on("race:pose:v3", (d) => {
-        if (d?.packet !== undefined) {
-            const decoded = decodePose(d.packet);
-            if (!decoded) return;
-            d = { ...decoded, id: d.id };
+    socket.on("race:snapshot:v7", (d) => {
+        if (session?.id !== d.id || !prediction) return;
+        prediction.receive(d);
+        const poses = decodeWorldPoses(d.packet);
+        if (!poses) return;
+        const now = performance.now();
+        for (const [slot, pose] of poses) {
+            const driver = session.players.find((p) => p.slot === slot);
+            const peer = peers.get(driver?.id);
+            if (!peer || !validPose(pose) || pose.seq <= peer.lastSeq ||
+                pose.generation < (peer.generation ?? 0)) continue;
+            if (peer.generation !== undefined && peer.generation !== pose.generation) peer.effects?.reset();
+            peer.networkRtt = ping;
+            receiveSnapshot(peer, pose, now, pose.captured - offset - performance.timeOrigin);
         }
-        const p = peers.get(d.id);
-        if (
-            !p ||
-            !validPose(d) ||
-            !Number.isSafeInteger(d.seq) ||
-            d.seq <= p.lastSeq ||
-            !Number.isFinite(d.sent)
-        )
-            return;
-        if (
-            !Number.isSafeInteger(d.generation) ||
-            d.generation < 0 ||
-            (p.generation !== undefined && d.generation < p.generation)
-        )
-            return;
-        if (p.generation !== undefined && d.generation !== p.generation) {
-            driving.removeOpponent(d.id);
-            p.effects?.reset();
-            p.respawnAt = performance.now();
-        }
-        receiveSnapshot(p, d, performance.now());
-    });
-    socket.on("race:impact", (d) => {
-        if (
-            !session ||
-            d?.id !== session.id ||
-            !Array.isArray(d.dv) ||
-            d.dv.length !== 2 ||
-            !d.dv.every(Number.isFinite) ||
-            Math.hypot(...d.dv) > 7.001 ||
-            !Number.isFinite(d.yaw) ||
-            Math.abs(d.yaw) > 2.5
-        )
-            return;
-        if (d.generation !== driving.respawnGeneration) return;
-        if (d.impactId !== undefined) {
-            if (!Number.isSafeInteger(d.impactId) || d.impactId <= lastImpactId) return;
-            lastImpactId = d.impactId;
-        }
-        driving.applyNetworkImpact(d.dv, d.yaw);
     });
     socket.on("race:peer-left", (d) => {
         if (session?.id !== d.id) return;
@@ -476,7 +417,6 @@ body.vx-menu-open #vx-live-standings {
             removePeer(p);
             peers.delete(d.peer);
         }
-        driving.removeOpponent(d.peer);
         notice.textContent = d.name + " LEFT THE RACE";
         notice.hidden = false;
         clearTimeout(noticeTimer);
@@ -694,12 +634,11 @@ body.vx-menu-open #vx-live-standings {
                     offset += Math.max(-5, Math.min(5, (best.offset - offset) * 0.2));
                 });
             }
-            for (const [id, p] of peers) {
+            for (const p of peers.values()) {
                 if (!p.car || !p.seen) continue;
                 const root = p.car.root;
                 const age = now - p.received;
                 if (age > 3000) {
-                    driving.removeOpponent(id);
                     root.visible = false;
                     updateVisual(p);
                     p.effects?.setHeadlights(false);
@@ -723,13 +662,6 @@ body.vx-menu-open #vx-live-standings {
                 root.visible = true;
                 updateVisual(p);
 
-                if (age <= 300 && now - (p.respawnAt ?? -Infinity) >= 180) {
-                    // Physics/collision follows the authoritative sampled pose.
-                    // Visual reconciliation is intentionally render-only.
-                    driving.syncOpponent(id, sampled, p.car.size);
-                } else {
-                    driving.removeOpponent(id);
-                }
                 if (age < 300) {
                     for (let i = 0; i < 4; i++) {
                         const w = p.car.wheels[i];
@@ -769,48 +701,7 @@ body.vx-menu-open #vx-live-standings {
             boardElapsed += dt;
             if (boardElapsed >= 0.2) {
                 boardElapsed = 0;
-                if (!race.locked) {
-                    socket.volatile.emit("race:progress", {
-                        id: session.id,
-                        progress: race.standings,
-                    });
-                    renderBoard();
-                }
-            }
-            const pose = driving.snapshot;
-            if (pose) {
-
-                const changed = pose.generation !== lastSentGeneration;
-                const signature = pose.flags.join(":") + ":" + pose.headlights;
-                const urgent =
-                    changed || signature !== lastPoseSignature || lastImpactId !== lastPoseImpact;
-                //
-                // Racing motion is latency-sensitive. Keep the pose source
-                // cadence stable so the receiver gets evenly-spaced samples
-                // instead of switching between 20 / 30 / 45 / 60 Hz.
-                //
-                // Normal poses remain volatile and the server already keeps
-                // only the latest pending pose when a peer is backpressured.
-                const hz = 60;
-                const interval = 1000 / hz;
-                if (
-                    changed ||
-                    now - lastSend >= interval - 0.5 ||
-                    (urgent && now - lastSend >= 16)
-                ) {
-                    const channel = changed ? socket : socket.volatile;
-                    const packet = encodePose({ seq: seq++, captured: performance.now(), ...pose });
-                    const outgoing = { id: session.id, packet };
-                    channel.emit("race:pose:v3", outgoing);
-                    lastSend = now;
-                    lastSentGeneration = pose.generation;
-                    lastPoseSignature = signature;
-                    lastPoseImpact = lastImpactId;
-                }
-            }
-            if (race.finished && !finished) {
-                finished = true;
-                socket.emit("race:finish", { id: session.id, progress: race.standings });
+                if (!race.locked) renderBoard();
             }
         },
     };

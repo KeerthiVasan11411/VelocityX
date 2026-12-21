@@ -86,19 +86,24 @@ export async function createPhysicsWorld(scene) {
         if (masks.has(tex)) return masks.get(tex);
         const image = tex.image;
         if (!image || !image.width || !image.height) return null;
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0);
-        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const { width, height } = image;
+        let data = image.data;
+        if (!data) {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(image, 0, 0);
+            data = ctx.getImageData(0, 0, width, height).data;
+        }
+        tex.updateMatrix();
         const uv = new T.Vector2();
         const sample = (u, v) => {
             uv.set(u, v);
             tex.transformUv(uv);
-            const x = Math.min(canvas.width - 1, Math.max(0, Math.floor(uv.x * canvas.width)));
-            const y = Math.min(canvas.height - 1, Math.max(0, Math.floor(uv.y * canvas.height)));
-            return data[(y * canvas.width + x) * 4 + 3] >= 128;
+            const x = Math.min(width - 1, Math.max(0, Math.floor(uv.x * width)));
+            const y = Math.min(height - 1, Math.max(0, Math.floor(uv.y * height)));
+            return data[(y * width + x) * 4 + 3] >= 128;
         };
         masks.set(tex, sample);
         return sample;
