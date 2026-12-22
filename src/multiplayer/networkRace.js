@@ -280,6 +280,9 @@ body.vx-menu-open #vx-live-standings {
             results.hidden = true;
             status.hidden = false;
             status.textContent = reason;
+            // A transport loss can happen after the loader is gone. Restore
+            // the multiplayer lobby instead of leaving an empty rendered map.
+            window.dispatchEvent(new CustomEvent("vx:return-lobby", { detail: { reason } }));
         } else {
             status.hidden = true;
             status.textContent = "";

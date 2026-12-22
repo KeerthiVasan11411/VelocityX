@@ -17,7 +17,7 @@ if (job === "--cars") {
     const assets = await loadMapPhysics(job);
     try {
         await cacheMap(job, assets);
-        console.log("Prepared static Rapier snapshot for " + job + ": " + assets.physics.colliderCount + " colliders.");
+        console.log("Prepared compact collision meshes for " + job + ": " + assets.physics.colliderCount + " colliders.");
     } finally {
         assets.physics.world.free();
     }

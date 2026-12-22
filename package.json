@@ -11,6 +11,8 @@
     "server:dev": "npm run prepare:race-assets -- --required && nodemon server/index.js",
     "start": "node server/index.js",
     "lint": "eslint src server tools",
+    "test:race-endurance": "node tools/raceEndurance.js",
+    "test:browser-race": "node tools/browserRace.test.js",
     "test:assets": "npm run prepare:race-assets && node tools/authoritativeAssets.test.js --required",
     "prepare:race-assets": "node tools/prepareRaceAssets.js"
   },

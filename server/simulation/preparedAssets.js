@@ -1,18 +1,18 @@
-import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { serialize, deserialize } from "node:v8";
-import * as THREE from "three";
-import { VEHICLES } from "../../src/vehicles/vehicleLoader.js";
-import { preloadRapier } from "../../src/physics/vehiclePhysics.js";
+import { VEHICLES } from "../../src/vehicles/vehicleCatalog.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 // Keep the entire production artifact together. Express never serves this
 // private directory; the HTTP server exposes only index.html and dist/assets.
 export const CACHE_DIR = join(ROOT, "dist", "vx-server-assets");
-const SCHEMA = 2;
+export const PACK_SCHEMA = 3;
+const SCHEMA = PACK_SCHEMA;
+const MAX_PACK_BYTES = 32 * 1024 * 1024;
 const cacheDir = (root) => join(root, "dist", "vx-server-assets");
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function hashFile(file) {
@@ -29,6 +29,7 @@ const KINDS = [...Object.keys(MAP_FILES), "cars"];
 const COMMON_SOURCES = [
     "package-lock.json", "server/simulation/preparedAssets.js", "server/simulation/loadAssets.js",
     "src/physics/vehiclePhysics.js", "src/vehicles/bodyCollision.js", "src/vehicles/vehicleLoader.js",
+    "src/vehicles/vehicleCatalog.js",
 ];
 export function preparedSources(kind) {
     if (!KINDS.includes(kind)) throw Error("Invalid prepared asset kind");
@@ -73,6 +74,7 @@ export async function writePreparedManifest({ root = ROOT } = {}) {
     const packs = {};
     for (const kind of KINDS) {
         const path = join(cacheDir(root), kind + ".v8");
+        if ((await stat(path)).size > MAX_PACK_BYTES) throw packError(kind, "exceeds 32 MiB compact pack budget");
         const bytes = await readFile(path);
         const packet = deserialize(bytes);
         if (packet.schema !== SCHEMA || packet.kind !== kind ||
@@ -99,7 +101,9 @@ export async function verifyPreparedManifest({ root = ROOT, production = false }
             throw packError(kind, "missing manifest entry");
         let actual;
         try {
-            actual = await hashFile(join(cacheDir(root), kind + ".v8"));
+            const path = join(cacheDir(root), kind + ".v8");
+            if ((await stat(path)).size > MAX_PACK_BYTES) throw Error("exceeds 32 MiB compact pack budget");
+            actual = await hashFile(path);
         } catch (error) {
             throw packError(kind, error.message);
         }
@@ -116,8 +120,8 @@ export async function verifyPreparedManifest({ root = ROOT, production = false }
 }
 
 function frameData(f) { return [f.p.toArray(), f.tangent.toArray(), f.normal.toArray()]; }
-function frameFrom(data) {
-    const [p, tangent, normal] = data.map((a) => new THREE.Vector3().fromArray(a));
+function frameFrom(data, Vector3) {
+    const [p, tangent, normal] = data.map((a) => new Vector3().fromArray(a));
     return { p, tangent, normal };
 }
 function trackData(track) {
@@ -132,16 +136,16 @@ function trackData(track) {
     return { triangles, samples, spawn: frameData(track.getFrame()), minY: track.minY, limit: track.limit,
         recoveryDrop: track.recoveryDrop, pacificRoute: track.pacificRoute };
 }
-function restoreTrack(data) {
+function restoreTrack(data, Vector3) {
     const unpack = (array, fn) => {
         if (!(array instanceof Float64Array) || array.length % 9) throw Error("Invalid prepared track");
         return Array.from({ length: array.length / 9 }, (_, i) => fn(
-            new THREE.Vector3().fromArray(array, i * 9),
-            new THREE.Vector3().fromArray(array, i * 9 + 3),
-            new THREE.Vector3().fromArray(array, i * 9 + 6),
+            new Vector3().fromArray(array, i * 9),
+            new Vector3().fromArray(array, i * 9 + 3),
+            new Vector3().fromArray(array, i * 9 + 6),
         ));
     };
-    const spawn = frameFrom(data.spawn);
+    const spawn = frameFrom(data.spawn, Vector3);
     return {
         roadTriangles: unpack(data.triangles, (a, b, c) => [a, b, c]),
         samples: unpack(data.samples, (p, tangent, normal) => ({ p, tangent, normal })),
@@ -151,9 +155,9 @@ function restoreTrack(data) {
 }
 async function write(kind, data) {
     await mkdir(CACHE_DIR, { recursive: true });
-    await atomicWrite(join(CACHE_DIR, kind + ".v8"), serialize({
-        schema: SCHEMA, kind, signature: await sourceSignature(kind), data,
-    }));
+    const bytes = serialize({ schema: SCHEMA, kind, signature: await sourceSignature(kind), data });
+    if (bytes.byteLength > MAX_PACK_BYTES) throw packError(kind, "exceeds 32 MiB compact pack budget");
+    await atomicWrite(join(CACHE_DIR, kind + ".v8"), bytes);
 }
 
 async function read(kind, verified) {
@@ -172,29 +176,43 @@ async function read(kind, verified) {
     return packet.data;
 }
 
-export async function cacheMap(map, { track, physics }) {
-    await write(map, {
-        rapier: physics.RAPIER.version(),
-        snapshot: physics.world.takeSnapshot(),
-        roadColliders: [...physics.roadColliders], colliderCount: physics.colliderCount,
-        track: trackData(track),
-    });
+// Store only the input geometry, not Rapier's serialized acceleration
+// structures. This avoids a large restore buffer plus native deserialization
+// allocations; the exact same flags, friction, order and vertices are used.
+export async function cacheMap(map, { track, physics, meshes }) {
+    if (!Array.isArray(meshes) || meshes.length !== physics.colliderCount)
+        throw Error("Missing prepared collision mesh descriptors");
+    await write(map, { rapier: physics.RAPIER.version(), meshes, track: trackData(track) });
 }
 export async function restoreMap(map, verified) {
     if (!Object.hasOwn(MAP_FILES, map)) throw Error("Invalid map");
+    const [{ Vector3 }, { preloadRapier, createStaticMeshCollider }] = await Promise.all([
+        import("three"), import("../../src/physics/vehiclePhysics.js"),
+    ]);
     const data = await read(map, verified);
     const RAPIER = await preloadRapier();
     await RAPIER.init();
-    if (data.rapier !== RAPIER.version()) throw packError(map, "Rapier snapshot version mismatch");
-    const world = RAPIER.World.restoreSnapshot(data.snapshot);
+    if (data.rapier !== RAPIER.version()) throw packError(map, "Rapier mesh version mismatch");
+    if (!Array.isArray(data.meshes) || !data.meshes.length) throw packError(map, "missing collision meshes");
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    world.timestep = 1 / 120;
     try {
-        if (!world || world.colliders.len() !== data.colliderCount) throw Error("Prepared map collider count mismatch");
-        const roadColliders = new Set(data.roadColliders);
-        for (const handle of roadColliders) if (!world.getCollider(handle)) throw Error("Missing prepared road collider");
-        return { track: restoreTrack(data.track),
-            physics: { RAPIER, world, roadColliders, colliderCount: data.colliderCount } };
+        const roadColliders = new Set();
+        for (const mesh of data.meshes) {
+            if (!(mesh.vertices instanceof Float32Array) || !(mesh.indices instanceof Uint32Array) ||
+                !mesh.vertices.length || !mesh.indices.length || mesh.vertices.length % 3 ||
+                mesh.indices.length % 3 || !Number.isInteger(mesh.flags) || !Number.isFinite(mesh.friction))
+                throw packError(map, "invalid collision mesh");
+            const collider = createStaticMeshCollider(RAPIER, world, mesh);
+            if (mesh.isRoad) roadColliders.add(collider.handle);
+            // Release input arrays as we consume them; Rapier owns its copy.
+            mesh.vertices = mesh.indices = null;
+        }
+        if (!roadColliders.size) throw packError(map, "missing road colliders");
+        return { track: restoreTrack(data.track, Vector3),
+            physics: { RAPIER, world, roadColliders, colliderCount: data.meshes.length } };
     } catch (error) {
-        world?.free();
+        world.free();
         throw error;
     }
 }
@@ -206,6 +224,7 @@ export async function cacheCars(cars) {
     }]));
 }
 export async function restoreCars(players, verified) {
+    const { Vector3 } = await import("three");
     const data = await read("cars", verified);
     const entries = new Map(data);
     const cars = new Map();
@@ -213,8 +232,8 @@ export async function restoreCars(players, verified) {
         const config = VEHICLES.find((v) => v.id === id), item = entries.get(id);
         if (!config || !item) throw Error("Missing prepared vehicle: " + id);
         cars.set(id, {
-            config, size: new THREE.Vector3().fromArray(item.size),
-            wheels: item.wheels.map((w) => ({ position: new THREE.Vector3().fromArray(w.position), radius: w.radius })),
+            config, size: new Vector3().fromArray(item.size),
+            wheels: item.wheels.map((w) => ({ position: new Vector3().fromArray(w.position), radius: w.radius })),
             collisionHull: item.collisionHull,
         });
     }

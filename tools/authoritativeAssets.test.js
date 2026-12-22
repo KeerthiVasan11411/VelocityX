@@ -51,7 +51,7 @@ if (!required.every(existsSync)) {
     }
     for (const map of ["pacific-rush", "chamonix"]) {
         const packBytes = (await stat(join(CACHE_DIR, map + ".v8"))).size;
-        assert.ok(packBytes <= 64 * 1024 * 1024, map + " collision pack exceeds the 64 MiB hosting budget");
+        assert.ok(packBytes <= 32 * 1024 * 1024, map + " collision pack exceeds the 32 MiB compact pack budget");
         console.log(map + " collision pack: " + (packBytes / 1024 / 1024).toFixed(2) + " MiB.");
         const started = performance.now();
         const players = VEHICLES.slice(0, 8).map((v, slot) => ({ id: String(slot), callSign: v.name, car: v.id, slot }));

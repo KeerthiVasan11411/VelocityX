@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { GREEN_TICK, ONLINE_HZ } from "../src/multiplayer/authoritativeProtocol.js";
+
+const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
+    .find((path) => path && existsSync(path));
+assert.ok(chrome, "Graphical race regression requires Chromium");
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function wait(fn, label, ms = 120000) {
+    const deadline = Date.now() + ms;
+    while (Date.now() < deadline) {
+        try { const found = await fn(); if (found) return found; }
+        catch { /* Navigation and loading can replace the execution context. */ }
+        await sleep(250);
+    }
+    throw Error("Browser timeout: " + label);
+}
+const res = createServer();
+await new Promise((resolve) => res.listen(0, "127.0.0.1", resolve));
+const port = res.address().port;
+await new Promise((resolve) => res.close(resolve));
+const url = process.env.VX_BROWSER_TEST_URL || "http://127.0.0.1:" + port;
+const server = process.env.VX_BROWSER_TEST_URL ? null :
+    spawn(process.execPath, ["server/index.js"], { env: { ...process.env, NODE_ENV: "production", PORT: String(port) }, stdio: "inherit" });
+const profile = mkdtempSync(join(tmpdir(), "vx-race-browser-"));
+const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage",
+    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+    "--window-size=800,500", "--remote-debugging-port=0", "--no-first-run",
+    "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+const active = join(profile, "DevToolsActivePort");
+const browserPort = await wait(() => existsSync(active) && readFileSync(active, "utf8").split("\n")[0], "Chrome CDP");
+const cdp = "http://127.0.0.1:" + browserPort;
+
+async function createPage(map) {
+    const page = await (await fetch(cdp + "/json/new?about:blank", { method: "PUT" })).json();
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.addEventListener("open", resolve, { once: true }); ws.addEventListener("error", reject, { once: true }); });
+    const pending = new Map(), errors = [];
+    let id = 0;
+    ws.addEventListener("message", (event) => {
+        const data = JSON.parse(event.data);
+        if (data.id && pending.has(data.id)) {
+            const { resolve, reject, timer } = pending.get(data.id);
+            pending.delete(data.id); clearTimeout(timer);
+            if (data.error) reject(Error(data.error.message)); else resolve(data.result);
+        } else if (data.method === "Runtime.exceptionThrown")
+            errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
+    });
+    function cmd(method, params = {}) {
+        return new Promise((resolve, reject) => {
+            const key = ++id;
+            const timer = setTimeout(() => { pending.delete(key); reject(Error("CDP timeout " + method)); }, 15000);
+            pending.set(key, { resolve, reject, timer });
+            ws.send(JSON.stringify({ id: key, method, params }));
+        });
+    }
+    async function evaluate(expression) {
+        const result = await cmd("Runtime.evaluate", { expression, returnByValue: true });
+        if (result.exceptionDetails) throw Error(result.exceptionDetails.text);
+        return result.result.value;
+    }
+    await cmd("Page.enable");
+    await cmd("Runtime.enable");
+    await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `try {
+      localStorage.setItem("vx-hud-settings", JSON.stringify({quality:"Low",motionBlurQuality:"Off"}));
+    } catch {}` });
+    await cmd("Page.navigate", { url: url + "/?vxMap=" + map });
+    return {
+        evaluate, errors, cmd,
+        click: (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`),
+        fill: (selector, value) => evaluate(`document.querySelector(${JSON.stringify(selector)}).value = ${JSON.stringify(value)}`),
+        close: async () => { ws.close(); await fetch(cdp + "/json/close/" + page.id).catch(() => {}); },
+    };
+}
+const selected = (id) => `(() => {const e=document.querySelector(${JSON.stringify(id)});return !!e && !e.disabled && !e.hidden})()`;
+async function play(map, forceLoss) {
+    const [a, b] = await Promise.all([createPage(map), createPage(map)]);
+    const pages = [a, b];
+    try {
+        for (const [i, p] of pages.entries()) {
+            await wait(() => p.evaluate(selected("#vx-multi-tab")), map + " garage");
+            await p.click("#vx-multi-tab");
+            await wait(() => p.evaluate(selected("#vx-create")), map + " server connection and selected car");
+            await p.fill("#vx-callsign", "Browser " + (i + 1));
+        }
+        await a.click("#vx-create");
+        const code = await wait(() => a.evaluate('document.querySelector("#vx-room-code")?.textContent?.trim()'), "room code");
+        await b.fill("#vx-code", code); await b.click("#vx-join");
+        for (const p of pages) {
+            await wait(() => p.evaluate(selected("#vx-ready")), map + " real world loaded", 180000);
+            await p.click("#vx-ready");
+        }
+        await wait(() => a.evaluate(selected("#vx-start")), "all ready");
+        await a.click("#vx-start");
+        const threshold = GREEN_TICK + ONLINE_HZ;
+        for (const p of pages) await wait(() => p.evaluate(`(() => {
+            const d=window.vxNetcodeDiagnostics?.();
+            return !!d?.session && d.confirmedTick >= ${threshold} &&
+                d.peers.length === 1 && document.body.classList.contains("vx-hud-active") &&
+                !!document.querySelector("canvas") && document.querySelector("#vx-loading")?.hidden;
+        })()`), map + " live graphical HUD and snapshots", 180000);
+        // Actual key handling and local presentation must show movement.
+        for (const p of pages) await p.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"w",code:"KeyW",bubbles:true}))');
+        for (const p of pages) await wait(() => p.evaluate('Number(document.querySelector("#vx-speed")?.textContent) > 3'), map + " visible driving speed", 25000);
+        for (const p of pages) {
+            await p.evaluate('window.dispatchEvent(new KeyboardEvent("keyup",{key:"w",code:"KeyW",bubbles:true}))');
+            console.log("BROWSER PASS", map, JSON.stringify(await p.evaluate('window.vxNetcodeDiagnostics()')));
+        }
+        if (forceLoss && server) {
+            server.kill();
+            for (const p of pages) await wait(() => p.evaluate(`(() => {
+                const panel=document.querySelector("#vx-multiplayer");
+                return panel && !panel.hidden && panel.dataset.screen === "multi" &&
+                    !window.vxNetcodeDiagnostics?.().session && document.querySelector("#vx-loading")?.hidden;
+            })()`), "transport loss returns to multiplayer lobby", 30000);
+            console.log("BROWSER DISCONNECT RECOVERY PASS");
+        }
+    } catch (error) {
+        for (const p of pages) {
+            console.error("BROWSER FAILURE", map, JSON.stringify({
+                errors: p.errors.slice(-12),
+                state: await p.evaluate('({message:document.querySelector("#vx-message")?.textContent, loader:document.querySelector("[data-loading-text]")?.textContent, diagnostics:window.vxNetcodeDiagnostics?.()})').catch(() => null),
+            }));
+        }
+        throw error;
+    } finally { await Promise.all(pages.map((p) => p.close())); }
+}
+try {
+    await wait(async () => (await fetch(url + "/health")).ok, "server health", 30000);
+    await play("chamonix", false);
+    await wait(async () => (await (await fetch(url + "/health")).json()).simulation?.active === 0, "released first browser race");
+    await play("pacific-rush", true);
+} finally {
+    server?.kill(); browser.kill();
+    await sleep(300);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}

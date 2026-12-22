@@ -19,7 +19,14 @@ export function preloadRapier() {
     return loadRapier();
 }
 
-export async function createPhysicsWorld(scene) {
+// Re-use the exact mesh descriptor in browser and prepared server worlds.
+export function createStaticMeshCollider(RAPIER, world, mesh) {
+    return world.createCollider(
+        RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.flags).setFriction(mesh.friction)
+    );
+}
+
+export async function createPhysicsWorld(scene, onMesh) {
     const RAPIER = await loadRapier();
     await RAPIER.init();
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -27,6 +34,16 @@ export async function createPhysicsWorld(scene) {
     const masks = new Map();
     const roadColliders = new Set();
     let colliderCount = 0;
+    function addMesh(vertices, indices, flags, friction, isRoad) {
+        const mesh = {
+            vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices),
+            flags, friction, isRoad,
+        };
+        const collider = createStaticMeshCollider(RAPIER, world, mesh);
+        if (isRoad) roadColliders.add(collider.handle);
+        colliderCount++;
+        onMesh?.(mesh);
+    }
     // PACIFIC_RUSH_COLLISION_V2: batch static geometry after full transform.
     const pacificGroups = [[], []]; // 0 road; 1 obstacles and terrain
     function emitPacificBatches() {
@@ -43,15 +60,7 @@ export async function createPhysicsWorld(scene) {
                     (F?.FIX_INTERNAL_EDGES ?? 0) |
                     (F?.MERGE_DUPLICATE_VERTICES ?? 0) |
                     (F?.DELETE_DEGENERATE_TRIANGLES ?? 0);
-                const collider = world.createCollider(
-                    RAPIER.ColliderDesc.trimesh(
-                        Float32Array.from(vertices),
-                        Uint32Array.from(indices),
-                        flags
-                    ).setFriction(1.2)
-                );
-                if (groupIndex === 0) roadColliders.add(collider.handle);
-                colliderCount++;
+                addMesh(vertices, indices, flags, 1.2, groupIndex === 0);
                 vertices = [];
                 indices = [];
                 triangles = 0;
@@ -198,15 +207,7 @@ export async function createPhysicsWorld(scene) {
                 }
             }
 
-            const collider = world.createCollider(
-                RAPIER.ColliderDesc.trimesh(
-                    Float32Array.from(vertices),
-                    Uint32Array.from(indices),
-                    flags
-                ).setFriction(1)
-            );
-            if (isRoad) roadColliders.add(collider.handle);
-            colliderCount++;
+            addMesh(vertices, indices, flags, 1, isRoad);
         });
         if (pacificGroups[0].length || pacificGroups[1].length) {
             emitPacificBatches();
