@@ -1,0 +1,26 @@
+name: Verify V10 live deployment
+on:
+  push:
+    branches: [race-stability-live-v10-20261222]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Confirm exact Render V10 deployment and both maps
+        run: node tools/raceEndurance.js
+        env:
+          VX_TEST_URL: https://velocityx-0s3h.onrender.com
+          VX_EXPECTED_DEPLOY: 5855998fb6846b649eb122d6ba9760250463af7e
+          VX_TEST_ROUNDS: "2"
+          VX_TEST_COUNTS: "2"
+          VX_TEST_SECONDS: "5"
+          VX_TEST_SUSTAINED_SECONDS: "10"
