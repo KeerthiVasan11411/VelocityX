@@ -147,15 +147,15 @@ The host controls the race configuration and starts the race after the required 
 
 ## Multiplayer Synchronization
 
-VelocityX protocol **8** uses an authoritative, input-driven racing simulation.
+VelocityX protocol **9** uses an authoritative, input-driven racing simulation.
 
 | Component | Implementation |
 |---|---|
-| Physics | 30 Hz online (120 Hz offline) Rapier, shared vehicle dynamics and original map/body collision geometry |
+| Physics | 60 Hz online (120 Hz offline) Rapier, shared vehicle dynamics and original map/body collision geometry |
 | Network snapshots | 30 Hz, server-timestamped, binary world poses and local authoritative state |
 | Client inputs | Tick-stamped control masks, redundant recent commands, bounded input queues |
 | Local response | Client-side prediction, acknowledged-tick reconciliation, bounded replay and visual-only corrections |
-| Remote cars | Adaptive interpolation, synchronized server timeline, bounded extrapolation |
+| Remote cars | Adaptive interpolation for distant cars; bounded near-car contact prediction with matching local collision hulls |
 | Collisions and results | Single server physics world, server checkpoint validation, server-controlled recovery and classification |
 | Isolation | One disposable OS process per race; one active race per low-memory host |
 | Transport | Existing Socket.IO (WebSocket/TCP); unreliable-style volatile updates, not UDP |
@@ -166,7 +166,7 @@ Production builds first compile the client, then prepare trusted compact collisi
 
 The server runs a five-second tick-based countdown, after both the server and every participating client have loaded the required assets. The server uses bounded native WebAssembly compilation, memory monitoring, and a separate disposable simulation process. The next match cannot start until the previous simulation process has exited. A simulation overload fails the race safely rather than silently dropping physics ticks or restarting the lobby. Match sessions are not cross-compatible with protocol 4.
 
-Reconciliation restores rigid-body and driving-controller state, then replays pending commands. Rapier's internal contact/wheel caches are not fully serialized, and peer collisions are authoritative rather than predicted against delayed remote cars. Small residual corrections are therefore expected. This is an original architecture inspired by competitive-game networking principles, not a reproduction of any proprietary game's implementation or guaranteed WAN performance.
+Reconciliation restores rigid-body and driving-controller state, then replays pending commands. Rapier's internal contact/wheel caches are not fully serialized. Close opponents have prediction-only kinematic hulls sampled on the local physics timeline, while the server resolves actual dynamic car-to-car momentum. Small residual corrections, especially during close contacts or packet loss, are therefore expected. This is an original architecture inspired by competitive-game networking principles, not a reproduction of any proprietary game's implementation or guaranteed WAN performance.
 
 ---
 
@@ -601,7 +601,7 @@ Run the project's source validation:
 npm test
 ```
 
-Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, and deterministic latency/jitter/loss/recovery simulations. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`. The live integration test drives eight Socket.IO clients through the real race process, snapshots and disconnect cleanup. Use `npm run test:race-endurance` for repeated sessions and `npm run test:browser-race` for graphical Chromium integration. For live browser playtests, run `vxNetcodeDiagnostics()` in the developer console to inspect RTT, input lead, acknowledged/predicted ticks, corrections and per-peer buffer metrics.
+Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, deterministic latency/jitter/loss/recovery simulations, independent steering response and near-peer hull separation. Run `node tools/gameplayPrediction.test.js --real` after preparing the real assets to also exercise both maps. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`. The live integration test drives eight Socket.IO clients through the real race process, snapshots and disconnect cleanup. Use `npm run test:race-endurance` for repeated sessions and `npm run test:browser-race` for graphical Chromium integration. For live browser playtests, run `vxNetcodeDiagnostics()` in the developer console to inspect RTT, input lead, acknowledged/predicted ticks, corrections and per-peer buffer metrics.
 
 ---
 

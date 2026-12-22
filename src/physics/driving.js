@@ -1,5 +1,6 @@
 import { captureBody, restoreBody } from "./networkState.js";
 import { createVehicleChassis } from "./vehicleChassis.js";
+import { PeerContacts } from "./peerContacts.js";
 import { PHYSICS_DT } from "./vehicleDynamics.js";
 import { ONLINE_DT } from "../multiplayer/authoritativeProtocol.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
@@ -24,6 +25,7 @@ export function createDrivingSystem({
 }) {
     let physics = null;
     let physicsPromise = null;
+    let peerContacts = null, peerSampler = null;
     function preparePhysics() {
         if (physics) return Promise.resolve(physics);
         if (!physicsPromise) {
@@ -1689,6 +1691,9 @@ export function createDrivingSystem({
     }
 
     function stop() {
+        peerContacts?.clear();
+        peerContacts = null;
+        peerSampler = null;
         startGeneration++;
         networkPrediction = null;
         renderCorrection.set(0, 0, 0);
@@ -1851,10 +1856,12 @@ export function createDrivingSystem({
             if (Math.abs(n.y) > 0.85) return;
             const strength = (event.totalForceMagnitude() * step) / Math.max(1, spec.mass);
             const now = performance.now();
-            if (Math.abs(n.y) < 0.5 && strength >= 1.1) {
+            const peerContact = peerContacts?.isCollider(a === h ? b : a);
+            if (!peerContact && Math.abs(n.y) < 0.5 && strength >= 1.1) {
                 dynamics.wallHit();
             }
-            if (replay || strength < 0.35) return;
+            // The authoritative impact event is the source for peer crash audio.
+            if (peerContact || replay || strength < 0.35) return;
             if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength)
                 return;
             audioImpact = { serial: ++audioSerial, strength, peer: false, time: now };
@@ -1919,6 +1926,12 @@ export function createDrivingSystem({
         if (networkPrediction) {
             const decay = Math.exp(-dt * 15);
             renderCorrection.multiplyScalar(decay);
+            // Never draw the controlled car several metres away from its
+            // active collision hull when another car is alongside.
+            if (peerContacts?.nearContact) {
+                renderCorrection.set(0, 0, 0);
+                rotationCorrection.identity();
+            }
             rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
             vehicle.root.position.add(renderCorrection);
             vehicle.root.quaternion.premultiply(rotationCorrection).normalize();
@@ -2023,6 +2036,22 @@ export function createDrivingSystem({
         setNetworkPrediction(prediction) {
             networkPrediction = prediction;
         },
+        configureNetworkPeers(sampler) {
+            peerContacts?.clear();
+            peerContacts = new PeerContacts(physics);
+            peerSampler = sampler;
+        },
+        addNetworkPeer(id, car) { peerContacts?.add(id, car); },
+        removeNetworkPeer(id) { peerContacts?.remove(id); },
+        networkPeerVisual(id, buffered) {
+            if (!networkPrediction || !body || !peerContacts) return buffered;
+            return peerContacts.visual(id, networkPrediction.renderAlpha, body.translation(), buffered);
+        },
+        get networkLocalState() {
+            if (!networkPrediction || !body || !dynamics) return null;
+            const state = captureBody({ body, dynamics }, respawnGeneration);
+            return { p: state.p, v: state.v, steering: state.dynamics.steering, nearContact: !!peerContacts?.nearContact };
+        },
         get predictionAdapter() {
             return {
                 capture: () => captureBody({ body, dynamics }, respawnGeneration),
@@ -2031,7 +2060,10 @@ export function createDrivingSystem({
                     restoreBody({ body, dynamics, world: physics.world }, state);
                     synchronizePhysicsState(false);
                 },
-                step: (input, locked, replay) => physicsStep(input, locked, replay),
+                step(input, locked, replay, tick) {
+                    if (peerSampler && peerContacts) peerContacts.step(tick, body.translation(), peerSampler);
+                    physicsStep(input, locked, replay);
+                },
                 progress: (progress) => race?.applyStandings(progress, body.translation()),
                 impact(impact) {
                     if (!impact || impact.serial <= lastAuthoritativeImpact) return;
@@ -2047,7 +2079,11 @@ export function createDrivingSystem({
                         chase.ready = headReady = false;
                         return;
                     }
-                    renderCorrection.add(delta).clampLength(0, 3);
+                    renderCorrection.add(delta).clampLength(0, peerContacts?.nearContact ? 0 : 1);
+                    if (peerContacts?.nearContact) {
+                        rotationCorrection.identity();
+                        return;
+                    }
                     rotationCorrection.multiply(new THREE.Quaternion().fromArray(before.q)
                         .multiply(new THREE.Quaternion().fromArray(after.q).invert())).normalize();
                     if (rotationCorrection.angleTo(correctionQuat.identity()) > 0.5) rotationCorrection.identity();

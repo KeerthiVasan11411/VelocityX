@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { io } from "socket.io-client";
-import { ONLINE_HZ, GREEN_TICK, PROTOCOL, encodeInputs } from "../src/multiplayer/authoritativeProtocol.js";
+import { ONLINE_HZ, SNAPSHOT_INTERVAL, GREEN_TICK, PROTOCOL, encodeInputs } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLES } from "../src/vehicles/vehicleCatalog.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -101,9 +101,9 @@ async function runRace(index, map, count, driveSeconds) {
         const loadedMs = Date.now() - begin;
         timer = setInterval(() => {
             for (const [i, s] of clients.entries()) {
-                const start = Math.max(1, stats[i].tick + 3);
+                const start = Math.max(1, stats[i].tick + Math.ceil(ONLINE_HZ * 0.1));
                 s.volatile.emit("race:input:v7", { id,
-                    packet: encodeInputs(Array.from({ length: 8 }, (_, j) => ({
+                    packet: encodeInputs(Array.from({ length: 16 }, (_, j) => ({
                         tick: start + j, mask: stats[i].tick < GREEN_TICK + ONLINE_HZ * 12 ? 1 : 2,
                     }))),
                 });
@@ -115,7 +115,7 @@ async function runRace(index, map, count, driveSeconds) {
         while (!failure && Date.now() < deadline && !stats.every((x) => x.tick >= goal)) await sleep(100);
         assert.ok(!failure, failure);
         assert.ok(stats.every((x) => x.tick >= goal && x.invalid === 0 &&
-            x.green >= Math.floor(driveSeconds * ONLINE_HZ * 0.45) && x.first && x.last &&
+            x.green >= Math.floor(driveSeconds * ONLINE_HZ / SNAPSHOT_INTERVAL * 0.8) && x.first && x.last &&
             Math.hypot(x.last[0] - x.first[0], x.last[2] - x.first[2]) > 0.3), JSON.stringify(stats));
         clearInterval(timer); clearInterval(monitoring);
         const result = once(host, "race:results", 20000, (d) => d.complete && d.id === id);

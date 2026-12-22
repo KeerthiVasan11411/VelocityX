@@ -1,10 +1,10 @@
-// Online physics profile: a fixed 30 Hz authority on the constrained host.
+// Online physics runs at 60 Hz; bandwidth stays at 30 world snapshots/sec.
 // Rendering remains independent and offline driving retains its 120 Hz step.
-export const PROTOCOL = 8;
-export const ONLINE_HZ = 30;
+export const PROTOCOL = 9;
+export const ONLINE_HZ = 60;
 export const ONLINE_DT = 1 / ONLINE_HZ;
 export const TICK_MS = 1000 / ONLINE_HZ;
-export const SNAPSHOT_INTERVAL = 1;
+export const SNAPSHOT_INTERVAL = 2;
 export const GREEN_TICK = ONLINE_HZ * 5;
 export const MAX_FUTURE_TICKS = Math.ceil(750 / TICK_MS);
 export const INPUT_HOLD_TICKS = Math.ceil(150 / TICK_MS);

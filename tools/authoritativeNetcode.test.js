@@ -20,7 +20,7 @@ assert.equal(count, ONLINE_HZ);
 now += 200;
 assert.equal(clock.advance(), 4);
 assert.ok(clock.accumulator > 60);
-assert.equal(clock.advance(), 2); // backlog preserved, not dropped
+while (clock.accumulator + 1e-9 >= TICK_MS) clock.advance(); // backlog preserved, not dropped
 now += 1000;
 assert.throws(() => clock.advance(), /tick budget/);
 
@@ -32,8 +32,8 @@ const hostClock = new FixedTickClock({ ...HOST_CLOCK_LIMITS, now: () => hostNow,
 hostClock.advance();
 hostNow += 600;
 assert.equal(hostClock.advance(), 12);
-assert.equal(hostClock.advance(), 6);
-assert.equal(hostTick, 18);
+while (hostClock.accumulator + 1e-9 >= TICK_MS) hostClock.advance();
+assert.equal(hostTick, Math.round(ONLINE_HZ * 0.6));
 hostNow += 2600;
 assert.throws(() => hostClock.advance(), /tick budget/);
 

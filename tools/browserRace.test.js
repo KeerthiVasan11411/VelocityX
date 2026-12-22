@@ -127,6 +127,16 @@ async function play(map, forceLoss) {
         // Actual key handling and local presentation must show movement.
         for (const p of pages) await p.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"w",code:"KeyW",bubbles:true}))');
         for (const p of pages) await wait(() => p.evaluate('Number(document.querySelector("#vx-speed")?.textContent) > 3'), map + " visible driving speed", 25000);
+        // Independent steering: opposite commands must produce opposite
+        // physical steering states, rather than a shared or remote input.
+        const key = (action, k) => `window.dispatchEvent(new KeyboardEvent("${action}",{key:"${k}",code:"Key${k.toUpperCase()}",bubbles:true}))`;
+        await Promise.all([a.evaluate(key("keydown","a")), b.evaluate(key("keydown","d"))]);
+        await Promise.all([
+            wait(() => a.evaluate('window.vxNetcodeDiagnostics()?.local?.steering > .005'), map + " left steering", 20000),
+            wait(() => b.evaluate('window.vxNetcodeDiagnostics()?.local?.steering < -.005'), map + " right steering", 20000),
+        ]);
+        console.log("INDEPENDENT STEERING PASS", map);
+        await Promise.all([a.evaluate(key("keyup","a")), b.evaluate(key("keyup","d"))]);
         for (const p of pages) {
             await p.evaluate('window.dispatchEvent(new KeyboardEvent("keyup",{key:"w",code:"KeyW",bubbles:true}))');
             console.log("BROWSER PASS", map, JSON.stringify(await p.evaluate('window.vxNetcodeDiagnostics()')));

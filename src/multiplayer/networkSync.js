@@ -84,14 +84,14 @@ function updateNetworkMetrics(p, d, previous, now) {
     const lossGain = instantLoss > previousLoss ? 0.25 : 0.03;
     p.lossRatio = previousLoss + lossGain * (instantLoss - previousLoss);
 
-    const baseDelay = Math.max(30, sourceInterval * 1.8);
-    const jitterReserve = Math.max(p.jitter * 1.25, burstJitter * 0.9);
+    const baseDelay = Math.max(24, sourceInterval * 1.25);
+    const jitterReserve = Math.max(p.jitter * 1.15, burstJitter * 0.8);
     const rttReserve = clamp((networkRtt - 40) * 0.1, 0, 20);
     const lossReserve = clamp(p.lossRatio * 180, 0, 18);
     const desiredDelay = clamp(
         baseDelay + jitterReserve + rttReserve + lossReserve,
-        28,
-        110
+        24,
+        100
     );
 
     p.delay = Number.isFinite(p.delay) ? p.delay : 30;
@@ -226,27 +226,20 @@ function hermite(a, b, va, vb, f, seconds) {
     });
 }
 
-export function sampleSnapshot(p, now) {
+// Pure sampling lets rollback use the same bounded history without changing
+// the render buffer cursor. Retain 64 packets (~2 seconds at 30 snapshots/sec).
+export function sampleAt(p, target, horizonLimit = 0.08) {
     const b = p.buffer;
     if (!b.length) return null;
-
-    const delay = clamp(Number.isFinite(p.delay) ? p.delay : 30, 28, 110);
-    const target = Math.max(p.sampleTime ?? -Infinity, now - delay - (p.authoritativeTimeline ? p.transit ?? 0 : 0));
-    p.sampleTime = target;
-
-    while (b.length > 2 && b[1].t <= target) b.shift();
-
-    const a = b[0];
-    const z = b[1];
+    let index = b.length - 1;
+    while (index > 0 && b[index].t > target) index--;
+    const a = b[index], z = b[index + 1];
 
     if (target <= a.t) {
-        p.mode = "BUFFER";
-        return a.d;
+        return { pose: a.d, mode: "BUFFER" };
     }
 
     if (z && target <= z.t) {
-        p.mode = "INTERP";
-
         const duration = Math.max(1, z.t - a.t);
         const f = clamp((target - a.t) / duration, 0, 1);
 
@@ -256,22 +249,21 @@ export function sampleSnapshot(p, now) {
             .normalize()
             .toArray();
 
-        return {
+        return { mode: "INTERP", pose: {
             ...(f < 0.5 ? a.d : z.d),
             p: hermite(a.d.p, z.d.p, a.d.v, z.d.v, f, duration / 1000),
             q,
             v: mix(a.d.v, z.d.v, f),
             spin: mix(a.d.spin, z.d.spin, f),
             steer: a.d.steer + (z.d.steer - a.d.steer) * f,
-        };
+        } };
     }
 
     const last = b.at(-1);
     const raw = Math.max(0, (target - last.t) / 1000);
-    const horizon = Math.min(raw, 0.08);
-    const holding = raw > 0.08;
+    const horizon = Math.min(raw, horizonLimit);
+    const holding = raw > horizonLimit;
 
-    p.mode = holding ? "HOLD" : "PREDICT";
 
     const acceleration = [...(p.motion?.acceleration || [0, 0, 0])];
     const accelerationLength = Math.hypot(...acceleration);
@@ -301,7 +293,7 @@ export function sampleSnapshot(p, now) {
             .normalize();
     }
 
-    return {
+    return { mode: holding ? "HOLD" : "PREDICT", pose: {
         ...last.d,
         p: last.d.p.map(
             (value, i) =>
@@ -310,7 +302,26 @@ export function sampleSnapshot(p, now) {
         q: predictedQ.toArray(),
         v: predictedVelocity,
         flags: holding ? [false, false, false] : last.d.flags,
-    };
+    } };
+}
+
+export function sampleSnapshot(p, now) {
+    const delay = clamp(Number.isFinite(p.delay) ? p.delay : 30, 24, 100);
+    const target = Math.max(p.sampleTime ?? -Infinity, now - delay - (p.authoritativeTimeline ? p.transit ?? 0 : 0));
+    p.sampleTime = target;
+    const result = sampleAt(p, target);
+    if (!result) return null;
+    p.mode = result.mode;
+    return result.pose;
+}
+
+// Forecast only a short horizon for close physical interactions. A stale
+// opponent must not remain as an invisible blocker after losing its packets.
+export function sampleContactPose(p, target, now) {
+    const first = p.buffer[0], last = p.buffer.at(-1);
+    if (!first || !last || now - p.received > 350 ||
+        target < first.t - 25 || target - last.t > 300) return null;
+    return sampleAt(p, target, 0.22)?.pose ?? null;
 }
 
 export function reconcilePose(p, pose, dt) {

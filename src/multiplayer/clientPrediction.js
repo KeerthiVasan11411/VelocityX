@@ -1,9 +1,9 @@
 import { GREEN_TICK, TICK_MS, encodeInputs, packControls, unpackControls } from "./authoritativeProtocol.js";
 import { stateError } from "../physics/networkState.js";
 
-const HISTORY_LIMIT = 60;
+const HISTORY_LIMIT = 120;
 const MAX_REPLAY = 45;
-const MAX_ADVANCE = 6;
+const MAX_ADVANCE = 12;
 
 // Input prediction is local and immediate; server commands are stamped for a
 // near-future tick. Acknowledged tick snapshots provide bounded rollback/replay.
@@ -15,6 +15,10 @@ export class ClientPrediction {
         this.history = new Map([[0, { state: adapter.capture(), mask: 0 }]]);
         this.pending = null;
         this.lastSent = -Infinity;
+        this.lastSentTick = -1;
+        this.lastError = null;
+        this.maxPositionError = 0;
+        this.replayedTicks = 0;
         this.recoverUntil = 0;
         this.corrections = 0;
         this.hardResyncs = 0;
@@ -42,20 +46,24 @@ export class ClientPrediction {
         const predicted = this.history.get(packet.tick)?.state;
         const previous = this.adapter.capture();
         const error = predicted && stateError(predicted, packet.own);
+        this.lastError = error || null;
+        if (error) this.maxPositionError = Math.max(this.maxPositionError, error.position);
+        const generationChanged = packet.own.generation !== previous.generation;
         const reset = !predicted || packet.own.generation !== predicted.generation ||
             this.tick - packet.tick > MAX_REPLAY || packet.tick > this.tick;
         const correction = reset || error.position > 0.15 || error.velocity > 0.6 ||
             error.angularVelocity > 0.6 || error.angle > 0.04 || error.steering > 0.03 || error.driftChanged;
         if (correction) {
             const oldTick = this.tick;
-            this.adapter.restore(packet.own);
+            this.adapter.restore(packet.own, packet.tick);
             this.tick = packet.tick;
             if (!reset) {
                 while (this.tick < oldTick) {
                     const command = this.history.get(this.tick + 1);
                     if (!command) break;
                     this.tick++;
-                    this.adapter.step(unpackControls(command.mask), this.tick <= GREEN_TICK, true);
+                    this.adapter.step(unpackControls(command.mask), this.tick <= GREEN_TICK, true, this.tick);
+                    this.replayedTicks++;
                     this.history.set(this.tick, { mask: command.mask, state: this.adapter.capture() });
                 }
             } else {
@@ -65,7 +73,7 @@ export class ClientPrediction {
             }
             this.history.set(packet.tick, { mask: 0, state: packet.own });
             this.corrections++;
-            this.adapter.correctVisual(previous, this.adapter.capture(), reset);
+            this.adapter.correctVisual(previous, this.adapter.capture(), generationChanged);
         }
         for (const tick of this.history.keys()) if (tick < this.confirmed) this.history.delete(tick);
     }
@@ -75,7 +83,7 @@ export class ClientPrediction {
         const now = this.clock();
         const serverTime = Math.max(0, (now - this.epoch) / TICK_MS);
         const serverTick = Math.floor(serverTime);
-        const desiredLead = Math.min(9, Math.max(2, Math.ceil(((this.rtt() ?? 40) / 2 + 25) / TICK_MS)));
+        const desiredLead = Math.min(24, Math.max(3, Math.ceil(((this.rtt() ?? 40) / 2 + 35) / TICK_MS)));
         if (this.leadTicks === null) this.leadTicks = desiredLead;
         // Slew the prediction horizon instead of instantly adding/removing
         // several physics ticks when the measured RTT fluctuates.
@@ -93,7 +101,7 @@ export class ClientPrediction {
         const end = Math.min(target, this.tick + MAX_ADVANCE);
         while (this.tick < end) {
             this.tick++;
-            this.adapter.step(unpackControls(mask), this.tick <= GREEN_TICK, false);
+            this.adapter.step(unpackControls(mask), this.tick <= GREEN_TICK, false, this.tick);
             this.history.set(this.tick, { mask, state: this.adapter.capture() });
         }
         // Interpolate between the last two predicted ticks, even at 144/240 Hz.
@@ -101,7 +109,10 @@ export class ClientPrediction {
         this.renderTick = Math.min(this.tick, Math.max(this.tick - 1, this.renderTick, targetTime - 1));
         this.renderAlpha = Math.max(0, Math.min(1, this.renderTick - (this.tick - 1)));
         while (this.history.size > HISTORY_LIMIT) this.history.delete(this.history.keys().next().value);
-        if (now - this.lastSent >= TICK_MS - 0.5 && this.tick > this.confirmed) {
+        // Send new commands on the frame that generated them; waiting for a
+        // second wall-clock interval could waste most of a tick of lead.
+        // Repeat the latest batch after a short stall without growing a queue.
+        if ((this.tick > this.lastSentTick || now - this.lastSent >= 33) && this.tick > this.confirmed) {
             const commands = [];
             for (let tick = Math.max(1, this.confirmed + 1, this.tick - 31); tick <= this.tick; tick++) {
                 const command = this.history.get(tick);
@@ -111,6 +122,7 @@ export class ClientPrediction {
             if (commands.length) {
                 this.send(encodeInputs(commands));
                 this.lastSent = now;
+                this.lastSentTick = this.tick;
             }
         }
     }

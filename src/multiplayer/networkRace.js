@@ -1,9 +1,9 @@
 import * as T from "three";
 
-import { PROTOCOL, monotonicEpoch } from "./authoritativeProtocol.js";
+import { PROTOCOL, TICK_MS, monotonicEpoch } from "./authoritativeProtocol.js";
 import { decodeWorldPoses } from "./worldSnapshotCodec.js";
 import { ClientPrediction } from "./clientPrediction.js";
-import { receiveSnapshot, sampleSnapshot, reconcilePose } from "./networkSync.js";
+import { receiveSnapshot, sampleSnapshot, sampleContactPose, reconcilePose } from "./networkSync.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
@@ -244,6 +244,7 @@ body.vx-menu-open #vx-live-standings {
         return { label };
     }
     function removePeer(p) {
+        driving.removeNetworkPeer(p.id);
         p.effects?.dispose();
         if (p.visual) {
             p.visual.label.removeFromParent();
@@ -360,7 +361,7 @@ body.vx-menu-open #vx-live-standings {
             const localSetup = driving.start(true);
             const clockSetup = syncServerClock();
             const peerSetup = Promise.all(d.players.filter((p) => p.id !== socket.id).map(async (p) => {
-                const peer = { seen: false, car: null, buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
+                const peer = { id: p.id, seen: false, car: null, buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
                 peers.set(p.id, peer);
                 const car = await loadVehicle(p.car);
                 if (session !== d || peers.get(p.id) !== peer) {
@@ -378,6 +379,14 @@ body.vx-menu-open #vx-live-standings {
             if (session !== d) return;
             if (!driving.active) throw Error("Vehicle unavailable");
             if (!Number.isFinite(ping)) throw Error("Server clock synchronization failed.");
+            // Prepare exact opponent body hulls before acknowledging load.
+            driving.configureNetworkPeers((id, tick) => {
+                const peer = peers.get(id);
+                if (!prediction || !peer?.seen || rows.some((row) => row.id === id && row.status !== "RACING")) return null;
+                const target = prediction.epoch + tick * TICK_MS - offset - performance.timeOrigin;
+                return sampleContactPose(peer, target, performance.now());
+            });
+            for (const [id, peer] of peers) if (peer.car) driving.addNetworkPeer(id, peer.car);
             reportLoading(d, "Vehicle and opponents ready. Waiting for grid...");
             await new Promise((resolve, reject) => {
                 socket.timeout(8000).emit("race:loaded", { id: d.id, car: driving.selectedCar, protocol: PROTOCOL }, (error, reply) => {
@@ -622,6 +631,10 @@ body.vx-menu-open #vx-live-standings {
                 predictedTick: prediction?.tick ?? null, confirmedTick: prediction?.confirmed ?? null,
                 inputLeadTicks: prediction?.leadTicks ?? null,
                 corrections: prediction?.corrections ?? 0, hardResyncs: prediction?.hardResyncs ?? 0,
+                replayedTicks: prediction?.replayedTicks ?? 0,
+                lastPredictionError: prediction?.lastError ?? null,
+                maxPositionError: prediction?.maxPositionError ?? 0,
+                local: driving.networkLocalState,
                 peers: [...peers].map(([id, p]) => ({
                     id, interpolationDelayMs: p.delay, transitMs: p.transit ?? null,
                     snapshotAgeMs: p.received === undefined ? null : performance.now() - p.received,
@@ -685,7 +698,7 @@ body.vx-menu-open #vx-live-standings {
 
                 const sampled = sample(p, now, dt);
                 if (!sampled) continue;
-                const s = reconcilePose(p, sampled, dt);
+                const s = driving.networkPeerVisual(p.id, reconcilePose(p, sampled, dt));
                 root.position.fromArray(s.p);
                 root.quaternion.fromArray(s.q).normalize();
                 root.visible = true;
