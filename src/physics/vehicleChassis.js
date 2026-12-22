@@ -3,24 +3,18 @@ import { createBodyCollider } from "../vehicles/bodyCollision.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 import { createVehicleDynamics } from "./vehicleDynamics.js";
 
-export function createVehicleChassis(physics, vehicle) {
-    const { RAPIER, world } = physics;
+export function vehicleBodyDescription(RAPIER, vehicle) {
     const spec = VEHICLE_SPECS[vehicle.config.id];
     const size = vehicle.size;
     const comY =
         vehicle.wheels.reduce((sum, w) => sum + w.position.y, 0) / 4 + size.y * 0.08;
-    const stiffness = THREE.MathUtils.clamp(26 + (size.y - 1.4) * 4, 24, 34);
-    const rest = THREE.MathUtils.clamp(size.y * 0.22, 0.3, 0.42);
-    const wheelRestLength = rest;
-    const wheelStaticEq = rest - 9.81 / (4 * stiffness);
     const inertia = {
         x: ((spec.mass * (size.y ** 2 + size.z ** 2)) / 12) * 1.4,
         y: (spec.mass * (size.x ** 2 + size.z ** 2)) / 12,
         z: ((spec.mass * (size.x ** 2 + size.y ** 2)) / 12) * 2.0,
     };
 
-    const body = world.createRigidBody(
-        RAPIER.RigidBodyDesc.dynamic()
+    return RAPIER.RigidBodyDesc.dynamic()
             .setLinearDamping(0.08)
             .setAngularDamping(0.8)
             .setAdditionalMassProperties(spec.mass, { x: 0, y: comY, z: 0 }, inertia, {
@@ -29,8 +23,18 @@ export function createVehicleChassis(physics, vehicle) {
                 z: 0,
                 w: 1,
             })
-            .setCcdEnabled(true)
-    );
+            .setCcdEnabled(true);
+}
+
+export function createVehicleChassis(physics, vehicle) {
+    const { RAPIER, world } = physics;
+    const spec = VEHICLE_SPECS[vehicle.config.id];
+    const size = vehicle.size;
+    const stiffness = THREE.MathUtils.clamp(26 + (size.y - 1.4) * 4, 24, 34);
+    const rest = THREE.MathUtils.clamp(size.y * 0.22, 0.3, 0.42);
+    const wheelRestLength = rest;
+    const wheelStaticEq = rest - 9.81 / (4 * stiffness);
+    const body = world.createRigidBody(vehicleBodyDescription(RAPIER, vehicle));
 
     // Wheels use raycast suspension.
 

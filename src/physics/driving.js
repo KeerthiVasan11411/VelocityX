@@ -682,6 +682,8 @@ export function createDrivingSystem({
     const renderCorrection = new THREE.Vector3();
     const rotationCorrection = new THREE.Quaternion();
     const correctionQuat = new THREE.Quaternion();
+    const networkVisualPosition = new THREE.Vector3();
+    let presentationAt = null;
     let startGeneration = 0;
     let travelled = 0;
 
@@ -1698,6 +1700,7 @@ export function createDrivingSystem({
         networkPrediction = null;
         renderCorrection.set(0, 0, 0);
         rotationCorrection.identity();
+        presentationAt = null;
         race?.stop();
 
         inspectionAnimation = null;
@@ -1924,14 +1927,14 @@ export function createDrivingSystem({
         );
 
         if (networkPrediction) {
-            const decay = Math.exp(-dt * 15);
+            const now = performance.now();
+            const presentationDt = presentationAt === null ? dt : Math.min(0.25, (now - presentationAt) / 1000);
+            presentationAt = now;
+            const decay = Math.exp(-presentationDt * 10);
+            networkVisualPosition.copy(vehicle.root.position);
             renderCorrection.multiplyScalar(decay);
-            // Never draw the controlled car several metres away from its
-            // active collision hull when another car is alongside.
-            if (peerContacts?.nearContact) {
-                renderCorrection.set(0, 0, 0);
-                rotationCorrection.identity();
-            }
+            // Nearby peers receive this same transform, keeping the displayed
+            // hull separation while corrections fade instead of snapping.
             rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
             vehicle.root.position.add(renderCorrection);
             vehicle.root.quaternion.premultiply(rotationCorrection).normalize();
@@ -2038,14 +2041,14 @@ export function createDrivingSystem({
         },
         configureNetworkPeers(sampler) {
             peerContacts?.clear();
-            peerContacts = new PeerContacts(physics);
+            peerContacts = new PeerContacts(physics, audioCollider);
             peerSampler = sampler;
         },
         addNetworkPeer(id, car) { peerContacts?.add(id, car); },
         removeNetworkPeer(id) { peerContacts?.remove(id); },
         networkPeerVisual(id, buffered) {
             if (!networkPrediction || !body || !peerContacts) return buffered;
-            return peerContacts.visual(id, networkPrediction.renderAlpha, body.translation(), buffered);
+            return peerContacts.visual(id, networkPrediction.renderAlpha, networkVisualPosition, buffered, renderCorrection, rotationCorrection);
         },
         get networkLocalState() {
             if (!networkPrediction || !body || !dynamics) return null;
@@ -2058,11 +2061,13 @@ export function createDrivingSystem({
                 restore(state) {
                     respawnGeneration = state.generation;
                     restoreBody({ body, dynamics, world: physics.world }, state);
+                    peerContacts?.rebase();
                     synchronizePhysicsState(false);
                 },
                 step(input, locked, replay, tick) {
                     if (peerSampler && peerContacts) peerContacts.step(tick, body.translation(), peerSampler);
                     physicsStep(input, locked, replay);
+                    peerContacts?.afterStep();
                 },
                 progress: (progress) => race?.applyStandings(progress, body.translation()),
                 impact(impact) {
@@ -2072,21 +2077,18 @@ export function createDrivingSystem({
                 },
                 correctVisual(before, after, hard) {
                     const delta = new THREE.Vector3().fromArray(before.p).sub(new THREE.Vector3().fromArray(after.p));
-                    if (hard || delta.length() > 3) {
+                    if (hard || delta.length() > 10) {
                         renderCorrection.set(0, 0, 0);
                         rotationCorrection.identity();
                         effects?.reset();
                         chase.ready = headReady = false;
                         return;
                     }
-                    renderCorrection.add(delta).clampLength(0, peerContacts?.nearContact ? 0 : 1);
-                    if (peerContacts?.nearContact) {
-                        rotationCorrection.identity();
-                        return;
-                    }
+                    renderCorrection.add(delta).clampLength(0, 2.5);
                     rotationCorrection.multiply(new THREE.Quaternion().fromArray(before.q)
                         .multiply(new THREE.Quaternion().fromArray(after.q).invert())).normalize();
-                    if (rotationCorrection.angleTo(correctionQuat.identity()) > 0.5) rotationCorrection.identity();
+                    const angle = rotationCorrection.angleTo(correctionQuat.identity());
+                    if (angle > 0.4) rotationCorrection.slerp(correctionQuat.identity(), 1 - 0.4 / angle);
                 },
             };
         },

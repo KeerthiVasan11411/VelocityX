@@ -124,6 +124,14 @@ async function play(map, forceLoss) {
                 document.body.classList.contains("vx-hud-active") &&
                 !!document.querySelector("canvas") && document.querySelector("#vx-loading")?.hidden;
         })()`), map + " live graphical HUD and snapshots", 45000);
+        // The real HUD must expose current RTT and keep it separate from FPS.
+        for (const p of pages) await wait(() => p.evaluate(`(() => {
+            const ping = document.querySelector("#vx-ping");
+            return ping && !ping.hidden && /^PING [0-9]+ ms$/.test(ping.textContent) &&
+                ["good","fair","poor"].includes(ping.dataset.quality) &&
+                getComputedStyle(ping).display !== "none";
+        })()`), map + " visible measured ping", 15000);
+        console.log("PING INDICATOR PASS", map);
         // Actual key handling and local presentation must show movement.
         for (const p of pages) await p.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"w",code:"KeyW",bubbles:true}))');
         for (const p of pages) await wait(() => p.evaluate('Number(document.querySelector("#vx-speed")?.textContent) > 3'), map + " visible driving speed", 25000);

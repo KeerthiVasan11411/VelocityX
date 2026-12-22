@@ -4,6 +4,7 @@ import { stateError } from "../physics/networkState.js";
 const HISTORY_LIMIT = 120;
 const MAX_REPLAY = 45;
 const MAX_ADVANCE = 12;
+const CORRECTION_INTERVAL = 100;
 
 // Input prediction is local and immediate; server commands are stamped for a
 // near-future tick. Acknowledged tick snapshots provide bounded rollback/replay.
@@ -26,6 +27,12 @@ export class ClientPrediction {
         this.renderAlpha = 1;
         this.leadTicks = null;
         this.lastLeadAdjustment = -Infinity;
+        this.lastCorrectionAt = -Infinity;
+        this.lastFrameAt = null;
+        this.frameGap = 16.67;
+        this.lastMask = 0;
+        this.lastVisualCorrection = 0;
+        this.maxVisualCorrection = 0;
     }
 
     requestRecovery() { this.recoverUntil = this.clock() + 250; }
@@ -49,15 +56,22 @@ export class ClientPrediction {
         this.lastError = error || null;
         if (error) this.maxPositionError = Math.max(this.maxPositionError, error.position);
         const generationChanged = packet.own.generation !== previous.generation;
-        const reset = !predicted || packet.own.generation !== predicted.generation ||
-            this.tick - packet.tick > MAX_REPLAY || packet.tick > this.tick;
-        const correction = reset || error.position > 0.15 || error.velocity > 0.6 ||
-            error.angularVelocity > 0.6 || error.angle > 0.04 || error.steering > 0.03 || error.driftChanged;
-        if (correction) {
-            const oldTick = this.tick;
+        const oldTick = this.tick;
+        const canReplay = packet.tick <= oldTick && oldTick - packet.tick <= MAX_REPLAY &&
+            (packet.tick === oldTick || this.history.has(packet.tick + 1));
+        // Different contacts and the iterative physics solver can disagree on
+        // small instantaneous angular velocities without a visible pose error.
+        // Reconcile meaningful pose/velocity errors, and rate-limit soft
+        // rollback so we don't repeatedly restart the solver on road seams.
+        const hard = generationChanged || !predicted || !canReplay ||
+            error.position > 1.25 || error.velocity > 4 || error.angle > 0.35;
+        const soft = error && (error.position > 0.3 || error.velocity > 1.25 ||
+            error.angle > 0.095 || error.steering > 0.06 || error.driftChanged);
+        const now = this.clock();
+        if (hard || (soft && now - this.lastCorrectionAt >= CORRECTION_INTERVAL)) {
             this.adapter.restore(packet.own, packet.tick);
             this.tick = packet.tick;
-            if (!reset) {
+            if (canReplay) {
                 while (this.tick < oldTick) {
                     const command = this.history.get(this.tick + 1);
                     if (!command) break;
@@ -66,14 +80,20 @@ export class ClientPrediction {
                     this.replayedTicks++;
                     this.history.set(this.tick, { mask: command.mask, state: this.adapter.capture() });
                 }
-            } else {
-                this.history.clear();
-                this.hardResyncs++;
-                this.renderTick = packet.tick;
             }
+            if (!canReplay || this.tick !== oldTick) {
+                // Retain the authoritative anchor; remove only invalid future
+                // commands, never overwrite input history with another driver.
+                for (const tick of this.history.keys()) if (tick > this.tick) this.history.delete(tick);
+            }
+            if (generationChanged || !canReplay) this.hardResyncs++;
             this.history.set(packet.tick, { mask: 0, state: packet.own });
             this.corrections++;
-            this.adapter.correctVisual(previous, this.adapter.capture(), generationChanged);
+            this.lastCorrectionAt = now;
+            const corrected = this.adapter.capture();
+            this.lastVisualCorrection = Math.hypot(...previous.p.map((value, i) => value - corrected.p[i]));
+            this.maxVisualCorrection = Math.max(this.maxVisualCorrection, this.lastVisualCorrection);
+            this.adapter.correctVisual(previous, corrected, generationChanged);
         }
         for (const tick of this.history.keys()) if (tick < this.confirmed) this.history.delete(tick);
     }
@@ -81,9 +101,14 @@ export class ClientPrediction {
     advance(input) {
         this.reconcile();
         const now = this.clock();
+        const frameGap = this.lastFrameAt === null ? 16.67 : Math.min(250, Math.max(0, now - this.lastFrameAt));
+        this.lastFrameAt = now;
+        // Include real frame scheduling gaps in command lead. Two browsers on
+        // one GPU can have much longer frames than the network RTT alone.
+        this.frameGap = Math.max(frameGap, this.frameGap * 0.96);
         const serverTime = Math.max(0, (now - this.epoch) / TICK_MS);
         const serverTick = Math.floor(serverTime);
-        const desiredLead = Math.min(24, Math.max(3, Math.ceil(((this.rtt() ?? 40) / 2 + 35) / TICK_MS)));
+        const desiredLead = Math.min(24, Math.max(3, Math.ceil(((this.rtt() ?? 40) / 2 + Math.max(35, this.frameGap + TICK_MS)) / TICK_MS)));
         if (this.leadTicks === null) this.leadTicks = desiredLead;
         // Slew the prediction horizon instead of instantly adding/removing
         // several physics ticks when the measured RTT fluctuates.
@@ -101,9 +126,14 @@ export class ClientPrediction {
         const end = Math.min(target, this.tick + MAX_ADVANCE);
         while (this.tick < end) {
             this.tick++;
-            this.adapter.step(unpackControls(mask), this.tick <= GREEN_TICK, false, this.tick);
-            this.history.set(this.tick, { mask, state: this.adapter.capture() });
+            // Past ticks during a long frame use the previously observed key
+            // state, not a newly pressed key retroactively. Apply the newest
+            // control on the last step immediately.
+            const command = end - this.tick >= 1 && frameGap > TICK_MS * 2 ? this.lastMask : mask;
+            this.adapter.step(unpackControls(command), this.tick <= GREEN_TICK, false, this.tick);
+            this.history.set(this.tick, { mask: command, state: this.adapter.capture() });
         }
+        this.lastMask = mask;
         // Interpolate between the last two predicted ticks, even at 144/240 Hz.
         // The presentation timeline never runs backwards when lead changes.
         this.renderTick = Math.min(this.tick, Math.max(this.tick - 1, this.renderTick, targetTime - 1));

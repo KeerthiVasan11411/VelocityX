@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pingIndicator } from "../src/ui/pingIndicator.js";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ClientPrediction } from "../src/multiplayer/clientPrediction.js";
@@ -10,6 +11,11 @@ import { sampleContactPose, receiveSnapshot, sampleSnapshot } from "../src/multi
 import { AuthoritativeRace } from "../server/simulation/authoritativeRace.js";
 import { loadRaceAssets, verifyPreparedManifest } from "../server/simulation/preparedAssets.js";
 
+assert.equal(pingIndicator(null).quality, "unknown");
+assert.equal(pingIndicator(25).text, "PING 25 ms");
+assert.equal(pingIndicator(60).quality, "good");
+assert.equal(pingIndicator(61).quality, "fair");
+assert.equal(pingIndicator(121).quality, "poor");
 await RAPIER.init();
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 function flat() {
@@ -36,7 +42,7 @@ const cars = new Map(drivers.map(p => [p.car, {...fixture, config:{id:p.car}}]))
 const verified = process.argv.includes("--real") ? await verifyPreparedManifest() : null;
 const load = async (map) => map === "flat" ? {...flat(), cars} : loadRaceAssets(map, drivers, undefined, verified);
 
-async function independent(map, rtt) {
+async function independent(map, rtt, stalled = false) {
     const server = await load(map), local = await load(map);
     const auth = new AuthoritativeRace({...server, players:drivers, laps:5});
     const opponent = auth.drivers.get("remote");
@@ -104,7 +110,9 @@ async function independent(map, rtt) {
                 }
             }
             if (now+0.01<nextFrame) continue;
-            nextFrame+=1000/60;
+            // Simulate 10-20 FPS bursts as well as normal rendering. Keep the
+            // server advancing at its fixed rate; no artificial clock slowdown.
+            nextFrame+=stalled && now>5500 && now<8500 ? 100 : 1000/60;
             const elapsed=now-GREEN_TICK*TICK_MS;
             // Gentle steering pulses; different than the opponent's control pattern.
             const left=elapsed>=1500 && elapsed<1800 || elapsed>=4500 && elapsed<4800;
@@ -122,35 +130,66 @@ async function independent(map, rtt) {
         assert.ok(delivered>200 && sent>400, "real inputs/snapshots flowed");
         assert.ok(p95<1.5, "same-tick Rapier position error p95: "+p95);
         assert.ok(prediction.hardResyncs<=10, "excessive hard resyncs: "+prediction.hardResyncs);
-        console.log("GAMEPLAY PREDICTION PASS", JSON.stringify({map,rtt,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,delivered}));
+        assert.ok(prediction.corrections < delivered * 0.45, "reconciliation storm: "+prediction.corrections+"/"+delivered);
+        console.log("GAMEPLAY PREDICTION PASS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
     } finally { queue.free(); auth.dispose(); local.physics.world.free(); }
 }
 await independent("flat",80);
 await independent("flat",160);
+await independent("flat",160,true);
 if (verified) {
     await independent("chamonix",120);
     await independent("pacific-rush",120);
 }
 
+// A restored vehicle must read the historical suspension-support state,
+// even when its Rapier controller still holds newer raycast results.
+{
+    const { physics }=flat();
+    const chassis=createVehicleChassis(physics,fixture);
+    const initial=captureBody(chassis,0);
+    chassis.body.setTranslation({x:0,y:36,z:0},true);
+    for(let tick=0;tick<20;tick++){
+        chassis.dynamics.beforeStep({},true);physics.world.step();chassis.dynamics.afterStep(true);
+    }
+    assert.ok(chassis.dynamics.state.supportCount>=2,"support recorded during countdown");
+    const supported=captureBody(chassis,0);
+    restoreBody({...chassis,world:physics.world},initial);
+    assert.equal(chassis.dynamics.state.supportCount,initial.dynamics.supportCount);
+    restoreBody({...chassis,world:physics.world},supported);
+    assert.equal(chassis.dynamics.state.supportCount,supported.dynamics.supportCount);
+    assert.deepEqual(captureBody(chassis,0).dynamics,supported.dynamics);
+    physics.world.free();
+    console.log("ROLLBACK SUSPENSION SUPPORT PASS");
+}
+
 const { physics }=flat();
 const chassis=createVehicleChassis(physics,fixture);
-const contacts=new PeerContacts(physics);
+const contacts=new PeerContacts(physics,chassis.collider);
 chassis.body.setTranslation({x:0,y:36,z:0},true);
 chassis.body.setRotation({x:0,y:0,z:0,w:1},true);
 chassis.body.setLinvel({x:0,y:0,z:20},true);
 physics.world.propagateModifiedBodyPositionsToColliders();
 contacts.add("peer",fixture);
 const fixed = { p:[0,36,8],q:[0,0,0,1],v:[0,0,0],generation:0,spin:[0,0,0,0],steer:0 };
-let farthest=-Infinity;
+let farthest=-Infinity, minGap=Infinity, maxPeerTravel=0;
 for(let tick=1;tick<=ONLINE_HZ;tick++){
     contacts.step(tick,chassis.body.translation(),()=>fixed);
     chassis.dynamics.beforeStep({},false);
     physics.world.step();chassis.dynamics.afterStep(false);
-    farthest=Math.max(farthest,chassis.body.translation().z);
+    contacts.afterStep();
+    const local=chassis.body.translation(), opponent=contacts.peers.get("peer").body.translation();
+    farthest=Math.max(farthest,local.z);
+    minGap=Math.min(minGap,opponent.z-local.z);
+    maxPeerTravel=Math.max(maxPeerTravel,opponent.z-8);
 }
-assert.ok(farthest<4.3,"local chassis cannot drive through stationary peer: "+farthest);
-const displayed=contacts.visual("peer",.5,chassis.body.translation(),{...fixed,p:[0,36,2]});
-assert.equal(displayed.p[2],8,"contact visual matches the physical hull rather than delayed buffered pose");
+assert.ok(minGap>3.7,"local chassis cannot drive through a moving finite-mass peer: "+minGap);
+assert.ok(maxPeerTravel>.15,"opponent must receive impact momentum: "+maxPeerTravel);
+const peerState=contacts.peers.get("peer").current;
+const displayed=contacts.visual("peer",1,chassis.body.translation(),{...fixed,p:[0,36,2]});
+assert.ok(Math.abs(displayed.p[2]-peerState.p[2])<.001,"contact visual matches physical hull");
+const corrected=contacts.visual("peer",1,chassis.body.translation(),fixed,v(.35,0,.4),new THREE.Quaternion());
+assert.ok(Math.abs(corrected.p[2]-peerState.p[2]-.4)<.001,"shared correction preserves relative world separation");
 contacts.step(ONLINE_HZ+1,chassis.body.translation(),()=>null);
 assert.equal(contacts.peers.get("peer").active,false,"stale peer collider removed");
 contacts.clear();
@@ -162,4 +201,4 @@ sampleSnapshot(peer,320);
 assert.ok(sampleContactPose(peer,100,325)?.p[0]>.9,"historical contact pose survives visual sampling");
 assert.ok(sampleContactPose(peer,420,325)?.p[0]>3,"near contact forecast advances beyond last packet");
 assert.equal(sampleContactPose(peer,700,900),null,"stale pose cannot block a driver");
-console.log("PEER CONTACT PASS",JSON.stringify({maxForwardTravelM:+farthest.toFixed(3),peerZ:8,physicalGapM:+(8-farthest).toFixed(3),staleColliderDisabled:true}));
+console.log("PEER CONTACT PASS",JSON.stringify({maxForwardTravelM:+farthest.toFixed(3),peerZ:8,minimumGapM:+minGap.toFixed(3),peerMomentumTravelM:+maxPeerTravel.toFixed(3),staleColliderDisabled:true}));

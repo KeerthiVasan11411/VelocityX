@@ -321,7 +321,7 @@ export function sampleContactPose(p, target, now) {
     const first = p.buffer[0], last = p.buffer.at(-1);
     if (!first || !last || now - p.received > 350 ||
         target < first.t - 25 || target - last.t > 300) return null;
-    return sampleAt(p, target, 0.22)?.pose ?? null;
+    return sampleAt(p, target, 0.30)?.pose ?? null;
 }
 
 export function reconcilePose(p, pose, dt) {

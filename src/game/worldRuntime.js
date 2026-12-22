@@ -381,6 +381,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         audio,
         setFpsLimit,
         getPerformanceText: () => performanceText,
+        getPing: () => net.pingReading,
     });
     const audioRight = new T.Vector3();
 

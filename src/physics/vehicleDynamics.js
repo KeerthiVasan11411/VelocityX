@@ -4,7 +4,7 @@ import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 export const PHYSICS_HZ = 120;
 export const PHYSICS_DT = 1 / PHYSICS_HZ;
 export function initialDynamics() {
-    return {steering: 0, driftBlend: 0, driftDirection: 0, driftSide: 0, driftActive: false, driftConsumed: false, driftNeutralTime: 0, driftCounterTime: 0, driftSlipFactor: 1, brakeHoldTime: 0, wasBrake: false, wasHandbrake: false, driftSupportGrace: 0, wallCooldown: 0};
+    return {steering: 0, driftBlend: 0, driftDirection: 0, driftSide: 0, driftActive: false, driftConsumed: false, driftNeutralTime: 0, driftCounterTime: 0, driftSlipFactor: 1, brakeHoldTime: 0, wasBrake: false, wasHandbrake: false, driftSupportGrace: 0, wallCooldown: 0, supportCount: 0, supportX: 0, supportY: 0, supportZ: 0};
 }
 
 // Shared physics controller: every driver prepares forces, then the world
@@ -133,22 +133,11 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
             Math.atan((wheelbase * 13.5) / Math.max(1, planarSpeed ** 2))
         );
 
-        const roadUp = physRoadUp.set(0, 0, 0);
-        let grounded = 0;
-
-        for (let i = 0; i < 4; i++) {
-            if (!controller.wheelIsInContact(i)) {
-                continue;
-            }
-
-            const n = controller.wheelContactNormal(i);
-
-            if (n && n.y > 0.65) {
-                roadUp.add(physTmpN.set(n.x, n.y, n.z).normalize());
-
-                grounded++;
-            }
-        }
+        // The previous tick's support is part of the rollback state.
+        // Rapier's controller cache otherwise still describes a future pose
+        // after restoreBody(), causing incorrect grip and drift transitions.
+        const roadUp = physRoadUp.set(state.supportX, state.supportY, state.supportZ);
+        const grounded = state.supportCount;
 
         const supported = grounded >= 2 && roadUp.lengthSq() > 0.01;
 
@@ -723,7 +712,8 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
         return force;
     }
     function afterStep(locked = false) {
-        if (locked) return;
+        // Capture support even during the grid countdown, for the first
+        // unlocked tick and for exact restoration after reconciliation.
         // Fresh contact normals after suspension update. No airborne correction.
         const roadUp = physRoadUp.set(0, 0, 0);
         let grounded = 0;
@@ -735,6 +725,11 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
                 grounded++;
             }
         }
+        state.supportCount = grounded;
+        state.supportX = roadUp.x;
+        state.supportY = roadUp.y;
+        state.supportZ = roadUp.z;
+        if (locked) return;
         if (grounded >= 2 && roadUp.lengthSq() > 0.01) {
             roadUp.normalize();
             const q = body.rotation(),

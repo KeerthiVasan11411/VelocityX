@@ -9,7 +9,7 @@ import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
 export function installNetworkRace({ scene, camera, renderer, driving, race, environment }) {
     let session = null, offset = 0, rows = [], prediction = null;
-    let ping = null, probeAt = 0, probePending = false, statusTimer = 0;
+    let ping = null, latestRtt = null, lastRttAt = -Infinity, probeAt = 0, probePending = false, statusTimer = 0;
     const netYaw = new T.Quaternion(),
         netRoll = new T.Quaternion(),
         netY = new T.Vector3(0, 1, 0),
@@ -271,6 +271,8 @@ body.vx-menu-open #vx-live-standings {
         prediction = null;
         driving.setNetworkPrediction(null);
         offset = 0;
+        ping = latestRtt = null;
+        lastRttAt = -Infinity;
         probePending = false;
         probeAt = 0;
         for (const p of peers.values()) removePeer(p);
@@ -327,7 +329,8 @@ body.vx-menu-open #vx-live-standings {
         }
         if (got && session === clockSession) {
             offset = bestOffset;
-            ping = bestRtt;
+            ping = latestRtt = bestRtt;
+            lastRttAt = performance.now();
             clockSamples = [{ rtt: bestRtt, offset: bestOffset }];
         }
     }
@@ -337,7 +340,8 @@ body.vx-menu-open #vx-live-standings {
         session = d;
         clockSamples = [];
         prediction = null;
-        ping = null;
+        ping = latestRtt = null;
+        lastRttAt = -Infinity;
         offset = 0;
         probePending = false;
         probeAt = 0;
@@ -383,7 +387,11 @@ body.vx-menu-open #vx-live-standings {
             driving.configureNetworkPeers((id, tick) => {
                 const peer = peers.get(id);
                 if (!prediction || !peer?.seen || rows.some((row) => row.id === id && row.status !== "RACING")) return null;
-                const target = prediction.epoch + tick * TICK_MS - offset - performance.timeOrigin;
+                const last = peer.buffer.at(-1);
+                if (!last || !Number.isFinite(last.d.captured)) return null;
+                // Use the peer's most recent server-timeline mapping; clock
+                // offset slewing must not teleport collision proxies.
+                const target = last.t + (prediction.epoch + tick * TICK_MS - last.d.captured);
                 return sampleContactPose(peer, target, performance.now());
             });
             for (const [id, peer] of peers) if (peer.car) driving.addNetworkPeer(id, peer.car);
@@ -624,16 +632,22 @@ body.vx-menu-open #vx-live-standings {
     });
     return {
         get running() { return !!prediction; },
+        get pingReading() {
+            return session && performance.now() - lastRttAt <= 6000 ? latestRtt : null;
+        },
         get diagnostics() {
             return {
                 protocol: PROTOCOL, session: session?.id ?? null,
-                rttMs: ping, clockOffsetMs: offset,
+                rttMs: ping, latestRttMs: this.pingReading, clockOffsetMs: offset,
                 predictedTick: prediction?.tick ?? null, confirmedTick: prediction?.confirmed ?? null,
                 inputLeadTicks: prediction?.leadTicks ?? null,
                 corrections: prediction?.corrections ?? 0, hardResyncs: prediction?.hardResyncs ?? 0,
                 replayedTicks: prediction?.replayedTicks ?? 0,
                 lastPredictionError: prediction?.lastError ?? null,
                 maxPositionError: prediction?.maxPositionError ?? 0,
+                frameGapMs: prediction?.frameGap ?? null,
+                lastVisualCorrectionM: prediction?.lastVisualCorrection ?? 0,
+                maxVisualCorrectionM: prediction?.maxVisualCorrection ?? 0,
                 local: driving.networkLocalState,
                 peers: [...peers].map(([id, p]) => ({
                     id, interpolationDelayMs: p.delay, transitMs: p.transit ?? null,
@@ -669,6 +683,8 @@ body.vx-menu-open #vx-live-standings {
                     probePending = false;
                     const rtt = performance.now() - now;
                     if (err || !Number.isFinite(server)) return;
+                    latestRtt = rtt;
+                    lastRttAt = performance.now();
                     ping = ping === null ? rtt : ping + 0.15 * (rtt - ping);
                     clockSamples.push({ rtt, offset: server - t0 - rtt / 2 });
                     if (clockSamples.length > 12) clockSamples.shift();
