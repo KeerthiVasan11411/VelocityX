@@ -1,0 +1,25 @@
+name: Verify live VelocityX revision
+on:
+  push:
+    branches: [race-live-health-20261222]
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact Render deploy without creating any rooms
+        env:
+          EXPECTED: "45507a0e45226bf560d4904a34d06048c33e826e"
+        run: |
+          for i in {1..35}; do
+            result=$(curl -fsS --max-time 10 https://velocityx-0s3h.onrender.com/health || true)
+            if echo "$result" | jq -e --arg expected "$EXPECTED" '.deployment == $expected and .raceAssets == "prepared" and .status == "online" and .protocol == 8' >/dev/null 2>&1; then
+              echo "$result" | jq .
+              exit 0
+            fi
+            echo "Waiting for expected live revision"
+            sleep 5
+          done
+          exit 1
