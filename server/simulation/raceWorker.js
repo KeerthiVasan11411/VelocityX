@@ -47,6 +47,9 @@ async function initialize(data) {
         (stage) => post("loading", { stage, rss: rss() }), data.preparedAssets);
     post("loading", { stage: "Creating authoritative grid", rss: rss() });
     race = new AuthoritativeRace({ ...assets, ...data });
+    // Mesh input buffers have been copied into the native world. Collect
+    // temporary decode objects before countdown, never during physics ticks.
+    globalThis.gc?.();
     post("ready", { rss: rss() });
 }
 

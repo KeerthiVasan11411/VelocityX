@@ -12,6 +12,7 @@ const players = [
 ];
 const assets = await loadRaceAssets(map, players, undefined, await verifyPreparedManifest());
 const race = new AuthoritativeRace({ ...assets, players, laps: 5 });
+globalThis.gc?.();
 const end = GREEN_TICK + ONLINE_HZ * 60 * 30;
 let peak = process.memoryUsage.rss();
 const started = performance.now();
@@ -22,9 +23,10 @@ try {
         const snapshot = race.snapshot(0);
         assert.ok(snapshot.drivers.every((d) => d.state.p.every(Number.isFinite)));
         if (tick % 300 === 0) peak = Math.max(peak, process.memoryUsage.rss());
+        if (tick % 900 === 0) await new Promise((resolve) => setImmediate(resolve));
     }
     assert.ok(race.complete, "30-minute race timeout releases match");
-    assert.ok(peak < 340 * 1048576, "simulation child alone exceeded memory budget");
+    assert.ok(peak < 325 * 1048576, "simulation child alone exceeded memory budget");
     console.log("PHYSICS ENDURANCE PASS", JSON.stringify({ map, ticks: end, simulatedMinutes: 30,
         elapsedMs: Math.round(performance.now() - started), peakMiB: Math.round(peak / 1048576) }));
 } finally { race.dispose(); }

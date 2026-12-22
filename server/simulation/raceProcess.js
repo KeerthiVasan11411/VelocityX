@@ -5,6 +5,14 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./raceWorker.js", import.meta.url));
 const MIB = 1024 * 1024;
+// Render's memory limit includes both processes and the native WASM compiler.
+// Use the baseline WebAssembly compiler, not asynchronous TurboFan tier-up.
+// Node 24 is pinned in package.json; these flags do not change Rapier geometry,
+// simulation precision, tick rate, or client rendering.
+export const RACE_NODE_ARGS = Object.freeze([
+    "--max-old-space-size=128", "--max-semi-space-size=4", "--wasm-num-compilation-tasks=1",
+    "--liftoff-only", "--no-wasm-tier-up", "--no-wasm-dynamic-tiering", "--expose-gc",
+]);
 const configured = Number(process.env.VX_RACE_RSS_LIMIT_MIB ?? 432);
 export const RACE_RSS_LIMIT = (Number.isFinite(configured) && configured >= 128 ? configured : 432) * MIB;
 
@@ -23,7 +31,8 @@ export class RaceProcess extends EventEmitter {
         this.child = fork(script, [], {
             serialization: "advanced",
             stdio: ["ignore", "inherit", "inherit", "ipc"],
-            execArgv: ["--max-old-space-size=128"],
+            execArgv: [...RACE_NODE_ARGS],
+            env: { ...process.env, MALLOC_ARENA_MAX: "2" },
         });
         this.done = new Promise((resolve) => { this.resolveDone = resolve; });
         this.child.on("message", (message) => {
