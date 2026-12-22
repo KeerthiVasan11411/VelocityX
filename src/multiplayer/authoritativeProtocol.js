@@ -1,13 +1,13 @@
 // Online physics runs at 60 Hz; bandwidth stays at 30 world snapshots/sec.
 // Rendering remains independent and offline driving retains its 120 Hz step.
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 export const ONLINE_HZ = 60;
 export const ONLINE_DT = 1 / ONLINE_HZ;
 export const TICK_MS = 1000 / ONLINE_HZ;
 export const SNAPSHOT_INTERVAL = 2;
 export const GREEN_TICK = ONLINE_HZ * 5;
 export const MAX_FUTURE_TICKS = Math.ceil(750 / TICK_MS);
-export const INPUT_HOLD_TICKS = Math.ceil(150 / TICK_MS);
+export const INPUT_HOLD_TICKS = Math.ceil(300 / TICK_MS);
 export const MAX_BATCH = 32;
 export const monotonicEpoch = () => performance.timeOrigin + performance.now();
 

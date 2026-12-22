@@ -3,7 +3,7 @@ import * as T from "three";
 import { PROTOCOL, TICK_MS, monotonicEpoch } from "./authoritativeProtocol.js";
 import { decodeWorldPoses } from "./worldSnapshotCodec.js";
 import { ClientPrediction } from "./clientPrediction.js";
-import { receiveSnapshot, sampleSnapshot, sampleContactPose, reconcilePose } from "./networkSync.js";
+import { receiveSnapshot, sampleSnapshot, sampleContactPose, hasFreshContact, reconcilePose } from "./networkSync.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { socket } from "./socket.js";
 import { loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
@@ -643,6 +643,9 @@ body.vx-menu-open #vx-live-standings {
                 inputLeadTicks: prediction?.leadTicks ?? null,
                 corrections: prediction?.corrections ?? 0, hardResyncs: prediction?.hardResyncs ?? 0,
                 replayedTicks: prediction?.replayedTicks ?? 0,
+                maxPhysicsStepsPerFrame: prediction?.maxFrameSteps ?? 0,
+                inputPumpGapMs: prediction?.inputPumpGap ?? null,
+                scheduledInputTick: prediction?.scheduledUntil ?? null,
                 lastPredictionError: prediction?.lastError ?? null,
                 maxPositionError: prediction?.maxPositionError ?? 0,
                 frameGapMs: prediction?.frameGap ?? null,
@@ -659,7 +662,7 @@ body.vx-menu-open #vx-live-standings {
         get audioStates() {
             return [...peers]
                 .filter(
-                    ([id, p]) => p.car && p.seen && p.state && performance.now() - p.received < 1200
+                    ([id, p]) => p.car && p.seen && p.state && p.car.root.visible && hasFreshContact(p, performance.now())
                 )
                 .map(([key, p]) => ({
                     key,
@@ -696,7 +699,7 @@ body.vx-menu-open #vx-live-standings {
                 if (!p.car || !p.seen) continue;
                 const root = p.car.root;
                 const age = now - p.received;
-                if (age > 3000) {
+                if (!hasFreshContact(p, now) || rows.some(row => row.id === p.id && row.status !== "RACING")) {
                     root.visible = false;
                     updateVisual(p);
                     p.effects?.setHeadlights(false);
@@ -715,6 +718,12 @@ body.vx-menu-open #vx-live-standings {
                 const sampled = sample(p, now, dt);
                 if (!sampled) continue;
                 const s = driving.networkPeerVisual(p.id, reconcilePose(p, sampled, dt));
+                if (!s) {
+                    root.visible = false;
+                    updateVisual(p);
+                    p.effects?.reset();
+                    continue;
+                }
                 root.position.fromArray(s.p);
                 root.quaternion.fromArray(s.q).normalize();
                 root.visible = true;

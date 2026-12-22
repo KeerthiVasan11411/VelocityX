@@ -42,7 +42,7 @@ const cars = new Map(drivers.map(p => [p.car, {...fixture, config:{id:p.car}}]))
 const verified = process.argv.includes("--real") ? await verifyPreparedManifest() : null;
 const load = async (map) => map === "flat" ? {...flat(), cars} : loadRaceAssets(map, drivers, undefined, verified);
 
-async function independent(map, rtt, stalled = 0) {
+async function independent(map, rtt, stalled = 0, independentPump = false) {
     const server = await load(map), local = await load(map);
     const auth = new AuthoritativeRace({...server, players:drivers, laps:5});
     const opponent = auth.drivers.get("remote");
@@ -83,7 +83,7 @@ async function independent(map, rtt, stalled = 0) {
     });
     // Replay real controls over physical worlds, including imperfect timing,
     // 80/160ms RTT, input loss, snapshot loss and different driver commands.
-    let snapshotCount = 0, tick = 0;
+    let snapshotCount = 0, tick = 0, starvation = 0;
     try {
         for (now=0; now< (GREEN_TICK/ONLINE_HZ+12)*1000; now+=1) {
             for (let i=messages.length-1; i>=0; i--) {
@@ -100,6 +100,7 @@ async function independent(map, rtt, stalled = 0) {
             while (tick<expected) {
                 tick++;
                 const mask=inputQueue.consume(tick);
+                if (independentPump && tick > GREEN_TICK+60 && tick < GREEN_TICK+360 && !mask.accelerate) starvation++;
                 const cmd = Number(mask.accelerate) + 2*Number(mask.brake) + 4*Number(mask.left) + 8*Number(mask.right) + 16*Number(mask.handbrake);
                 auth.accept("local",[{tick,mask:cmd}]);
                 auth.accept("remote",[{tick,mask:tick%180<90?2:1}]);
@@ -109,16 +110,17 @@ async function independent(map, rtt, stalled = 0) {
                     messages.push({due:now+rtt/2+(snapshotCount%5-2)*4,snapshot:{tick,own:own.state,progress:own.progress,impact:own.impact}});
                 }
             }
-            if (now+0.01<nextFrame) continue;
-            // Simulate 10-20 FPS bursts as well as normal rendering. Keep the
-            // server advancing at its fixed rate; no artificial clock slowdown.
-            nextFrame+=stalled && now>5500 && now<8500 ? stalled : 1000/60;
             const elapsed=now-GREEN_TICK*TICK_MS;
             // Gentle steering pulses; different than the opponent's control pattern.
             const left=elapsed>=1500 && elapsed<1800 || elapsed>=4500 && elapsed<4800;
             const right=elapsed>=2400 && elapsed<2700 || elapsed>=5300 && elapsed<5600;
+            const input={accelerate:elapsed<7000,left,right,brake:elapsed>=9000};
+            if (independentPump && now%16===0) prediction.pump(input);
+            if (now+0.01<nextFrame) continue;
+            // Simulate slow frames while the input timer and server continue.
+            nextFrame+=stalled && now>5500 && now<8500 ? stalled : independentPump ? 25 : 1000/60;
             if (left && steerStarted===null && inputDelay.length===0) { steerStarted=now; priorSteer=chassis.dynamics.state.steering; }
-            prediction.advance({accelerate:elapsed<7000, left,right,brake:elapsed>=9000});
+            prediction.advance(input);
             if (steerStarted!==null && Math.abs(chassis.dynamics.state.steering-priorSteer)>0.001) {
                 inputDelay.push(now-steerStarted); steerStarted=null;
             }
@@ -128,7 +130,9 @@ async function independent(map, rtt, stalled = 0) {
         const p95=errors[Math.floor(errors.length*.95)] ?? 0;
         assert.ok(inputDelay.length===1 && inputDelay[0]<=40, "local steering must respond within two/three frames: "+JSON.stringify(inputDelay));
         assert.ok(delivered>200 && sent>400, "real inputs/snapshots flowed");
-        console.log("GAMEPLAY PREDICTION METRICS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
+        assert.equal(starvation,0,"control stream must survive slow frames");
+        assert.ok(prediction.maxFrameSteps<=32,"bounded physics work");
+        console.log("GAMEPLAY PREDICTION METRICS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),starvation,maxFrameSteps:prediction.maxFrameSteps,corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
         const positionBudget = map === "chamonix" ? 0.85 : map === "pacific-rush" ? 0.60 : 1.0;
         assert.ok(p95<positionBudget, "same-tick Rapier position error p95: "+p95);
         assert.ok(prediction.hardResyncs<=10, "excessive hard resyncs: "+prediction.hardResyncs);
@@ -141,9 +145,14 @@ await independent("flat",80);
 await independent("flat",160);
 await independent("flat",160,100);
 await independent("flat",160,250);
+await independent("flat",250,25,true);
+await independent("flat",310,100,true);
+await independent("flat",350,250,true);
 if (verified) {
     await independent("chamonix",120);
     await independent("pacific-rush",120);
+    await independent("chamonix",310,25,true);
+    await independent("pacific-rush",310,25,true);
 }
 
 // A restored vehicle must read the historical suspension-support state,
@@ -196,6 +205,18 @@ const corrected=contacts.visual("peer",1,chassis.body.translation(),fixed,v(.35,
 assert.ok(Math.abs(corrected.p[2]-peerState.p[2]-.4)<.001,"shared correction preserves relative world separation");
 contacts.step(ONLINE_HZ+1,chassis.body.translation(),()=>null);
 assert.equal(contacts.peers.get("peer").active,false,"stale peer collider removed");
+assert.equal(contacts.visual("peer",1,chassis.body.translation(),fixed),null,"stale car cannot remain a visible ghost");
+// Force both hulls into exactly the same location on snapshot rebase.
+const before=chassis.body.translation();
+const overlapped={...fixed,p:[before.x,before.y,before.z]};
+contacts.rebase();
+contacts.step(ONLINE_HZ+2,before,()=>overlapped);
+const reactivated=contacts.peers.get("peer");
+assert.ok(reactivated.active,"overlapping fresh peer must recover a solid hull");
+assert.ok(Math.abs(reactivated.body.translation().y-before.y)<.01,"rebase must not launch opponent vertically");
+const rebasedContact=chassis.collider.contactShape(reactivated.collider.shape,reactivated.body.translation(),reactivated.body.rotation(),0);
+assert.ok(!rebasedContact || rebasedContact.distance>=-.15,"rebase must separate overlapping hulls");
+assert.deepEqual(chassis.body.translation(),before,"rebase must not move local driver");
 contacts.clear();
 assert.equal(contacts.peers.size,0);
 physics.world.free();
@@ -204,12 +225,14 @@ for(let seq=0;seq<10;seq++)receiveSnapshot(peer,{...fixed,seq,captured:seq*1000/
 sampleSnapshot(peer,320);
 assert.ok(sampleContactPose(peer,100,325)?.p[0]>.9,"historical contact pose survives visual sampling");
 assert.ok(sampleContactPose(peer,420,325)?.p[0]>3,"near contact forecast advances beyond last packet");
+assert.ok(sampleContactPose(peer,680,465)?.p[0]>6,"fresh 380ms prediction must retain contact");
+assert.ok(sampleContactPose(peer,850,495)?.p[0]>8,"fresh 550ms prediction must retain contact");
 assert.equal(sampleContactPose(peer,700,900),null,"stale pose cannot block a driver");
 console.log("PEER CONTACT PASS",JSON.stringify({maxForwardTravelM:+farthest.toFixed(3),peerZ:8,minimumGapM:+minGap.toFixed(3),peerMomentumTravelM:+maxPeerTravel.toFixed(3),staleColliderDisabled:true}));
 
 // Moving rear-end contact with two real authoritative bodies, a separate
 // predicting client, delayed inputs/snapshots and slight loss/jitter.
-async function movingContact() {
+async function movingContact(rtt = 120) {
     const server=await load("flat"), local=await load("flat");
     const auth=new AuthoritativeRace({...server,players:drivers,laps:5});
     for(let tick=1;tick<=GREEN_TICK;tick++) auth.step(tick);
@@ -224,7 +247,7 @@ async function movingContact() {
     const chassis=createVehicleChassis(local.physics,local.cars.get("sport-sedan"));
     const contacts=new PeerContacts(local.physics,chassis.collider);
     contacts.add("remote",local.cars.get("executive-sedan"));
-    let generation=0,now=0,serverTick=GREEN_TICK,hit=false,deepest=0,maxError=0,snapshotNumber=0;
+    let generation=0,now=0,serverTick=GREEN_TICK,hit=false,deepest=0,maxError=0,snapshotNumber=0, missingNear=0;
     const epoch=-GREEN_TICK*TICK_MS, peer={buffer:[],delay:30,jitter:0,lastSeq:-1}, messages=[];
     const adapter={
         capture:()=>captureBody(chassis,generation),
@@ -240,6 +263,7 @@ async function movingContact() {
             chassis.dynamics.afterStep(locked);
             contacts.afterStep();
             const proxy=contacts.peers.get("remote");
+            if (!proxy.active && Math.abs(chassis.body.translation().z - remoteDriver.body.translation().z)<12) missingNear++;
             if(proxy.active){
                 const contact=chassis.collider.contactShape(proxy.collider.shape,proxy.body.translation(),proxy.body.rotation(),0);
                 if(contact) deepest=Math.max(deepest,-contact.distance);
@@ -249,8 +273,8 @@ async function movingContact() {
     };
     try {
         adapter.restore(captureBody(localDriver,0));
-        const client=new ClientPrediction({epoch,clock:()=>now,rtt:()=>120,
-            send:packet=>messages.push({due:now+60,commands:decodeInputs(packet)}),adapter});
+        const client=new ClientPrediction({epoch,clock:()=>now,rtt:()=>rtt,
+            send:packet=>messages.push({due:now+rtt/2,commands:decodeInputs(packet)}),adapter});
         client.tick=GREEN_TICK;
         client.confirmed=GREEN_TICK;
         client.history=new Map([[GREEN_TICK,{mask:0,state:adapter.capture()}]]);
@@ -275,13 +299,15 @@ async function movingContact() {
             if(serverTick%2===0 && ++snapshotNumber%11!==0){
                 const snapshot=auth.snapshot(epoch);
                 const own=snapshot.drivers.find(d=>d.id==="local"), remote=snapshot.drivers.find(d=>d.id==="remote");
-                messages.push({due:now+60+(snapshotNumber%5-2)*3,
+                messages.push({due:now+rtt/2+(snapshotNumber%5-2)*3,
                     own:{tick:serverTick,own:own.state,progress:own.progress,impact:own.impact},remote:remote.pose});
             }
             client.advance({accelerate:frame<180,brake:frame>=180});
             if(client.lastError) maxError=Math.max(maxError,client.lastError.position);
         }
         assert.ok(hit,"server must register a physical moving-car impact");
+        console.log("MOVING CONTACT METRICS", {rtt,deepest,maxError,missingNear,corrections:client.corrections,reset:client.hardResyncs,maxFrameSteps:client.maxFrameSteps});
+        assert.equal(missingNear,0,"fresh nearby peer must remain physical");
         assert.ok(deepest<0.20,"excessive predicted hull penetration: "+deepest);
         assert.ok(maxError<0.45,"same-tick collision divergence: "+maxError);
         assert.ok(client.hardResyncs===0,"unexpected hard reset during moving contact");
@@ -293,3 +319,6 @@ async function movingContact() {
     }
 }
 await movingContact();
+await movingContact(250);
+await movingContact(310);
+await movingContact(350);

@@ -228,7 +228,7 @@ function hermite(a, b, va, vb, f, seconds) {
 
 // Pure sampling lets rollback use the same bounded history without changing
 // the render buffer cursor. Retain 64 packets (~2 seconds at 30 snapshots/sec).
-export function sampleAt(p, target, horizonLimit = 0.08) {
+export function sampleAt(p, target, horizonLimit = 0.08, accelerationLimit = horizonLimit) {
     const b = p.buffer;
     if (!b.length) return null;
     let index = b.length - 1;
@@ -263,6 +263,7 @@ export function sampleAt(p, target, horizonLimit = 0.08) {
     const raw = Math.max(0, (target - last.t) / 1000);
     const horizon = Math.min(raw, horizonLimit);
     const holding = raw > horizonLimit;
+    const accelerated = Math.min(horizon, accelerationLimit);
 
 
     const acceleration = [...(p.motion?.acceleration || [0, 0, 0])];
@@ -275,7 +276,7 @@ export function sampleAt(p, target, horizonLimit = 0.08) {
     const v = last.d.v;
     const predictedVelocity = holding
         ? [0, 0, 0]
-        : v.map((value, i) => value + acceleration[i] * horizon);
+        : v.map((value, i) => value + acceleration[i] * accelerated);
 
     const predictedQ = syncQuatA.fromArray(last.d.q).normalize();
     const angular = motionAxis.fromArray(p.motion?.angular || [0, 0, 0]);
@@ -297,7 +298,7 @@ export function sampleAt(p, target, horizonLimit = 0.08) {
         ...last.d,
         p: last.d.p.map(
             (value, i) =>
-                value + v[i] * horizon + 0.5 * acceleration[i] * horizon * horizon
+                value + v[i] * horizon + acceleration[i] * accelerated * (horizon - 0.5 * accelerated)
         ),
         q: predictedQ.toArray(),
         v: predictedVelocity,
@@ -315,13 +316,21 @@ export function sampleSnapshot(p, now) {
     return result.pose;
 }
 
-// Forecast only a short horizon for close physical interactions. A stale
-// opponent must not remain as an invisible blocker after losing its packets.
+// Receipt age and future prediction horizon are different quantities:
+// a perfectly fresh snapshot can be 350–600 ms behind our predicted tick
+// at high RTT. Do not silently remove a car's collision hull for that reason.
+export const CONTACT_STALE_MS = 550;
+export const CONTACT_FORECAST_MS = 750;
+export function hasFreshContact(p, now) {
+    return p.buffer.length > 0 && Number.isFinite(p.received) && now - p.received <= CONTACT_STALE_MS;
+}
 export function sampleContactPose(p, target, now) {
-    const first = p.buffer[0], last = p.buffer.at(-1);
-    if (!first || !last || now - p.received > 350 ||
-        target < first.t - 25 || target - last.t > 300) return null;
-    return sampleAt(p, target, 0.30)?.pose ?? null;
+    if (!hasFreshContact(p, now) || !Number.isFinite(target)) return null;
+    const last = p.buffer.at(-1);
+    // Limit how far unverified motion can carry a collider. Acceleration is
+    // only trusted briefly, then use constant velocity instead of runaway drift.
+    return sampleAt(p, Math.min(target, last.t + CONTACT_FORECAST_MS),
+        CONTACT_FORECAST_MS / 1000, 0.18)?.pose ?? null;
 }
 
 export function reconcilePose(p, pose, dt) {

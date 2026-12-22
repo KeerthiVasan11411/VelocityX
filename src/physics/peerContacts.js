@@ -7,6 +7,7 @@ const vec = ([x, y, z]) => ({ x, y, z });
 const rot = ([x, y, z, w]) => ({ x, y, z, w });
 const distance = (p, q) => Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]);
 const ACTIVE_RANGE = 32;
+const EXIT_RANGE = 40;
 const CONTACT_RANGE = 12;
 const xyz = ({ x, y, z }) => [x, y, z];
 const xyzw = ({ x, y, z, w }) => [x, y, z, w];
@@ -45,7 +46,7 @@ export class PeerContacts {
             .setGravityScale(0).setCanSleep(false).setEnabled(false));
         try {
             const collider = world.createCollider(desc, body);
-            this.peers.set(id, { body, collider, active: false, previous: null, current: null, generation: null });
+            this.peers.set(id, { body, collider, active: false, previous: null, current: null, generation: null, unavailable: false });
         } catch (error) {
             world.removeRigidBody(body);
             throw error;
@@ -75,8 +76,11 @@ export class PeerContacts {
         for (const [id, p] of this.peers) {
             const next = sample(id, tick), prev = sample(id, tick - 1);
             const eligible = next && prev && next.generation === prev.generation &&
-                distance(position, next.p) < ACTIVE_RANGE;
+                (distance(position, next.p) < (p.active ? EXIT_RANGE : ACTIVE_RANGE) ||
+                (p.active && distance(position, xyz(p.body.translation())) < CONTACT_RANGE));
             if (!eligible) {
+                p.unavailable = !next || !prev || next.generation !== prev.generation;
+                p.target = p.unavailable ? null : next;
                 if (p.active) p.body.setEnabled(false);
                 p.active = false;
                 p.previous = p.current = null;
@@ -93,16 +97,33 @@ export class PeerContacts {
                 .multiplyScalar(sine > 1e-6 ? Math.min(4, 2 * Math.atan2(sine, this.qb.w) / ONLINE_DT) / sine : 0);
 
             if (!p.active || !sequential || p.generation !== next.generation) {
-                // Do not materialize a stale opponent deep inside our own car.
-                // Normal shallow physical contact remains enabled.
-                const overlap = this.localCollider?.contactShape(p.collider.shape, vec(prev.p), rot(prev.q), 0);
+                // Rebase the opponent, NOT the driver's body. Resolve an
+                // overlapping historical forecast by separating its hull
+                // along the contact normal before enabling the body.
+                const placement = vec(prev.p);
+                const rotation = rot(prev.q);
+                let overlap = this.localCollider?.contactShape(p.collider.shape, placement, rotation, 0);
+                for (let attempt = 0; attempt < 8 && overlap && overlap.distance < -0.03; attempt++) {
+                    // Prefer horizontal separation; the shallowest normal of
+                    // two coincident chassis may point through the roof.
+                    this.error.set(overlap.normal1.x, 0, overlap.normal1.z);
+                    if (this.error.lengthSq() < 0.1) {
+                        this.error.set(placement.x - position.x, 0, placement.z - position.z);
+                        if (this.error.lengthSq() < 0.001) this.error.set(1, 0, 0);
+                    }
+                    this.error.normalize().multiplyScalar(Math.max(0.3, -overlap.distance + 0.03));
+                    placement.x += this.error.x;
+                    placement.z += this.error.z;
+                    overlap = this.localCollider.contactShape(p.collider.shape, placement, rotation, 0);
+                }
                 if (overlap && overlap.distance < -0.15) {
                     if (p.active) p.body.setEnabled(false);
                     p.active = false;
+                    p.unavailable = true;
                     p.previous = p.current = null;
                     continue;
                 }
-                p.body.setTranslation(vec(prev.p), true);
+                p.body.setTranslation(placement, true);
                 p.body.setRotation(rot(prev.q), true);
                 p.body.setLinvel(this.targetVelocity, true);
                 p.body.setAngvel(this.angular, true);
@@ -111,6 +132,7 @@ export class PeerContacts {
                 moved = true;
             }
             p.active = true;
+            p.unavailable = false;
             p.previous = physicalPose(p, prev);
             const close = distance(position, p.previous.p) < CONTACT_RANGE;
             // A finite-mass body keeps its impact velocity instead of being
@@ -147,8 +169,23 @@ export class PeerContacts {
     // smoothing a rollback. It fades out towards the distant buffered cars.
     visual(id, alpha, localPosition, buffered, correction = null, rotation = null) {
         const p = this.peers.get(id);
-        if (!p?.active || !p.previous || !p.current) return buffered;
-        const d = distance(localPosition, p.current.p);
+        if (!p?.active || !p.previous || !p.current) {
+            // Never draw a nearby solid-looking car whose proxy is missing.
+            if (p?.unavailable) return null;
+            if (p && distance(localPosition, buffered.p) < ACTIVE_RANGE && p.target) {
+                // When a distant fast-moving peer's delayed render pose falls
+                // near us, use its forecast rather than drawing a ghost hull.
+                const blend = 1 - THREE.MathUtils.smoothstep(distance(localPosition, buffered.p), CONTACT_RANGE, ACTIVE_RANGE);
+                return {
+                    ...buffered,
+                    p: this.presentation.fromArray(buffered.p).lerp(this.position.fromArray(p.target.p), blend).toArray(),
+                    q: this.qa.fromArray(buffered.q).slerp(this.qb.fromArray(p.target.q), blend).normalize().toArray(),
+                };
+            }
+            if (p && distance(localPosition, buffered.p) < CONTACT_RANGE) return null;
+            return buffered;
+        }
+        const d = Math.min(distance(localPosition, p.current.p), distance(localPosition, buffered.p));
         const f = THREE.MathUtils.smoothstep(d, CONTACT_RANGE, ACTIVE_RANGE);
         const { previous, current } = p;
         this.presentation.fromArray(previous.p).lerp(this.position.fromArray(current.p), alpha);

@@ -679,6 +679,8 @@ export function createDrivingSystem({
     let accumulator = 0;
     let dynamics = null;
     let networkPrediction = null;
+    let networkInputTimer = null;
+    let networkPaused = false;
     const renderCorrection = new THREE.Vector3();
     const rotationCorrection = new THREE.Quaternion();
     const correctionQuat = new THREE.Quaternion();
@@ -1697,7 +1699,7 @@ export function createDrivingSystem({
         peerContacts = null;
         peerSampler = null;
         startGeneration++;
-        networkPrediction = null;
+        setNetworkPrediction(null);
         renderCorrection.set(0, 0, 0);
         rotationCorrection.identity();
         presentationAt = null;
@@ -1844,6 +1846,23 @@ export function createDrivingSystem({
             headlights: !!effects?.headlightsEnabled,
         };
     }
+    function networkControls() {
+        if (!active || networkPaused || document.hidden || inspectionMode ||
+            document.body.classList.contains("vx-menu-open")) return { headlights: !!effects?.headlightsEnabled };
+        return readControls();
+    }
+    function setNetworkPrediction(prediction) {
+        if (networkInputTimer !== null) clearInterval(networkInputTimer);
+        networkInputTimer = null;
+        networkPrediction = prediction;
+        networkPaused = false;
+        if (prediction) {
+            prediction.pump(networkControls());
+            networkInputTimer = setInterval(() => {
+                if (networkPrediction === prediction) prediction.pump(networkControls());
+            }, 16);
+        }
+    }
     function physicsStep(input = readControls(), locked = !!race?.locked, replay = false) {
         capturePreviousPhysicsState();
         const force = dynamics.beforeStep(input, locked);
@@ -1880,6 +1899,7 @@ export function createDrivingSystem({
 
     function update(dt, paused = false) {
         if (!active || !vehicle || !body) return;
+        networkPaused = paused;
         document.documentElement.classList.toggle("vx-driving-touch-active", canUseTouch());
         if (!canUseTouch() && vxFingers.size) vxReleaseAllFingers();
         vxApplyFingers();
@@ -1911,8 +1931,7 @@ export function createDrivingSystem({
             // frame's reconciliation must be preserved on its first render.
             renderCorrection.multiplyScalar(decay);
             rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
-            networkPrediction.advance(paused
-                ? { headlights: !!effects?.headlightsEnabled } : readControls());
+            networkPrediction.advance(networkControls());
             accumulator = 0;
         } else if (!race?.online) {
             accumulator = Math.min(accumulator + dt, step * 8);
@@ -2038,9 +2057,7 @@ export function createDrivingSystem({
         stop,
         update,
 
-        setNetworkPrediction(prediction) {
-            networkPrediction = prediction;
-        },
+        setNetworkPrediction,
         configureNetworkPeers(sampler) {
             peerContacts?.clear();
             peerContacts = new PeerContacts(physics, audioCollider);
