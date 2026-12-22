@@ -42,7 +42,7 @@ const cars = new Map(drivers.map(p => [p.car, {...fixture, config:{id:p.car}}]))
 const verified = process.argv.includes("--real") ? await verifyPreparedManifest() : null;
 const load = async (map) => map === "flat" ? {...flat(), cars} : loadRaceAssets(map, drivers, undefined, verified);
 
-async function independent(map, rtt, stalled = false) {
+async function independent(map, rtt, stalled = 0) {
     const server = await load(map), local = await load(map);
     const auth = new AuthoritativeRace({...server, players:drivers, laps:5});
     const opponent = auth.drivers.get("remote");
@@ -112,7 +112,7 @@ async function independent(map, rtt, stalled = false) {
             if (now+0.01<nextFrame) continue;
             // Simulate 10-20 FPS bursts as well as normal rendering. Keep the
             // server advancing at its fixed rate; no artificial clock slowdown.
-            nextFrame+=stalled && now>5500 && now<8500 ? 100 : 1000/60;
+            nextFrame+=stalled && now>5500 && now<8500 ? stalled : 1000/60;
             const elapsed=now-GREEN_TICK*TICK_MS;
             // Gentle steering pulses; different than the opponent's control pattern.
             const left=elapsed>=1500 && elapsed<1800 || elapsed>=4500 && elapsed<4800;
@@ -128,15 +128,18 @@ async function independent(map, rtt, stalled = false) {
         const p95=errors[Math.floor(errors.length*.95)] ?? 0;
         assert.ok(inputDelay.length===1 && inputDelay[0]<=40, "local steering must respond within two/three frames: "+JSON.stringify(inputDelay));
         assert.ok(delivered>200 && sent>400, "real inputs/snapshots flowed");
-        assert.ok(p95<1.5, "same-tick Rapier position error p95: "+p95);
+        const positionBudget = map === "chamonix" ? 0.85 : map === "pacific-rush" ? 0.60 : 1.0;
+        assert.ok(p95<positionBudget, "same-tick Rapier position error p95: "+p95);
         assert.ok(prediction.hardResyncs<=10, "excessive hard resyncs: "+prediction.hardResyncs);
-        assert.ok(prediction.corrections < delivered * 0.45, "reconciliation storm: "+prediction.corrections+"/"+delivered);
+        const correctionBudget = map === "chamonix" ? 249 : map === "pacific-rush" ? 164 : delivered * .45;
+        assert.ok(prediction.corrections < correctionBudget, "reconciliation storm: "+prediction.corrections+"/"+delivered);
         console.log("GAMEPLAY PREDICTION PASS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
     } finally { queue.free(); auth.dispose(); local.physics.world.free(); }
 }
 await independent("flat",80);
 await independent("flat",160);
-await independent("flat",160,true);
+await independent("flat",160,100);
+await independent("flat",160,250);
 if (verified) {
     await independent("chamonix",120);
     await independent("pacific-rush",120);

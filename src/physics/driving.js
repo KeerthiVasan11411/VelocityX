@@ -1903,6 +1903,14 @@ export function createDrivingSystem({
         }
 
         if (networkPrediction) {
+            const now = performance.now();
+            const presentationDt = presentationAt === null ? dt : Math.min(0.067, (now - presentationAt) / 1000);
+            presentationAt = now;
+            const decay = Math.exp(-presentationDt * 10);
+            // Decay the OLD debt before rollback. A correction added by this
+            // frame's reconciliation must be preserved on its first render.
+            renderCorrection.multiplyScalar(decay);
+            rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
             networkPrediction.advance(paused
                 ? { headlights: !!effects?.headlightsEnabled } : readControls());
             accumulator = 0;
@@ -1927,15 +1935,9 @@ export function createDrivingSystem({
         );
 
         if (networkPrediction) {
-            const now = performance.now();
-            const presentationDt = presentationAt === null ? dt : Math.min(0.25, (now - presentationAt) / 1000);
-            presentationAt = now;
-            const decay = Math.exp(-presentationDt * 10);
             networkVisualPosition.copy(vehicle.root.position);
-            renderCorrection.multiplyScalar(decay);
             // Nearby peers receive this same transform, keeping the displayed
             // hull separation while corrections fade instead of snapping.
-            rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
             vehicle.root.position.add(renderCorrection);
             vehicle.root.quaternion.premultiply(rotationCorrection).normalize();
         }
@@ -2084,7 +2086,7 @@ export function createDrivingSystem({
                         chase.ready = headReady = false;
                         return;
                     }
-                    renderCorrection.add(delta).clampLength(0, 2.5);
+                    renderCorrection.add(delta).clampLength(0, 4);
                     rotationCorrection.multiply(new THREE.Quaternion().fromArray(before.q)
                         .multiply(new THREE.Quaternion().fromArray(after.q).invert())).normalize();
                     const angle = rotationCorrection.angleTo(correctionQuat.identity());
