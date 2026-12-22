@@ -1,0 +1,50 @@
+name: V11 high RTT qualification
+on:
+  push:
+    branches: [race-high-rtt-v11-20261222]
+permissions:
+  contents: read
+jobs:
+  production-physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
+      - run: node tools/gameplayPrediction.test.js --real
+  browser-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:browser-race
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+  constrained-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          docker run --rm --cpus=.1 --memory=512m --memory-swap=512m -v "$PWD:/app" -w /app -e VX_TEST_COUNTS=2 -e VX_TEST_ROUNDS=2 -e VX_TEST_SECONDS=5 -e VX_TEST_SUSTAINED_SECONDS=15 node:24-bookworm node tools/raceEndurance.js
