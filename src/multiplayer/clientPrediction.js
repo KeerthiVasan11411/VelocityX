@@ -4,7 +4,7 @@ import { stateError } from "../physics/networkState.js";
 const HISTORY_LIMIT = 120;
 const MAX_REPLAY = 45;
 const MAX_ADVANCE = 24;
-const CORRECTION_INTERVAL = 80;
+const CORRECTION_INTERVAL = 67;
 
 // Input prediction is local and immediate; server commands are stamped for a
 // near-future tick. Acknowledged tick snapshots provide bounded rollback/replay.
@@ -64,9 +64,9 @@ export class ClientPrediction {
         // Reconcile meaningful pose/velocity errors, and rate-limit soft
         // rollback so we don't repeatedly restart the solver on road seams.
         const hard = generationChanged || !predicted || !canReplay ||
-            error.position > 0.45 || error.velocity > 2.5 || error.angle > 0.20;
-        const soft = error && (error.position > 0.18 || error.velocity > 0.8 ||
-            error.angle > 0.06 || error.steering > 0.05 || error.driftChanged);
+            error.position > 0.30 || error.velocity > 1.8 || error.angle > 0.16;
+        const soft = error && (error.position > 0.15 || error.velocity > 0.65 ||
+            error.angle > 0.05 || error.steering > 0.04 || error.driftChanged);
         const now = this.clock();
         if (hard || (soft && now - this.lastCorrectionAt >= CORRECTION_INTERVAL)) {
             this.adapter.restore(packet.own, packet.tick);

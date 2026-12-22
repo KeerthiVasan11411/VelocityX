@@ -128,12 +128,13 @@ async function independent(map, rtt, stalled = 0) {
         const p95=errors[Math.floor(errors.length*.95)] ?? 0;
         assert.ok(inputDelay.length===1 && inputDelay[0]<=40, "local steering must respond within two/three frames: "+JSON.stringify(inputDelay));
         assert.ok(delivered>200 && sent>400, "real inputs/snapshots flowed");
+        console.log("GAMEPLAY PREDICTION METRICS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
         const positionBudget = map === "chamonix" ? 0.85 : map === "pacific-rush" ? 0.60 : 1.0;
         assert.ok(p95<positionBudget, "same-tick Rapier position error p95: "+p95);
         assert.ok(prediction.hardResyncs<=10, "excessive hard resyncs: "+prediction.hardResyncs);
         const correctionBudget = map === "chamonix" ? 249 : map === "pacific-rush" ? 164 : delivered * .45;
         assert.ok(prediction.corrections < correctionBudget, "reconciliation storm: "+prediction.corrections+"/"+delivered);
-        console.log("GAMEPLAY PREDICTION PASS", JSON.stringify({map,rtt,stalled,inputResponseMs:inputDelay[0],positionP95M:+p95.toFixed(3),corrections:prediction.corrections,hardResyncs:prediction.hardResyncs,maxVisualCorrectionM:+prediction.maxVisualCorrection.toFixed(3),delivered}));
+        console.log("GAMEPLAY PREDICTION PASS", map, rtt, stalled);
     } finally { queue.free(); auth.dispose(); local.physics.world.free(); }
 }
 await independent("flat",80);
@@ -205,3 +206,90 @@ assert.ok(sampleContactPose(peer,100,325)?.p[0]>.9,"historical contact pose surv
 assert.ok(sampleContactPose(peer,420,325)?.p[0]>3,"near contact forecast advances beyond last packet");
 assert.equal(sampleContactPose(peer,700,900),null,"stale pose cannot block a driver");
 console.log("PEER CONTACT PASS",JSON.stringify({maxForwardTravelM:+farthest.toFixed(3),peerZ:8,minimumGapM:+minGap.toFixed(3),peerMomentumTravelM:+maxPeerTravel.toFixed(3),staleColliderDisabled:true}));
+
+// Moving rear-end contact with two real authoritative bodies, a separate
+// predicting client, delayed inputs/snapshots and slight loss/jitter.
+async function movingContact() {
+    const server=await load("flat"), local=await load("flat");
+    const auth=new AuthoritativeRace({...server,players:drivers,laps:5});
+    for(let tick=1;tick<=GREEN_TICK;tick++) auth.step(tick);
+    const localDriver=auth.drivers.get("local"), remoteDriver=auth.drivers.get("remote");
+    for(const [d,z,speed] of [[localDriver,0,20],[remoteDriver,9,8]]) {
+        d.body.setTranslation({x:0,y:36,z},true);
+        d.body.setRotation({x:0,y:0,z:0,w:1},true);
+        d.body.setLinvel({x:0,y:0,z:speed},true);
+        d.body.setAngvel({x:0,y:0,z:0},true);
+    }
+    server.physics.world.propagateModifiedBodyPositionsToColliders();
+    const chassis=createVehicleChassis(local.physics,local.cars.get("sport-sedan"));
+    const contacts=new PeerContacts(local.physics,chassis.collider);
+    contacts.add("remote",local.cars.get("executive-sedan"));
+    let generation=0,now=0,serverTick=GREEN_TICK,hit=false,deepest=0,maxError=0,snapshotNumber=0;
+    const epoch=-GREEN_TICK*TICK_MS, peer={buffer:[],delay:30,jitter:0,lastSeq:-1}, messages=[];
+    const adapter={
+        capture:()=>captureBody(chassis,generation),
+        restore:state=>{
+            generation=state.generation;
+            restoreBody({...chassis,world:local.physics.world},state);
+            contacts.rebase();
+        },
+        step:(input,locked,replay,tick)=>{
+            contacts.step(tick,chassis.body.translation(),(_,t)=>sampleContactPose(peer,epoch+t*TICK_MS,now));
+            chassis.dynamics.beforeStep(input,locked);
+            local.physics.world.step();
+            chassis.dynamics.afterStep(locked);
+            contacts.afterStep();
+            const proxy=contacts.peers.get("remote");
+            if(proxy.active){
+                const contact=chassis.collider.contactShape(proxy.collider.shape,proxy.body.translation(),proxy.body.rotation(),0);
+                if(contact) deepest=Math.max(deepest,-contact.distance);
+            }
+        },
+        progress:()=>{},correctVisual:()=>{},
+    };
+    try {
+        adapter.restore(captureBody(localDriver,0));
+        const client=new ClientPrediction({epoch,clock:()=>now,rtt:()=>120,
+            send:packet=>messages.push({due:now+60,commands:decodeInputs(packet)}),adapter});
+        client.tick=GREEN_TICK;
+        client.confirmed=GREEN_TICK;
+        client.history=new Map([[GREEN_TICK,{mask:0,state:adapter.capture()}]]);
+        const initial=auth.snapshot(epoch).drivers.find(d=>d.id==="remote").pose;
+        receiveSnapshot(peer,initial,now,initial.captured);
+        for(let frame=1;frame<=240;frame++){
+            now=frame*TICK_MS;
+            for(let i=messages.length-1;i>=0;i--){
+                const msg=messages[i];
+                if(msg.due>now) continue;
+                messages.splice(i,1);
+                if(msg.commands) auth.accept("local",msg.commands);
+                else {
+                    client.receive(msg.own);
+                    receiveSnapshot(peer,msg.remote,now,msg.remote.captured);
+                }
+            }
+            serverTick++;
+            auth.accept("remote",[{tick:serverTick,mask:0}]);
+            auth.step(serverTick);
+            if(localDriver.impact) hit=true;
+            if(serverTick%2===0 && ++snapshotNumber%11!==0){
+                const snapshot=auth.snapshot(epoch);
+                const own=snapshot.drivers.find(d=>d.id==="local"), remote=snapshot.drivers.find(d=>d.id==="remote");
+                messages.push({due:now+60+(snapshotNumber%5-2)*3,
+                    own:{tick:serverTick,own:own.state,progress:own.progress,impact:own.impact},remote:remote.pose});
+            }
+            client.advance({accelerate:frame<180,brake:frame>=180});
+            if(client.lastError) maxError=Math.max(maxError,client.lastError.position);
+        }
+        assert.ok(hit,"server must register a physical moving-car impact");
+        assert.ok(deepest<0.20,"excessive predicted hull penetration: "+deepest);
+        assert.ok(maxError<0.45,"same-tick collision divergence: "+maxError);
+        assert.ok(client.hardResyncs===0,"unexpected hard reset during moving contact");
+        console.log("MOVING CONTACT PASS", JSON.stringify({serverImpact:hit,
+            maxPenetrationM:+deepest.toFixed(3),maxSameTickErrorM:+maxError.toFixed(3),
+            corrections:client.corrections,hardResyncs:client.hardResyncs,maxCorrectionM:+client.maxVisualCorrection.toFixed(3)}));
+    } finally {
+        contacts.clear();auth.dispose();local.physics.world.free();
+    }
+}
+await movingContact();
