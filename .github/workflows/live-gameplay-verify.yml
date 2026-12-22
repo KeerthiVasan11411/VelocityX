@@ -1,0 +1,26 @@
+name: Verify live gameplay deployment
+on:
+  push:
+    branches: [gameplay-live-20261222]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Confirm exact Render deployment and start races on both maps
+        run: node tools/raceEndurance.js
+        env:
+          VX_TEST_URL: https://velocityx-0s3h.onrender.com
+          VX_EXPECTED_DEPLOY: 0e986a05b4e41c69aba3c19fe5f3c619e08790ca
+          VX_TEST_ROUNDS: "2"
+          VX_TEST_COUNTS: "2"
+          VX_TEST_SECONDS: "5"
+          VX_TEST_SUSTAINED_SECONDS: "15"
