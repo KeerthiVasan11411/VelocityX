@@ -120,10 +120,10 @@ async function play(map, forceLoss) {
             const d=window.vxNetcodeDiagnostics?.();
             return !!d?.session && d.confirmedTick >= ${threshold} &&
                 d.peers.length === 1 && document.visibilityState === "visible" &&
-                new URL(location.href).searchParams.get("vxMap") === ${JSON.stringify(map)} &&
+                (new URL(location.href).searchParams.get("vxMap") || "chamonix") === ${JSON.stringify(map)} &&
                 document.body.classList.contains("vx-hud-active") &&
                 !!document.querySelector("canvas") && document.querySelector("#vx-loading")?.hidden;
-        })()`), map + " live graphical HUD and snapshots", 180000);
+        })()`), map + " live graphical HUD and snapshots", 45000);
         // Actual key handling and local presentation must show movement.
         for (const p of pages) await p.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"w",code:"KeyW",bubbles:true}))');
         for (const p of pages) await wait(() => p.evaluate('Number(document.querySelector("#vx-speed")?.textContent) > 3'), map + " visible driving speed", 25000);

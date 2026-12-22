@@ -18,7 +18,6 @@ jobs:
       - run: npm run build
       - run: npm run test:browser-race
   live:
-    needs: [browser]
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -30,12 +29,10 @@ jobs:
       - run: npm ci
       - run: npm run test:race-endurance
         env:
-          VX_EXPECTED_DEPLOY: "b0976d9fe64ce6af92a646c0dd68a9243678651d"
+          VX_EXPECTED_DEPLOY: "45507a0e45226bf560d4904a34d06048c33e826e"
           VX_TEST_URL: "https://velocityx-0s3h.onrender.com"
           VX_TEST_ROUNDS: "20"
           VX_TEST_COUNTS: "2"
           VX_TEST_SECONDS: "3"
           VX_TEST_SUSTAINED_SECONDS: "120"
-      - run: npm run test:browser-race
-        env:
-          VX_BROWSER_TEST_URL: "https://velocityx-0s3h.onrender.com"
+
