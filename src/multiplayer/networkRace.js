@@ -685,7 +685,7 @@ body.vx-menu-open #vx-live-standings {
                     if (err || !Number.isFinite(server)) return;
                     latestRtt = rtt;
                     lastRttAt = performance.now();
-                    ping = ping === null ? rtt : ping + 0.15 * (rtt - ping);
+                    ping = ping === null ? rtt : ping + (rtt < ping ? 0.35 : 0.20) * (rtt - ping);
                     clockSamples.push({ rtt, offset: server - t0 - rtt / 2 });
                     if (clockSamples.length > 12) clockSamples.shift();
                     const best = clockSamples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));

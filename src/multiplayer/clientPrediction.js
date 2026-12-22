@@ -3,8 +3,8 @@ import { stateError } from "../physics/networkState.js";
 
 const HISTORY_LIMIT = 120;
 const MAX_REPLAY = 45;
-const MAX_ADVANCE = 12;
-const CORRECTION_INTERVAL = 100;
+const MAX_ADVANCE = 24;
+const CORRECTION_INTERVAL = 80;
 
 // Input prediction is local and immediate; server commands are stamped for a
 // near-future tick. Acknowledged tick snapshots provide bounded rollback/replay.
@@ -64,9 +64,9 @@ export class ClientPrediction {
         // Reconcile meaningful pose/velocity errors, and rate-limit soft
         // rollback so we don't repeatedly restart the solver on road seams.
         const hard = generationChanged || !predicted || !canReplay ||
-            error.position > 1.25 || error.velocity > 4 || error.angle > 0.35;
-        const soft = error && (error.position > 0.3 || error.velocity > 1.25 ||
-            error.angle > 0.095 || error.steering > 0.06 || error.driftChanged);
+            error.position > 0.45 || error.velocity > 2.5 || error.angle > 0.20;
+        const soft = error && (error.position > 0.18 || error.velocity > 0.8 ||
+            error.angle > 0.06 || error.steering > 0.05 || error.driftChanged);
         const now = this.clock();
         if (hard || (soft && now - this.lastCorrectionAt >= CORRECTION_INTERVAL)) {
             this.adapter.restore(packet.own, packet.tick);
@@ -126,10 +126,11 @@ export class ClientPrediction {
         const end = Math.min(target, this.tick + MAX_ADVANCE);
         while (this.tick < end) {
             this.tick++;
-            // Past ticks during a long frame use the previously observed key
-            // state, not a newly pressed key retroactively. Apply the newest
-            // control on the last step immediately.
-            const command = end - this.tick >= 1 && frameGap > TICK_MS * 2 ? this.lastMask : mask;
+            // Only elapsed server ticks use the previously observed keys.
+            // All forward prediction ticks use the newest input, especially
+            // after a slow frame; don't waste the entire lead on stale keys.
+            const command = this.tick <= serverTick && this.tick < end &&
+                frameGap > TICK_MS * 2 ? this.lastMask : mask;
             this.adapter.step(unpackControls(command), this.tick <= GREEN_TICK, false, this.tick);
             this.history.set(this.tick, { mask: command, state: this.adapter.capture() });
         }
