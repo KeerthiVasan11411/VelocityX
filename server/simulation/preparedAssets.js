@@ -1,5 +1,4 @@
-import { readFile, writeFile, mkdir, rename, stat } from "node:fs/promises";
-import { createReadStream } from "node:fs";
+import { readFile, writeFile, mkdir, rename, stat, open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -17,8 +16,18 @@ const cacheDir = (root) => join(root, "dist", "vx-server-assets");
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function hashFile(file) {
     const hash = createHash("sha256");
-    for await (const chunk of createReadStream(file)) hash.update(chunk);
-    return hash.digest("hex");
+    const handle = await open(file, "r");
+    // Each manifest verification streams hundreds of MiB of GLBs. Reuse a
+    // single bounded buffer instead of allocating a new Buffer per chunk.
+    const chunk = Buffer.allocUnsafe(256 * 1024);
+    try {
+        for (;;) {
+            const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+            if (!bytesRead) break;
+            hash.update(chunk.subarray(0, bytesRead));
+        }
+        return hash.digest("hex");
+    } finally { await handle.close(); }
 }
 
 export const MAP_FILES = Object.freeze({
