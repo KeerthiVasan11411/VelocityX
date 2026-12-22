@@ -26,18 +26,24 @@ await new Promise((resolve) => res.close(resolve));
 const url = process.env.VX_BROWSER_TEST_URL || "http://127.0.0.1:" + port;
 const server = process.env.VX_BROWSER_TEST_URL ? null :
     spawn(process.execPath, ["server/index.js"], { env: { ...process.env, NODE_ENV: "production", PORT: String(port) }, stdio: "inherit" });
-const profile = mkdtempSync(join(tmpdir(), "vx-race-browser-"));
-const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage",
-    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
-    "--window-size=800,500", "--remote-debugging-port=0", "--no-first-run",
-    "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
-const active = join(profile, "DevToolsActivePort");
-const browserPort = await wait(() => existsSync(active) && readFileSync(active, "utf8").split("\n")[0], "Chrome CDP");
-const cdp = "http://127.0.0.1:" + browserPort;
+const browsers = new Set();
 
-async function createPage(map) {
-    const page = await (await fetch(cdp + "/json/new?about:blank", { method: "PUT" })).json();
+async function createPage() {
+    // Two independent headless browsers, each with one foreground page.
+    // A second tab in one headless window is hidden, suspending requestAnimationFrame
+    // even with background timer throttling disabled.
+    const profile = mkdtempSync(join(tmpdir(), "vx-race-browser-"));
+    const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage",
+        "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+        "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+        "--window-size=480,320", "--remote-debugging-port=0", "--no-first-run",
+        "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
+    const handle = { browser, profile };
+    browsers.add(handle);
+    const active = join(profile, "DevToolsActivePort");
+    const browserPort = await wait(() => existsSync(active) && readFileSync(active, "utf8").split("\n")[0], "Chrome CDP");
+    const cdp = "http://127.0.0.1:" + browserPort;
+    const page = await wait(async () => (await (await fetch(cdp + "/json/list")).json()).find((p) => p.type === "page"), "foreground tab");
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => { ws.addEventListener("open", resolve, { once: true }); ws.addEventListener("error", reject, { once: true }); });
     const pending = new Map(), errors = [];
@@ -66,24 +72,36 @@ async function createPage(map) {
     }
     await cmd("Page.enable");
     await cmd("Runtime.enable");
+    await cmd("Page.bringToFront");
+    await cmd("Emulation.setDeviceMetricsOverride", { width: 480, height: 320, deviceScaleFactor: 1, mobile: false });
     await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `try {
-      localStorage.setItem("vx-hud-settings", JSON.stringify({quality:"Low",motionBlurQuality:"Off"}));
+      localStorage.setItem("vx-hud-settings", JSON.stringify({quality:"Low",motionBlurQuality:"Off",fpsLimit:30}));
     } catch {}` });
-    await cmd("Page.navigate", { url: url + "/?vxMap=" + map });
+    await cmd("Page.navigate", { url: url + "/?vxMap=chamonix" });
     return {
         evaluate, errors, cmd,
         click: (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`),
         fill: (selector, value) => evaluate(`document.querySelector(${JSON.stringify(selector)}).value = ${JSON.stringify(value)}`),
-        close: async () => { ws.close(); await fetch(cdp + "/json/close/" + page.id).catch(() => {}); },
+        close: async () => { ws.close(); await closeBrowser(handle); },
     };
+}
+async function closeBrowser(handle) {
+    if (!browsers.delete(handle)) return;
+    handle.browser.kill();
+    await sleep(300);
+    rmSync(handle.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 const selected = (id) => `(() => {const e=document.querySelector(${JSON.stringify(id)});return !!e && !e.disabled && !e.hidden})()`;
 async function play(map, forceLoss) {
-    const [a, b] = await Promise.all([createPage(map), createPage(map)]);
+    const [a, b] = await Promise.all([createPage(), createPage()]);
     const pages = [a, b];
     try {
         for (const [i, p] of pages.entries()) {
             await wait(() => p.evaluate(selected("#vx-multi-tab")), map + " garage");
+            if (map === "pacific-rush") {
+                await p.click("#vx-map-button");
+                await p.click('[data-map="pacific-rush"]');
+            }
             await p.click("#vx-multi-tab");
             await wait(() => p.evaluate(selected("#vx-create")), map + " server connection and selected car");
             await p.fill("#vx-callsign", "Browser " + (i + 1));
@@ -101,7 +119,9 @@ async function play(map, forceLoss) {
         for (const p of pages) await wait(() => p.evaluate(`(() => {
             const d=window.vxNetcodeDiagnostics?.();
             return !!d?.session && d.confirmedTick >= ${threshold} &&
-                d.peers.length === 1 && document.body.classList.contains("vx-hud-active") &&
+                d.peers.length === 1 && document.visibilityState === "visible" &&
+                new URL(location.href).searchParams.get("vxMap") === ${JSON.stringify(map)} &&
+                document.body.classList.contains("vx-hud-active") &&
                 !!document.querySelector("canvas") && document.querySelector("#vx-loading")?.hidden;
         })()`), map + " live graphical HUD and snapshots", 180000);
         // Actual key handling and local presentation must show movement.
@@ -124,7 +144,7 @@ async function play(map, forceLoss) {
         for (const p of pages) {
             console.error("BROWSER FAILURE", map, JSON.stringify({
                 errors: p.errors.slice(-12),
-                state: await p.evaluate('({message:document.querySelector("#vx-message")?.textContent, loader:document.querySelector("[data-loading-text]")?.textContent, diagnostics:window.vxNetcodeDiagnostics?.()})').catch(() => null),
+                state: await p.evaluate('({message:document.querySelector("#vx-message")?.textContent, loader:document.querySelector("[data-loading-text]")?.textContent, visibility:document.visibilityState, active:document.body.classList.contains("vx-hud-active"), hidden:document.querySelector("#vx-loading")?.hidden, map:location.href, diagnostics:window.vxNetcodeDiagnostics?.()})').catch(() => null),
             }));
         }
         throw error;
@@ -136,7 +156,5 @@ try {
     await wait(async () => (await (await fetch(url + "/health")).json()).simulation?.active === 0, "released first browser race");
     await play("pacific-rush", true);
 } finally {
-    server?.kill(); browser.kill();
-    await sleep(300);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    server?.kill(); await Promise.all([...browsers].map(closeBrowser));
 }

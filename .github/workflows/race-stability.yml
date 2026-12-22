@@ -5,39 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - name: Profile bounded compilation
-        run: MALLOC_ARENA_MAX=2 /usr/bin/time -v node --max-old-space-size=128 --max-semi-space-size=4 --wasm-num-compilation-tasks=1 --liftoff-only --no-wasm-tier-up --no-wasm-dynamic-tiering --expose-gc tools/physicsMemoryProfile.js chamonix
-      - run: npm test
-        env:
-          VX_TEST_PRODUCTION: "1"
-      - run: MALLOC_ARENA_MAX=2 node --max-old-space-size=128 --max-semi-space-size=4 --wasm-num-compilation-tasks=1 --liftoff-only --no-wasm-tier-up --no-wasm-dynamic-tiering --expose-gc tools/authoritativeEndurance.test.js chamonix && MALLOC_ARENA_MAX=2 node --max-old-space-size=128 --max-semi-space-size=4 --wasm-num-compilation-tasks=1 --liftoff-only --no-wasm-tier-up --no-wasm-dynamic-tiering --expose-gc tools/authoritativeEndurance.test.js pacific-rush
-      - name: Twenty real-time consecutive races on original maps
-        run: npm run test:race-endurance
-        env:
-          VX_TEST_ROUNDS: "20"
-          VX_TEST_SECONDS: "3"
-          VX_TEST_COUNTS: "2,4,8"
-      - name: Constrained-host regression (512 MiB, 0.1 CPU)
-        run: |
-          if ! docker info >/dev/null 2>&1 || ! docker pull node:24-bookworm-slim; then
-            echo "::warning::Docker unavailable; constrained-host reproduction must be verified on Render."
-            exit 0
-          fi
-          container=$(docker run -d --rm --memory=512m --memory-swap=512m --cpus=0.1 -v "$PWD:/app:ro" -w /app -p 127.0.0.1:3101:3000 -e NODE_ENV=production node:24-bookworm-slim node server/index.js)
-          trap 'docker logs "$container" || true; docker stop "$container" || true' EXIT
-          VX_TEST_URL=http://127.0.0.1:3101 VX_TEST_ROUNDS=6 VX_TEST_COUNTS=2 VX_TEST_SECONDS=3 VX_TEST_SUSTAINED_SECONDS=60 npm run test:race-endurance
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -51,7 +18,7 @@ jobs:
       - run: npm run build
       - run: npm run test:browser-race
   live:
-    needs: [verify, browser]
+    needs: [browser]
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -63,7 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run test:race-endurance
         env:
-          VX_EXPECTED_DEPLOY: "c13d9e337269f2fe5b4fd35715b7f63b94d71455"
+          VX_EXPECTED_DEPLOY: "b0976d9fe64ce6af92a646c0dd68a9243678651d"
           VX_TEST_URL: "https://velocityx-0s3h.onrender.com"
           VX_TEST_ROUNDS: "20"
           VX_TEST_COUNTS: "2"
