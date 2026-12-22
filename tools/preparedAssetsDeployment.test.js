@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { serialize } from "node:v8";
 import {
-    preparedSources, sourceSignature, writePreparedManifest, verifyPreparedManifest, loadRaceAssets,
+    PACK_SCHEMA, preparedSources, sourceSignature, writePreparedManifest, verifyPreparedManifest, loadRaceAssets,
 } from "../server/simulation/preparedAssets.js";
 
 const kinds = ["chamonix", "pacific-rush", "cars"];
@@ -29,7 +29,7 @@ try {
     for (const kind of kinds) {
         const signature = await sourceSignature(kind, { root: build });
         await write(join(packDir(build), kind + ".v8"), serialize({
-            schema: 2, kind, signature, data: { fixture: true },
+            schema: PACK_SCHEMA, kind, signature, data: { fixture: true },
         }));
     }
     await writePreparedManifest({ root: build });

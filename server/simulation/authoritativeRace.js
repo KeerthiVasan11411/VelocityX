@@ -193,7 +193,18 @@ export class AuthoritativeRace {
     }
 
     dispose() {
-        this.queue.free();
-        this.physics.world.free();
+        if (this.disposed) return;
+        this.disposed = true;
+        try {
+            for (const driver of this.drivers.values()) {
+                this.physics.world.removeVehicleController(driver.controller);
+                driver.inbox.pending.clear();
+            }
+        } finally {
+            this.drivers.clear();
+            this.colliders.clear();
+            this.queue.free();
+            this.physics.world.free();
+        }
     }
 }

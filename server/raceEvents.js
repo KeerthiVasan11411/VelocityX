@@ -1,4 +1,4 @@
-import { Worker } from "node:worker_threads";
+import { RaceProcess, RACE_RSS_LIMIT } from "./simulation/raceProcess.js";
 import { PROTOCOL, GREEN_TICK, TICK_MS, decodeInputs, monotonicEpoch } from "../src/multiplayer/authoritativeProtocol.js";
 import { encodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 
@@ -8,14 +8,24 @@ import { encodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 const MAX_ACTIVE_RACES = 1;
 const workers = new Set();
 const stopping = new Map();
+let lastRacePeakRss = 0;
+export function raceRuntimeMetrics() {
+    return {
+        active: workers.size,
+        rssMiB: Math.round(process.memoryUsage.rss() / 1048576),
+        combinedRssMiB: Math.round(Math.max(process.memoryUsage.rss(),
+            ...[...workers].map((worker) => worker.combinedRss())) / 1048576),
+        lastRacePeakMiB: Math.round(lastRacePeakRss / 1048576),
+    };
+}
 
 function stopWorker(a) {
     if (!a) return;
     clearTimeout(a.timer);
+    clearInterval(a.memoryMonitor);
     const worker = a.worker;
     if (worker && !stopping.has(worker)) {
-        const done = worker.terminate().catch((error) => console.error("Race worker termination:", error))
-            .finally(() => { stopping.delete(worker); workers.delete(worker); });
+        const done = worker.terminate().finally(() => stopping.delete(worker));
         stopping.set(worker, done);
     }
 }
@@ -75,9 +85,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             loaded: new Set(), ready: false, stage: "Preparing server track", inputBuckets: new Map(), departed: new Set(),
         };
         try {
-            a.worker = new Worker(new URL("./simulation/raceWorker.js", import.meta.url), {
-                workerData: { map: r.map, players, laps: r.laps, preparedAssets },
-            });
+            a.worker = new RaceProcess({ map: r.map, players, laps: r.laps, preparedAssets });
         } catch (error) {
             console.error("Race worker creation failed", error);
             return ack({ ok: false, error: "Unable to start race simulation." });
@@ -90,6 +98,15 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             abortRace(r, io, reason);
             broadcastRoom(r);
         };
+        // Defense in depth, not a substitute for reducing allocation size.
+        // Sample native RSS independently of the simulation heartbeat.
+        a.memoryMonitor = setInterval(() => {
+            const combined = a.worker.combinedRss();
+            if (combined > RACE_RSS_LIMIT) {
+                console.error("Race memory pressure:", { map: r.map, combinedRss: combined });
+                fail("Server memory limit reached. The race was stopped safely.");
+            }
+        }, 200);
         a.publishLoading = () => {
             if (r.race !== a || r.status !== "loading") return;
             io.to(r.code).emit("race:loading", {
@@ -132,7 +149,7 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                 return;
             }
             if (message.type === "ready") {
-                console.log("Race simulation ready:", { map: r.map, players: players.length, rss: process.memoryUsage.rss() });
+                console.log("Race simulation ready:", { map: r.map, players: players.length, rss: a.worker.combinedRss() });
                 a.ready = true;
                 a.stage = "Server ready";
                 a.publishLoading();
@@ -168,7 +185,13 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
             }
         });
         a.worker.on("error", (error) => { console.error(error); fail("Race worker failed."); });
-        a.worker.on("exit", () => { workers.delete(a.worker); fail("Race worker stopped."); });
+        a.worker.on("exit", (code, signal) => {
+            workers.delete(a.worker);
+            lastRacePeakRss = a.worker.peakCombinedRss;
+            console.log("Race simulation released:", { map: r.map, code, signal,
+                peakRss: lastRacePeakRss, lobbyRss: process.memoryUsage.rss() });
+            fail("Race simulation stopped. Please retry.");
+        });
         a.timer = setTimeout(() => fail(a.ready
             ? "Race loading timed out waiting for " + players.filter((p) => !a.loaded.has(p.id)).map((p) => p.callSign).join(", ") + "."
             : "Server track preparation timed out. Please retry."), 120000);

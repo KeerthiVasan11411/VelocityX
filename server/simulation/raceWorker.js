@@ -1,19 +1,40 @@
-import { parentPort, workerData } from "node:worker_threads";
 import { loadRaceAssets } from "./preparedAssets.js";
 import { AuthoritativeRace } from "./authoritativeRace.js";
 import { FixedTickClock, HOST_CLOCK_LIMITS } from "./fixedTickClock.js";
 import { monotonicEpoch, ONLINE_HZ } from "../../src/multiplayer/authoritativeProtocol.js";
 
-let race, timer, clock, epoch, finished = false;
-const post = (type, data = {}) => parentPort.postMessage({ type, ...data });
+let race, timer, clock, epoch, finished = false, initialized = false, closing = false;
+let snapshotBusy = false;
+const rss = () => process.memoryUsage.rss();
+function shutdown() {
+    if (closing) return;
+    closing = finished = true;
+    clearInterval(timer);
+    try { race?.dispose(); }
+    catch (error) { console.error("Race cleanup:", error.message); }
+    // OS exit releases all native allocations, including WASM reserved
+    // pages and any allocator caches that JS garbage collection cannot trim.
+    process.exit(0);
+}
+process.on("disconnect", shutdown);
+function post(type, data = {}) {
+    if (!process.connected || closing) return;
+    if (type === "snapshot" && snapshotBusy) return;
+    if (type === "snapshot") snapshotBusy = true;
+    try {
+        process.send({ type, ...data }, (error) => {
+            if (type === "snapshot") snapshotBusy = false;
+            if (error) shutdown();
+        });
+    } catch { shutdown(); }
+}
 function fail(error) {
     if (finished) return;
     finished = true;
     clearInterval(timer);
-    post("error", { message: error.message, tick: clock?.tick ?? 0, rss: process.memoryUsage.rss() });
+    post("error", { message: error.message, tick: clock?.tick ?? 0, rss: rss() });
 }
 function publishResult() {
-    if (!race) return;
     post("results", { rows: race.standings(), complete: race.complete });
     if (race.complete) {
         finished = true;
@@ -21,46 +42,63 @@ function publishResult() {
     }
 }
 
-try {
-    const assets = await loadRaceAssets(workerData.map, workerData.players, (stage) => post("loading", { stage }), workerData.preparedAssets);
-    post("loading", { stage: "Creating authoritative grid" });
-    race = new AuthoritativeRace({ ...assets, ...workerData });
-    post("ready");
-    parentPort.on("message", (message) => {
-        if (finished) return;
-        try {
-            if (message.type === "start" && !clock) {
-                epoch = message.epoch;
-                let snapshotDue = false, standingsDue = false;
-                clock = new FixedTickClock({
-                    ...HOST_CLOCK_LIMITS,
-                    now: monotonicEpoch,
-                    step: (tick) => {
-                        if (finished) return;
-                        const result = race.step(tick);
-                        snapshotDue ||= result.snapshot;
-                        standingsDue ||= tick % Math.max(1, Math.round(ONLINE_HZ / 5)) === 0;
-                        if (result.changed) publishResult();
-                    },
-                });
-                clock.last = epoch;
-                timer = setInterval(() => {
-                    if (monotonicEpoch() < epoch) return;
-                    try {
-                        snapshotDue = standingsDue = false;
-                        clock.advance();
-                        // Publish only the newest state after a catch-up batch.
-                        // Never flood the parent or socket with obsolete poses.
-                        if (!finished && snapshotDue) post("snapshot", race.snapshot(epoch));
-                        if (!finished && standingsDue) post("standings", { rows: race.standings() });
-                    } catch (error) { fail(error); }
-                }, 16);
-                post("snapshot", race.snapshot(epoch));
-            } else if (message.type === "inputs") race.accept(message.id, message.commands);
-            else if (message.type === "depart") {
-                race.depart(message.id);
-                publishResult();
-            }
-        } catch (error) { fail(error); }
-    });
-} catch (error) { fail(error); }
+async function initialize(data) {
+    const assets = await loadRaceAssets(data.map, data.players,
+        (stage) => post("loading", { stage, rss: rss() }), data.preparedAssets);
+    post("loading", { stage: "Creating authoritative grid", rss: rss() });
+    race = new AuthoritativeRace({ ...assets, ...data });
+    // Mesh input buffers have been copied into the native world. Collect
+    // temporary decode objects before countdown, never during physics ticks.
+    globalThis.gc?.();
+    post("ready", { rss: rss() });
+}
+
+process.on("message", (message) => {
+    if (message.type === "shutdown") return shutdown();
+    if (finished) return;
+    try {
+        if (message.type === "init" && !initialized) {
+            initialized = true;
+            void initialize(message.data).catch(fail);
+            return;
+        }
+        if (!race) return;
+        if (message.type === "start" && !clock) {
+            epoch = message.epoch;
+            let snapshotDue = false, standingsDue = false;
+            let reportAt = performance.now();
+            clock = new FixedTickClock({
+                ...HOST_CLOCK_LIMITS, now: monotonicEpoch,
+                step: (tick) => {
+                    if (finished) return;
+                    const result = race.step(tick);
+                    snapshotDue ||= result.snapshot;
+                    standingsDue ||= tick % Math.max(1, Math.round(ONLINE_HZ / 5)) === 0;
+                    if (result.changed) publishResult();
+                },
+            });
+            clock.last = epoch;
+            timer = setInterval(() => {
+                if (monotonicEpoch() < epoch) return;
+                try {
+                    snapshotDue = standingsDue = false;
+                    clock.advance();
+                    // The same simulation steps and snapshot timeline, but
+                    // no obsolete snapshots queued across a congested pipe.
+                    if (!finished && snapshotDue && !snapshotBusy) post("snapshot", race.snapshot(epoch));
+                    if (!finished && standingsDue) post("standings", { rows: race.standings() });
+                    if (!finished && performance.now() - reportAt >= 1000) {
+                        reportAt = performance.now();
+                        post("metrics", { rss: rss() });
+                    }
+                } catch (error) { fail(error); }
+            }, 16);
+            post("snapshot", race.snapshot(epoch));
+        } else if (message.type === "inputBatch") {
+            for (const input of message.inputs) race.accept(input.id, input.commands);
+        } else if (message.type === "depart") {
+            race.depart(message.id);
+            publishResult();
+        }
+    } catch (error) { fail(error); }
+});

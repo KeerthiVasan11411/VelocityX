@@ -745,9 +745,12 @@ export function installLobby() {
         message("You left the race.");
     });
 
-    window.addEventListener("vx:return-lobby", () => {
+    window.addEventListener("vx:return-lobby", (event) => {
+        const reason = event.detail?.reason;
         panel.hidden = false;
-        screen(room ? "multi" : "garage");
+        hideLoading();
+        screen(room || reason ? "multi" : "garage");
+        if (reason) message(reason);
         document.body.classList.remove("vx-free-active");
 
         window.dispatchEvent(new Event("vx:lobby-open"));

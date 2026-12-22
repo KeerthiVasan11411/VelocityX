@@ -1,7 +1,7 @@
 import { verifyPreparedManifest } from "./simulation/preparedAssets.js";
 import { PROTOCOL, ONLINE_HZ } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
-import { installRaceEvents, abortRace, departRace } from "./raceEvents.js";
+import { installRaceEvents, abortRace, departRace, raceRuntimeMetrics } from "./raceEvents.js";
 import express from "express";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
@@ -55,6 +55,7 @@ const io = new Server(httpServer, {
 
 const PORT = Number(process.env.PORT || 3000);
 const rooms = new Map();
+const bootId = crypto.randomUUID();
 
 function broadcastRoom(room) {
     io.to(room.code).emit("room:update", publicRoom(room));
@@ -98,6 +99,8 @@ app.get("/health", (req, res) => {
         connectedPlayers: io.engine.clientsCount,
         protocol: PROTOCOL,
         tickHz: ONLINE_HZ,
+        simulation: raceRuntimeMetrics(),
+        bootId,
         raceAssets: "prepared",
         deployment: process.env.RENDER_GIT_COMMIT ?? null,
     });

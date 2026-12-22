@@ -52,8 +52,9 @@ export async function loadMapPhysics(map) {
     const scene = new Scene();
     scene.add(root);
     if (map === "chamonix") installRoadSafety(scene);
-    const physics = await createPhysicsWorld(scene);
-    return { track, physics };
+    const meshes = [];
+    const physics = await createPhysicsWorld(scene, (mesh) => meshes.push(mesh));
+    return { track, physics, meshes };
 }
 
 export async function loadCarPhysics(players) {
