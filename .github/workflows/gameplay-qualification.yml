@@ -1,0 +1,54 @@
+name: Gameplay qualification
+on:
+  push:
+    branches: [race-gameplay-20261222]
+permissions:
+  contents: read
+jobs:
+  physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm run build
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
+      - run: node tools/gameplayPrediction.test.js --real
+      - run: npm run test:race-endurance
+        env:
+          VX_TEST_ROUNDS: "4"
+          VX_TEST_COUNTS: "2,8"
+          VX_TEST_SECONDS: "4"
+          VX_TEST_SUSTAINED_SECONDS: "20"
+  constrained:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Test two-driver races in a 0.1 CPU and 512 MiB container
+        run: |
+          docker run --rm --cpus=.1 --memory=512m --memory-swap=512m -v "$PWD:/app" -w /app -e VX_TEST_ROUNDS=2 -e VX_TEST_COUNTS=2 -e VX_TEST_SECONDS=5 -e VX_TEST_SUSTAINED_SECONDS=30 node:24-bookworm node tools/raceEndurance.js
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - run: npm run test:browser-race
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
