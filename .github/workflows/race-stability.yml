@@ -1,0 +1,69 @@
+name: VelocityX race stability qualification
+on:
+  push:
+    branches: [race-stability-20261222]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
+      - run: node tools/authoritativeEndurance.test.js chamonix && node tools/authoritativeEndurance.test.js pacific-rush
+      - name: Twenty real-time consecutive races on original maps
+        run: npm run test:race-endurance
+        env:
+          VX_TEST_ROUNDS: "20"
+          VX_TEST_SECONDS: "3"
+          VX_TEST_COUNTS: "2,4,8"
+      - name: Constrained-host regression (512 MiB, 0.1 CPU)
+        run: |
+          if ! docker info >/dev/null 2>&1 || ! docker pull node:24-bookworm-slim; then
+            echo "::warning::Docker unavailable; constrained-host reproduction must be verified on Render."
+            exit 0
+          fi
+          container=$(docker run -d --rm --memory=512m --memory-swap=512m --cpus=0.1 -v "$PWD:/app:ro" -w /app -p 127.0.0.1:3101:3000 -e NODE_ENV=production node:24-bookworm-slim node server/index.js)
+          trap 'docker logs "$container" || true; docker stop "$container" || true' EXIT
+          VX_TEST_URL=http://127.0.0.1:3101 VX_TEST_ROUNDS=6 VX_TEST_COUNTS=2 VX_TEST_SECONDS=3 VX_TEST_SUSTAINED_SECONDS=60 npm run test:race-endurance
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:browser-race
+  live:
+    needs: [verify, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:race-endurance
+        env:
+          VX_EXPECTED_DEPLOY: "d4019a9a96170de4d66cffac1c713e46243c35db"
+          VX_TEST_URL: "https://velocityx-0s3h.onrender.com"
+          VX_TEST_ROUNDS: "20"
+          VX_TEST_COUNTS: "2"
+          VX_TEST_SECONDS: "3"
+          VX_TEST_SUSTAINED_SECONDS: "120"
