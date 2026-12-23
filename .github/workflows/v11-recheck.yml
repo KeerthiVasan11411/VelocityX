@@ -1,0 +1,36 @@
+name: V11 production timestep and host qualification
+on:
+  push:
+    branches: [race-high-rtt-v11-recheck-20261223]
+permissions:
+  contents: read
+jobs:
+  real-map-high-rtt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: node tools/gameplayPrediction.test.js --real
+  constrained-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Render-like server resource limit, independent outside clients
+        run: |
+          docker run -d --name vx11-server --cpus=.1 --memory=512m --memory-swap=512m -p 127.0.0.1:32145:32145 -v "$PWD:/app" -w /app -e PORT=32145 -e NODE_ENV=production node:24-bookworm node server/index.js
+          trap 'docker logs vx11-server; docker rm -f vx11-server' EXIT
+          VX_TEST_URL=http://127.0.0.1:32145 VX_TEST_COUNTS=2 VX_TEST_ROUNDS=2 VX_TEST_SECONDS=5 VX_TEST_SUSTAINED_SECONDS=15 node tools/raceEndurance.js
