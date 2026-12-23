@@ -1,0 +1,37 @@
+name: Pacific Rush frame pacing qualification
+on:
+  push:
+    branches: [pacific-frame-pacing-20261223]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env:
+          VX_TEST_PRODUCTION: "1"
+      - run: node tools/gameplayPrediction.test.js --real
+  graphical-races:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:browser-race
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
