@@ -56,6 +56,10 @@ async function createPage() {
             if (data.error) reject(Error(data.error.message)); else resolve(data.result);
         } else if (data.method === "Runtime.exceptionThrown")
             errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
+        else if (data.method === "Runtime.consoleAPICalled" && data.params.type === "error") {
+            const message = data.params.args.map(a => a.value ?? a.description ?? "").join(" ");
+            if (/WebGLProgram|Shader Error|shader compilation|GL_INVALID_OPERATION/.test(message)) errors.push(message);
+        }
     });
     function cmd(method, params = {}) {
         return new Promise((resolve, reject) => {
@@ -109,6 +113,12 @@ async function play(map, forceLoss) {
         await a.click("#vx-create");
         const code = await wait(() => a.evaluate('document.querySelector("#vx-room-code")?.textContent?.trim()'), "room code");
         await b.fill("#vx-code", code); await b.click("#vx-join");
+        if (map === "pacific-rush") {
+            await wait(() => a.evaluate(selected("#vx-room-weather")), "room weather");
+            await a.click("#vx-room-weather");
+            await a.click('[data-weather="snow"]');
+            await wait(() => a.evaluate('document.querySelector("#vx-room-weather")?.textContent.includes("SNOW")'), "snow weather");
+        }
         for (const p of pages) {
             await wait(() => p.evaluate(selected("#vx-ready")), map + " real world loaded", 180000);
             await p.click("#vx-ready");
@@ -132,6 +142,20 @@ async function play(map, forceLoss) {
                 getComputedStyle(ping).display !== "none";
         })()`), map + " visible measured ping", 15000);
         console.log("PING INDICATOR PASS", map);
+        for (const p of pages) {
+            await wait(() => p.evaluate(`(() => {
+                const d=window.vxPerformanceDiagnostics?.();
+                return d && Number.isFinite(d.fps) && d.fps > 0 &&
+                    Number.isFinite(d.low1) && d.low1 > 0 &&
+                    d.worstFrameMs >= d.p95FrameMs &&
+                    /FPS.*1% LOW/.test(document.querySelector("#vx-fps")?.textContent) &&
+                    (${JSON.stringify(map)} !== "pacific-rush" || 
+                    (d.environment?.mode === "snow" && d.environment?.snowGpuAnimated && d.mapCulling?.views > 0));
+            })()`), map + " live frame timing and weather", 25000);
+            const diagnostics = await p.evaluate('window.vxPerformanceDiagnostics()');
+            console.log("BROWSER PERFORMANCE", map, JSON.stringify({...diagnostics, prediction:undefined}));
+            assert.ok(!p.errors.some(error => /Shader Error|WebGLProgram|shader compilation|GL_INVALID_OPERATION/.test(error)), p.errors.join("\n"));
+        }
         // Actual key handling and local presentation must show movement.
         for (const p of pages) await p.evaluate('window.dispatchEvent(new KeyboardEvent("keydown",{key:"w",code:"KeyW",bubbles:true}))');
         for (const p of pages) await wait(() => p.evaluate('Number(document.querySelector("#vx-speed")?.textContent) > 3'), map + " visible driving speed", 25000);

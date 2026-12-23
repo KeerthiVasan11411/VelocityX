@@ -9,6 +9,7 @@ export async function installMotorsportHUD({
     audio,
     setFpsLimit,
     getPerformanceText,
+    getPerformanceReport,
     getPing,
 }) {
     const $ = (id) => document.getElementById(id);
@@ -71,6 +72,7 @@ export async function installMotorsportHUD({
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
  .vx-network-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
+ #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
  #vx-motorsport #vx-ping{font-variant-numeric:tabular-nums;letter-spacing:.5px;font-weight:800;color:#d1d5db}
  #vx-motorsport #vx-ping[data-quality="good"]{color:#86efac}
  #vx-motorsport #vx-ping[data-quality="fair"]{color:#fcd34d}
@@ -459,7 +461,15 @@ export async function installMotorsportHUD({
 
                 c.scale(zoom, zoom);
 
-                c.drawImage(map, -renderedMarker.x, -renderedMarker.y);
+                // Only sample the visible rotated square, not the entire 2048²
+                // map every ten HUD updates per second. Preserve exact projection.
+                const half = Math.hypot(w, h) / (2 * zoom) + 2;
+                const sx = Math.max(0, Math.floor(renderedMarker.x - half));
+                const sy = Math.max(0, Math.floor(renderedMarker.y - half));
+                const ex = Math.min(MAP_SIZE, Math.ceil(renderedMarker.x + half));
+                const ey = Math.min(MAP_SIZE, Math.ceil(renderedMarker.y + half));
+                if (ex > sx && ey > sy) c.drawImage(map, sx, sy, ex - sx, ey - sy,
+                    sx - renderedMarker.x, sy - renderedMarker.y, ex - sx, ey - sy);
 
                 c.restore();
             }
@@ -868,13 +878,17 @@ export async function installMotorsportHUD({
                     }
                 }
             }
-            $("vx-session").textContent = race.online
-                ? "MULTIPLAYER"
-                : race.mode === "race"
-                  ? "GRAND CIRCUIT"
-                  : localMode;
-            $("vx-fps").textContent = fps ? getPerformanceText() : "";
-            $("vx-fps").hidden = !fps;
+            const sessionLabel = race.online ? "MULTIPLAYER" : race.mode === "race" ? "GRAND CIRCUIT" : localMode;
+            if ($("vx-session").textContent !== sessionLabel) $("vx-session").textContent = sessionLabel;
+            const fpsElement = $("vx-fps");
+            const fpsText = fps ? getPerformanceText() : "";
+            if (fpsElement.textContent !== fpsText) fpsElement.textContent = fpsText;
+            fpsElement.hidden = !fps;
+            const perf = getPerformanceReport?.();
+            if (fps && perf) {
+                const title = `Average FPS; LOW = 1% low FPS (slowest frame times). P95 frame: ${perf.p95FrameMs.toFixed(1)} ms; worst: ${perf.worstFrameMs.toFixed(1)} ms`;
+                if (fpsElement.title !== title) fpsElement.title = title;
+            }
             const indicator = $("vx-ping");
             indicator.hidden = !race.online;
             if (race.online) {
@@ -888,14 +902,18 @@ export async function installMotorsportHUD({
             root.querySelector(".vx-minimap").hidden = !mini;
             const speed = driving.telemetry.speed;
             displaySpeed += (speed - displaySpeed) * (1 - Math.exp(-12 * dt));
-            $("vx-speed").textContent = Math.round(displaySpeed);
-            $("vx-gear").textContent = driving.telemetry.gear;
-            $("vx-distance").textContent = driving.telemetry.distance;
+            for (const [id, value] of [
+                ["vx-speed", String(Math.round(displaySpeed))],
+                ["vx-gear", driving.telemetry.gear],
+                ["vx-distance", driving.telemetry.distance],
+            ]) {
+                const node = $(id);
+                if (node.textContent !== value) node.textContent = value;
+            }
             const max = VEHICLE_SPECS[driving.selectedCar]?.speed || 320;
-            $("vx-speed-arc").setAttribute(
-                "stroke-dasharray",
-                `${Math.min(100, Math.max(0, (displaySpeed / max) * 100))} 100`
-            );
+            const arc = $("vx-speed-arc");
+            const stroke = `${Math.min(100, Math.max(0, (displaySpeed / max) * 100)).toFixed(1)} 100`;
+            if (arc.getAttribute("stroke-dasharray") !== stroke) arc.setAttribute("stroke-dasharray", stroke);
             mapTime += dt;
             if (mapTime > 0.1) {
                 mapTime = 0;

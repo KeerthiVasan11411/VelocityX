@@ -9,6 +9,7 @@ import { installNetworkRace } from "../multiplayer/networkRace.js";
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
 import { createUltraGraphics } from "../graphics/ultraGraphics.js";
+import { FrameTiming, FramePacer } from "../graphics/frameTiming.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -19,7 +20,7 @@ import {
 } from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
 installMapPicker();
-let performanceText = "";
+
 
 
 {
@@ -70,6 +71,9 @@ let performanceText = "";
         }
     } catch {}
     let fpsLimit = 0;
+    const frameTiming = new FrameTiming();
+    const framePacer = new FramePacer();
+    let mapCulling = null;
     let environmentRef = null;
     let ultraGraphicsRef = null;
 
@@ -107,6 +111,8 @@ let performanceText = "";
     function setFpsLimit(limit) {
         const n = Number(limit);
         fpsLimit = Number.isFinite(n) && n > 0 ? n : 0;
+        framePacer.setLimit(fpsLimit);
+        frameTiming.reset();
     }
 
     applyRenderQuality();
@@ -304,7 +310,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         
     }
 
-    if (PACIFIC_RUSH) optimizeStaticMap(root, scene);
+    if (PACIFIC_RUSH) mapCulling = optimizeStaticMap(root, scene, track).userData.spatialCulling;
 
     function overview() {
         driving?.stop();
@@ -380,7 +386,8 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         renderer,
         audio,
         setFpsLimit,
-        getPerformanceText: () => performanceText,
+        getPerformanceText: () => frameTiming.text,
+        getPerformanceReport: () => frameTiming.report,
         getPing: () => net.pingReading,
     });
     const audioRight = new T.Vector3();
@@ -395,22 +402,27 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
     window.dispatchEvent(new CustomEvent("vx:world-ready", { detail: { map: activeMap } }));
 
-    let last = performance.now(),
-        lastFrame = last,
-        fpsStart = last,
-        frames = 0;
-    renderer.setAnimationLoop(() => {
+    window.vxPerformanceDiagnostics = () => ({
+        map: activeMap, ...frameTiming.report, fpsLimit,
+        drawCalls: ultraGraphics.sceneCalls, mapCulling, environment: environment.diagnostics,
+        prediction: net.diagnostics,
+    });
+    let last = null;
+    let idle = true;
+    renderer.setAnimationLoop((timestamp) => {
         const now = performance.now();
-         const dt = Math.min(
-            (now - last) / 1000,
-            0.05
-        );
-        last = now;
-        if ((!document.getElementById("vx-multiplayer")?.hidden && !race.online) ||
+        const frameAt = Number.isFinite(timestamp) ? timestamp : now;
+        const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
+        last = frameAt;
+        if (document.hidden || (!document.getElementById("vx-multiplayer")?.hidden && !race.online) ||
             (race.online && !net.running)) {
+            if (!idle) { frameTiming.reset(); framePacer.reset(); }
+            idle = true;
+            last = null;
             audio.update(dt, null);
             return;
         }
+        idle = false;
 
         if (driving.active) {
             if (!motorsportHUD.paused || race.online) {
@@ -429,20 +441,8 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         );
         motorsportHUD.update(dt);
         environment.update(dt);
-        const frameInterval = fpsLimit > 0 ? 1000 / fpsLimit : 0;
-
-        const elapsedFrame = now - lastFrame;
-
-        const tolerance = Math.min(0.5, frameInterval * 0.05);
-
-        if (fpsLimit === 0 || elapsedFrame >= frameInterval - tolerance) {
-            if (fpsLimit > 0) {
-                lastFrame =
-                    now - Math.min(frameInterval, Math.max(0, elapsedFrame - frameInterval));
-            } else {
-                lastFrame = now;
-            }
-
+        if (framePacer.shouldRender(frameAt)) {
+            const renderStart = performance.now();
             ultraGraphics.render(scene, camera, renderQuality, {
                 active: driving.active,
                 paused: motorsportHUD.paused,
@@ -453,14 +453,14 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
                 blurQuality: motionBlurQuality,
                 protectionRoot: driving.renderProtectionRoot,
                 fpsLimit,
-            });frames++;
+            });
+            frameTiming.record(frameAt, renderStart - now, performance.now() - renderStart);
         }
-        const wallElapsed = (now - fpsStart) / 1000;
-        if (wallElapsed >= 0.5) {
-            performanceText = `${Math.round(frames / wallElapsed)} FPS`;
-            fpsStart = now;
-            frames = 0;
-        }
+    });
+    document.addEventListener("visibilitychange", () => {
+        frameTiming.reset();
+        framePacer.reset();
+        last = null;
     });
     let resizeFrame = 0;
     function fitGame() {

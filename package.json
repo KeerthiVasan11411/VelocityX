@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server/index.js",
   "scripts": {
-    "test": "node tools/checkSyntax.js && node tools/mapTransition.test.js && node tools/mapBootstrap.test.js && node tools/preparedAssetsDeployment.test.js && node tools/networkSync.test.js && node tools/authoritativeNetcode.test.js && node tools/gameplayPrediction.test.js && node tools/prepareRaceAssets.js --ensure && node tools/authoritativeAssets.test.js && node tools/authoritativeSocket.test.js",
+    "test": "node tools/checkSyntax.js && node tools/framePerformance.test.js && node tools/mapTransition.test.js && node tools/mapBootstrap.test.js && node tools/preparedAssetsDeployment.test.js && node tools/networkSync.test.js && node tools/authoritativeNetcode.test.js && node tools/gameplayPrediction.test.js && node tools/prepareRaceAssets.js --ensure && node tools/authoritativeAssets.test.js && node tools/authoritativeSocket.test.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build && npm run prepare:race-assets -- --required --production",
     "preview": "vite preview --host 0.0.0.0",

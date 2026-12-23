@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pacificRouteFrusta, splitSpatialMesh } from "./spatialMeshCulling.js";
 
-export function optimizeStaticMap(root, scene) {
+export function optimizeStaticMap(root, scene, track = null) {
     const CELL_SIZE = 320;
     const MAX_BATCH_VERTICES = 480000;
 
@@ -261,6 +262,28 @@ export function optimizeStaticMap(root, scene) {
 
         createBatch(chunk);
     }
+
+    // Preserve the original geometry for physics; only replace its visible
+    // representation. Split only meshes where route-view sampling predicts
+    // a net submission saving, otherwise retain the existing batches.
+    const views = pacificRouteFrusta(track);
+    const stats = { views: views.length, splitMeshes: 0, chunks: 0, beforeTriangles: 0, afterTriangles: 0, beforeCalls: 0, afterCalls: 0 };
+    const candidates = [];
+    root.traverse(mesh => { if (mesh.isMesh && visibleInHierarchy(mesh)) candidates.push(mesh); });
+    renderRoot.traverse(mesh => { if (mesh.isMesh && mesh.visible) candidates.push(mesh); });
+    for (const mesh of candidates) {
+        const result = splitSpatialMesh(mesh, views);
+        if (!result) continue;
+        mesh.visible = false;
+        for (const chunk of result.meshes) renderRoot.add(chunk);
+        stats.splitMeshes++;
+        stats.chunks += result.meshes.length;
+        stats.beforeTriangles += result.before;
+        stats.afterTriangles += result.after;
+        stats.beforeCalls += result.beforeCalls;
+        stats.afterCalls += result.afterCalls;
+    }
+    renderRoot.userData.spatialCulling = stats;
 
     renderRoot.updateMatrixWorld(true);
 

@@ -18,32 +18,24 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
 
     const center = new THREE.Vector3();
 
-    function resetFlake(i, top = false) {
-        const j = i * 3;
-
-        positions[j] = center.x + (Math.random() * 2 - 1) * radius;
-
-        positions[j + 1] = center.y + (top ? height / 2 : (Math.random() - 0.5) * height);
-
-        positions[j + 2] = center.z + (Math.random() * 2 - 1) * radius;
-    }
-
+    // Static seeds: the GPU animates and wraps the snow volume around
+    // the camera. No 9,000-particle JS loop or position-buffer upload per frame.
     for (let i = 0; i < count; i++) {
+        const j = i * 3;
+        positions[j] = (Math.random() * 2 - 1) * radius;
+        positions[j + 1] = (Math.random() - 0.5) * height;
+        positions[j + 2] = (Math.random() * 2 - 1) * radius;
         sizes[i] = 0.055 + Math.random() * 0.125;
         speeds[i] = 1.4 + Math.random() * 2.4;
         phases[i] = Math.random() * Math.PI * 2;
-        resetFlake(i);
     }
 
     const geometry = new THREE.BufferGeometry();
 
-    const positionAttribute = new THREE.BufferAttribute(positions, 3);
-
-    positionAttribute.setUsage(THREE.DynamicDrawUsage);
-
-    geometry.setAttribute("position", positionAttribute);
-
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute("aSpeed", new THREE.BufferAttribute(speeds, 1));
+    geometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
 
     const material = new THREE.ShaderMaterial({
         transparent: true,
@@ -52,19 +44,34 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
 
         uniforms: {
             uScale: { value: 700 },
+            uTime: { value: 0 },
+            uCenter: { value: center },
+            uVolume: { value: new THREE.Vector3(radius * 2, height, radius * 2) },
             uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 3) },
         },
 
         vertexShader: `
             attribute float aSize;
+            attribute float aSpeed;
+            attribute float aPhase;
+            uniform float uTime;
+            uniform vec3 uCenter;
+            uniform vec3 uVolume;
             uniform float uScale;
             uniform float uPixelRatio;
 
             varying float vOpacity;
 
             void main() {
-                vec4 mv = modelViewMatrix *
-                    vec4(position, 1.0);
+                float wind = 1.8 * uTime + (0.9 / 0.35) * (1.0 - cos(uTime * 0.35));
+                vec3 movement = vec3(
+                    wind + (0.65 / 1.3) * (cos(aPhase) - cos(uTime * 1.3 + aPhase)),
+                    -aSpeed * uTime,
+                    (0.55 / 0.9) * (sin(uTime * 0.9 + aPhase) - sin(aPhase))
+                );
+                vec3 halfVolume = uVolume * 0.5;
+                vec3 worldPosition = uCenter + mod(position + movement - uCenter + halfVolume, uVolume) - halfVolume;
+                vec4 mv = viewMatrix * vec4(worldPosition, 1.0);
 
                 float distanceToCamera = -mv.z;
 
@@ -137,47 +144,17 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
         snowfall.visible = mode === "snow";
 
         if (snowfall.visible) {
+            elapsed = 0;
             center.copy(camera.position);
-
-            for (let i = 0; i < count; i++) {
-                resetFlake(i);
-            }
-
-            positionAttribute.needsUpdate = true;
+            material.uniforms.uTime.value = elapsed;
         }
     }
 
     function update(dt) {
         if (current !== "snow") return;
-
-        dt = Math.min(Math.max(dt, 0), 0.05);
-        elapsed += dt;
-
+        elapsed += Math.min(Math.max(dt, 0), 0.05);
         center.copy(camera.position);
-
-        const wind = 1.8 + Math.sin(elapsed * 0.35) * 0.9;
-
-        for (let i = 0; i < count; i++) {
-            const j = i * 3;
-
-            positions[j] += (wind + Math.sin(elapsed * 1.3 + phases[i]) * 0.65) * dt;
-
-            positions[j + 1] -= speeds[i] * dt;
-
-            positions[j + 2] += Math.cos(elapsed * 0.9 + phases[i]) * 0.55 * dt;
-
-            if (positions[j + 1] < center.y - height / 2) {
-                resetFlake(i, true);
-            } else if (
-                Math.abs(positions[j] - center.x) > radius ||
-                Math.abs(positions[j + 2] - center.z) > radius ||
-                positions[j + 1] > center.y + height / 2
-            ) {
-                resetFlake(i);
-            }
-        }
-
-        positionAttribute.needsUpdate = true;
+        material.uniforms.uTime.value = elapsed;
     }
 
     function dispose() {
@@ -203,6 +180,9 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
 
         get mode() {
             return current;
+        },
+        get diagnostics() {
+            return { mode: current, snowParticles: count, snowGpuAnimated: true };
         },
     };
 }

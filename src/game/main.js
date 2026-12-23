@@ -143,6 +143,7 @@ function scheduleSelectedMapParsePreload() {
         started = true;
 
         const prepare = () => {
+            if (worldRuntimePromise || document.hidden || document.getElementById("vx-multiplayer")?.hidden) return;
             void prepareSelectedMapGLB().catch(() => {
                 // Normal world loading remains the fallback.
             });
