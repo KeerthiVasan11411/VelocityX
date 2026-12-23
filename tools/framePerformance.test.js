@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { FrameTiming, FramePacer } from "../src/graphics/frameTiming.js";
+import { optimizeStaticMap } from "../src/maps/staticBatching.js";
 import { splitSpatialMesh } from "../src/maps/spatialMeshCulling.js";
 import { createEnvironmentManager } from "../src/environment/environmentManager.js";
 
@@ -74,6 +75,39 @@ assert.ok(mesh.visible && mesh.userData.chamonixCollider);
 mesh.material.transparent = true;
 assert.equal(splitSpatialMesh(mesh,views),null);
 console.log("SPATIAL CULLING PASS", JSON.stringify({chunks:result.meshes.length,before:result.before,after:result.after}));
+
+// Adaptive opaque batching never alters the source geometry or transparent
+// objects; groups may expand only when sampled submission cost improves.
+const batchScene = new THREE.Scene(), map = new THREE.Group();
+batchScene.add(map);
+const mat = new THREE.MeshBasicMaterial();
+const transparent = new THREE.MeshBasicMaterial({ transparent: true, opacity: .5 });
+const sources = [];
+for (let i = 0; i < 20; i++) {
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+    piece.position.set((i % 5) * 330, 0, Math.floor(i / 5) * 330);
+    piece.userData.pacificCollisionV2 = true;
+    sources.push(piece);
+    map.add(piece);
+}
+const glass = new THREE.Mesh(new THREE.BoxGeometry(), transparent);
+map.add(glass);
+const optimized = optimizeStaticMap(map, batchScene, {
+    pacificRoute: {x: 0, z: 0, span: 1500},
+    samples: [{p: new THREE.Vector3(0, 0, 0)}],
+});
+const batchStats = optimized.userData.adaptiveBatching;
+assert.ok(batchStats.selectedBatches <= batchStats.baselineBatches);
+assert.ok(batchStats.estimatedSelectedDraws <= batchStats.estimatedBaselineDraws);
+assert.ok(glass.visible && glass.material === transparent);
+for (const piece of sources) {
+    assert.ok(piece.userData.pacificCollisionV2 && piece.parent === map);
+    assert.equal(piece.geometry.index.count, 36);
+}
+const renderedIndices = optimized.children.reduce((n, piece) => n + (piece.geometry.index?.count ?? piece.geometry.attributes.position.count), 0)
+    + sources.filter(piece => piece.visible).reduce((n, piece) => n + piece.geometry.index.count, 0);
+assert.equal(renderedIndices, sources.length * 36);
+console.log("ADAPTIVE BATCHING PASS", JSON.stringify(batchStats));
 
 // Weather uses static geometry & uniform changes, preserving particle count.
 globalThis.matchMedia = () => ({matches:false});
