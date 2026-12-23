@@ -1,0 +1,25 @@
+name: VelocityX V11 live Render verification
+on:
+  push:
+    branches: [race-high-rtt-live-v11-20261223]
+permissions:
+  contents: read
+jobs:
+  deployed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tools/raceEndurance.js
+        env:
+          VX_EXPECTED_DEPLOY: "e795e1f9e9e4eae644d5601642d5abba4ef010f4"
+          VX_TEST_URL: "https://velocityx-0s3h.onrender.com"
+          VX_TEST_COUNTS: "2"
+          VX_TEST_ROUNDS: "2"
+          VX_TEST_SECONDS: "5"
+          VX_TEST_SUSTAINED_SECONDS: "10"
