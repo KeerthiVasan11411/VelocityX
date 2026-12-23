@@ -50,7 +50,12 @@ async function independent(map, rtt, stalled = 0, independentPump = false) {
     // The opposing driver has an independent input stream. Place it clear
     // of the local driver's lane to isolate the input/reconciliation test.
     opponent.body.setTranslation({x:remoteOriginal.x+30,y:remoteOriginal.y,z:remoteOriginal.z}, true);
+    // Production driving.start(true) sets the online timestep BEFORE
+    // constructing dynamics. Prepared real-map worlds default to 120 Hz.
+    // A 120 Hz predicting client vs a 60 Hz authority is not this protocol.
+    local.physics.world.timestep = ONLINE_DT;
     const chassis = createVehicleChassis(local.physics, local.cars.get("sport-sedan"));
+    assert.ok(Math.abs(local.physics.world.timestep - server.physics.world.timestep) < 1e-8);
     const queue = new RAPIER.EventQueue(true);
     const initial = captureBody(auth.drivers.get("local"), 0);
     let generation = 0, now = 0, sent = 0, delivered = 0, nextFrame = 0, priorSteer = 0, steerStarted = null;
