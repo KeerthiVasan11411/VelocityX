@@ -1,0 +1,24 @@
+name: Pacific Rush live performance release smoke
+on:
+  push:
+    branches: [pacific-adaptive-live-20261223]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tools/raceEndurance.js
+        env:
+          VX_EXPECTED_DEPLOY: "283192d56c33a97c33a6a6d026527e66837ca2b1"
+          VX_TEST_URL: "https://velocityx-0s3h.onrender.com"
+          VX_TEST_COUNTS: "2"
+          VX_TEST_ROUNDS: "2"
+          VX_TEST_SECONDS: "5"
