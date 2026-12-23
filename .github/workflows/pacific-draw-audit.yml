@@ -1,0 +1,18 @@
+name: Pacific map draw audit
+on:
+  push:
+    branches: [pacific-map-draw-audit-20261223]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tools/pacific-draw-audit.js
