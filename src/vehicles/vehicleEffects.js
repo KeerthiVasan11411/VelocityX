@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } = {}) {
     const MAX_MARKS = 1600;
-    const MAX_SMOKE = 100;
+    const MAX_SMOKE = 120;
 
     const group = new THREE.Group();
 
@@ -120,6 +120,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
     const positions = new Float32Array(MAX_SMOKE * 3);
     const sizes = new Float32Array(MAX_SMOKE);
     const alphas = new Float32Array(MAX_SMOKE);
+    const colors = new Float32Array(MAX_SMOKE * 3);
 
     const smokeGeometry = new THREE.BufferGeometry();
 
@@ -138,6 +139,11 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         new THREE.BufferAttribute(alphas, 1).setUsage(THREE.DynamicDrawUsage)
     );
 
+    smokeGeometry.setAttribute(
+        "particleColor",
+        new THREE.BufferAttribute(colors, 3).setUsage(THREE.DynamicDrawUsage)
+    );
+
     const smokeMaterial = new THREE.ShaderMaterial({
         uniforms: {
             smokeMap: { value: smokeTexture },
@@ -150,13 +156,16 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         vertexShader: `
             attribute float particleSize;
             attribute float particleAlpha;
+            attribute vec3 particleColor;
             uniform float uPixelRatio;
 
             varying float vAlpha;
+            varying vec3 vColor;
 
             void main() {
 
                 vAlpha = particleAlpha;
+                vColor = particleColor;
 
                 vec4 mv = modelViewMatrix *
                     vec4(position, 1.0);
@@ -177,6 +186,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             uniform sampler2D smokeMap;
 
             varying float vAlpha;
+            varying vec3 vColor;
 
             void main() {
 
@@ -186,7 +196,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
                 ).a;
 
                 gl_FragColor = vec4(
-                    0.78, 0.80, 0.82,
+                    vColor,
                     a * vAlpha
                 );
 
@@ -205,28 +215,33 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         velocity: new THREE.Vector3(),
         age: 0,
         life: 0,
+        dust: false,
+        color: new THREE.Color(),
     }));
 
     let particleIndex = 0;
     let emissionTime = 0;
+    let dustEmissionTime = 0;
 
-    function emitSmoke(position, velocity, intensity) {
+    function emitSmoke(position, velocity, intensity, dust = false) {
         const p = particles[particleIndex];
 
         particleIndex = (particleIndex + 1) % MAX_SMOKE;
 
         p.position.copy(position);
-        p.position.y += 0.15;
+        p.position.y += dust ? 0.28 : 0.15;
+        p.dust = dust;
+        p.color.setHex(dust ? 0xe0d4bd : 0xc7cccf);
 
         p.velocity.set(
-            velocity.x * 0.08 + (Math.random() - 0.5),
-            0.45 + Math.random() * 0.5,
-            velocity.z * 0.08 + (Math.random() - 0.5)
+            velocity.x * (dust ? 0.90 : 0.08) + (Math.random() - 0.5) * (dust ? 1.1 : 1),
+            dust ? 0.32 + Math.random() * 0.48 : 0.45 + Math.random() * 0.5,
+            velocity.z * (dust ? 0.90 : 0.08) + (Math.random() - 0.5) * (dust ? 1.8 : 1)
         );
 
         p.age = 0;
 
-        p.life = 0.65 + intensity * 0.7 + Math.random() * 0.35;
+        p.life = dust ? 0.75 + Math.random() * 0.25 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
     }
 
     function updateSmoke(dt) {
@@ -252,14 +267,18 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             positions[i * 3 + 1] = p.position.y;
             positions[i * 3 + 2] = p.position.z;
 
-            sizes[i] = 0.35 + progress * 1.5;
+            sizes[i] = p.dust ? 0.42 + progress * 0.82 : 0.35 + progress * 1.5;
+            colors[i * 3] = p.color.r;
+            colors[i * 3 + 1] = p.color.g;
+            colors[i * 3 + 2] = p.color.b;
 
-            alphas[i] = Math.sin(progress * Math.PI) * 0.55;
+            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.34 : 0.55);
         }
 
         smokeGeometry.attributes.position.needsUpdate = true;
         smokeGeometry.attributes.particleSize.needsUpdate = true;
         smokeGeometry.attributes.particleAlpha.needsUpdate = true;
+        smokeGeometry.attributes.particleColor.needsUpdate = true;
     }
 
     // ========================================
@@ -798,10 +817,14 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         setBrakeLights(brake || handbrake || (accelerate && signedSpeed < -0.8));
 
         emissionTime += dt;
+        dustEmissionTime += dt;
 
         const emitNow = emissionTime >= 0.055;
+        const dustInterval = speed > 45 ? 0.065 : 0.10;
+        const emitDustNow = dustEmissionTime >= dustInterval;
 
         if (emitNow) emissionTime = 0;
+        if (emitDustNow) dustEmissionTime = 0;
 
         forward.set(0, 0, 1).applyQuaternion(vehicle.root.quaternion);
 
@@ -861,6 +884,13 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             if (emitNow && (skid || (burnout && i >= 2))) {
                 emitSmoke(contact, velocity, skid ? 0.9 : 0.3);
             }
+
+            // Dust is independent of skid state. The old else-if suppressed
+            // dust precisely when high-speed drifting or braking activated smoke.
+            if (emitDustNow && i >= 2 && speed > 8) {
+                const dustIntensity = THREE.MathUtils.clamp(speed / 75, 0.35, 1.0);
+                emitSmoke(contact, velocity, dustIntensity, true);
+            }
         }
 
         updateSmoke(dt);
@@ -868,6 +898,8 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
     function reset() {
         previousContacts.fill(null);
+        emissionTime = 0;
+        dustEmissionTime = 0;
 
         setBrakeLights(false);
 

@@ -45,6 +45,27 @@ function raceGeometry(track) {
         const tangent = vec(points[2]).sub(vec(points[points.length - 2]));
         if (tangent.dot(forward) < 0) points = [points[0], ...points.slice(1).reverse()];
 
+        // The approved UV trace and the in-world Pacific start transform have
+        // a small registration offset. Anchor the ordered route to the actual
+        // start line before generating gates; otherwise progress starts tens
+        // of metres away and the player is incorrectly classified as off-route.
+        const PACIFIC_START = new T.Vector3(
+            -70.7447738647461,
+            3.673441171646118,
+            112.82101440429688
+        );
+        const routeAnchor = vec(points[0]);
+        const routeOffset = new T.Vector3(
+            PACIFIC_START.x - routeAnchor.x,
+            0,
+            PACIFIC_START.z - routeAnchor.z
+        );
+        points = points.map(([x, y, z]) => {
+            const px = x + routeOffset.x;
+            const pz = z + routeOffset.z;
+            return [px, nearestRoadY(track, px, pz, y), pz];
+        });
+
         const gateCount = 25;
         gs = Array.from({ length: gateCount }, (_, j) => {
             const i = Math.floor((j * points.length) / gateCount),
@@ -55,13 +76,7 @@ function raceGeometry(track) {
             return { p, f, n: new T.Vector3(-f.z, 0, f.x), lo: -9, hi: 9 };
         });
         start = gs[0];
-        // Captured directly from the approved Pacific Rush start location.
-        const PACIFIC_START = new T.Vector3(
-            -70.7447738647461,
-            3.673441171646118,
-            112.82101440429688
-        );
-
+        // The route was anchored to this approved start location above.
         const PACIFIC_ROTATION = new T.Quaternion(
             0.006532114464789629,
             -0.7053436636924744,

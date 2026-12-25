@@ -79,13 +79,13 @@ export function createVehicleChassis(physics, vehicle) {
 
         controller.setWheelSuspensionStiffness(i, stiffness);
 
-        controller.setWheelSuspensionCompression(i, 2 * Math.sqrt(stiffness) * 0.72);
+        controller.setWheelSuspensionCompression(i, 2 * Math.sqrt(stiffness) * 1.05);
 
-        controller.setWheelSuspensionRelaxation(i, 2 * Math.sqrt(stiffness) * 0.88);
+        controller.setWheelSuspensionRelaxation(i, 2 * Math.sqrt(stiffness) * 1.12);
 
         controller.setWheelMaxSuspensionForce(i, spec.mass * 9.81 * 0.85);
 
-        controller.setWheelMaxSuspensionTravel(i, rest * 0.85);
+        controller.setWheelMaxSuspensionTravel(i, rest * 0.66);
 
         controller.setWheelFrictionSlip(i, 2.2);
 
