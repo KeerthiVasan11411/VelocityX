@@ -205,11 +205,27 @@ export class PeerContacts {
                         MAX_CONTACT_SEPARATION_PER_TICK,
                         -contact.distance + CONTACT_SEPARATION_SLOP
                     );
-                    p.body.setTranslation({
+                    const rotation = p.body.rotation();
+                    const forward = {
                         x: position.x + this.error.x * correction,
                         y: position.y,
                         z: position.z + this.error.z * correction,
-                    }, true);
+                    };
+                    const reverse = {
+                        x: position.x - this.error.x * correction,
+                        y: position.y,
+                        z: position.z - this.error.z * correction,
+                    };
+                    const forwardContact = this.localCollider.contactShape(
+                        p.collider.shape, forward, rotation, CONTACT_QUERY_DISTANCE
+                    );
+                    const reverseContact = this.localCollider.contactShape(
+                        p.collider.shape, reverse, rotation, CONTACT_QUERY_DISTANCE
+                    );
+                    const forwardDistance = forwardContact?.distance ?? Infinity;
+                    const reverseDistance = reverseContact?.distance ?? Infinity;
+                    if (reverseDistance > forwardDistance) this.error.negate();
+                    p.body.setTranslation(reverseDistance > forwardDistance ? reverse : forward, true);
 
                     // Keep the solver's separating velocity; remove only a
                     // residual component that would drive the proxy inward.
