@@ -154,7 +154,7 @@ export class ClientPrediction {
             for (let tick = resendFrom; tick <= this.scheduledUntil; tick++) {
                 const command = this.commands.get(tick);
                 if (command !== undefined) commands.push({ tick, mask: command });
-                else commands.length = 0;
+                else { commands.length = 0; break; }
             }
             if (commands.length) {
                 this.send(encodeInputs(commands));
