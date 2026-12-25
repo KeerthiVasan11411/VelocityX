@@ -13,6 +13,17 @@ import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 import { createPhysicsWorld } from "./vehiclePhysics.js";
 
+function waitForIdle(timeout, fallbackDelay) {
+    return new Promise((resolve) => {
+        if ("requestIdleCallback" in window) {
+            window.requestIdleCallback(resolve, { timeout });
+            return;
+        }
+
+        setTimeout(resolve, fallbackDelay);
+    });
+}
+
 export function createDrivingSystem({
     scene,
     camera,
@@ -50,20 +61,7 @@ export function createDrivingSystem({
         try {
             // Let vehicle creation, physics and the headlight warm-up
             // settle before preparing first-person resources.
-            await new Promise((resolve) => {
-                if ("requestIdleCallback" in window) {
-                    window.requestIdleCallback(
-                        () => resolve(),
-                        {
-                            timeout: 1200,
-                        }
-                    );
-
-                    return;
-                }
-
-                setTimeout(resolve, 300);
-            });
+            await waitForIdle(1200, 300);
 
             if (
                 generation !== cockpitWarmupGeneration ||
@@ -99,14 +97,7 @@ export function createDrivingSystem({
         const vehicleRoot = vehicle.root;
 
         try {
-            await new Promise((resolve) => {
-                if ("requestIdleCallback" in window) {
-                    window.requestIdleCallback(() => resolve(), { timeout: 700 });
-                    return;
-                }
-
-                setTimeout(resolve, 120);
-            });
+            await waitForIdle(700, 120);
 
             if (
                 generation !== headlightWarmupGeneration ||
