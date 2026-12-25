@@ -190,6 +190,8 @@ export function createDrivingSystem({
     const chasePosition = new THREE.Vector3();
 
     const chaseTarget = new THREE.Vector3();
+    const chasePose = { position: chasePosition, target: chaseTarget };
+    const inspectionTarget = new THREE.Vector3();
 
     function getThirdPersonPose(dt = 0, snap = true) {
         const p = vehicle.root.position;
@@ -541,11 +543,7 @@ export function createDrivingSystem({
 
         chaseTarget.y = chasePosition.y + Math.tan(viewAngle) * viewDistance;
 
-        return {
-            position: chasePosition.clone(),
-
-            target: chaseTarget.clone(),
-        };
+        return chasePose;
     }
 
     function clearOrbitMomentum() {
@@ -628,10 +626,10 @@ export function createDrivingSystem({
             camera.position.lerpVectors(a.position, a.destination, eased);
         }
 
-        const target = new THREE.Vector3().lerpVectors(a.fromTarget, a.destinationTarget, eased);
+        inspectionTarget.lerpVectors(a.fromTarget, a.destinationTarget, eased);
 
         camera.up.set(0, 1, 0);
-        camera.lookAt(target);
+        camera.lookAt(inspectionTarget);
 
         camera.fov = THREE.MathUtils.lerp(a.startFov, 60, eased);
 
