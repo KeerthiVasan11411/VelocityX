@@ -41,6 +41,7 @@ async function runMap(map, count, cancelFirst) {
         for (const s of clients) s.connect();
         await Promise.all(connections);
         assert.equal(await req(a, "race:protocol", []), PROTOCOL);
+        assert.equal((await req(a, "room:ready", [{ ready: true }])).error, "Room unavailable.");
         const setup = { map, car: VEHICLES[0].id, laps: 1, weather: "day" };
         const created = await req(a, "room:create", [{ ...setup, callSign: "VX Test One" }]);
         assert.ok(created.ok);

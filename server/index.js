@@ -343,7 +343,9 @@ io.on("connection", (socket) => {
 
         const room = getRoom(socket);
 
-        if (!room || room.status !== "waiting") {
+        const player = room?.players.get(socket.id);
+
+        if (!room || room.status !== "waiting" || !player) {
             return ack({
                 ok: false,
                 error: "Room unavailable.",
@@ -357,7 +359,7 @@ io.on("connection", (socket) => {
             });
         }
 
-        room.players.get(socket.id).ready = data.ready;
+        player.ready = data.ready;
 
         broadcastRoom(room);
 
