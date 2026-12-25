@@ -187,10 +187,13 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
             signedSpeed > 2 &&
             planarSpeed >= DRIFT_CONFIG.entrySpeed &&
             steerInput !== 0;
+        // Keep a drift alive while the car is moving forward or nearly
+        // broadside. Chassis-forward speed can approach zero during a
+        // legitimate high-angle slide even while planar speed is high.
         const canContinue =
             driftSupportAvailable &&
             !wallHitRecent &&
-            signedSpeed > 0.8 &&
+            signedSpeed > -0.8 &&
             planarSpeed >= DRIFT_CONFIG.exitSpeed &&
             !intentionalBraking;
 
@@ -366,9 +369,23 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
         // no input = wheels may smoothly return toward center
 
         const brakeDriftSteering =
-            brake && steerInput !== 0 && signedSpeed > 0.8 && planarSpeed >= DRIFT_CONFIG.exitSpeed;
+            brake && steerInput !== 0 && signedSpeed > -0.8 && planarSpeed >= DRIFT_CONFIG.exitSpeed;
 
-        const driftSteeringEngaged = state.driftActive || driftWeight > 0.01 || brakeDriftSteering;
+        // Detect a real chassis/velocity mismatch independently of the
+        // handbrake drift-session flag. This catches a developing slide and
+        // the short tail after a drift session transitions out.
+        const chassisLateralSpeed = velocity.x * -forward.z + velocity.z * forward.x;
+        const chassisForwardSpeed = velocity.x * forward.x + velocity.z * forward.z;
+        const physicalSlipAngle = Math.atan2(
+            Math.abs(chassisLateralSpeed),
+            Math.max(Math.abs(chassisForwardSpeed), 1)
+        );
+        const physicalSlide =
+            planarSpeed >= DRIFT_CONFIG.entrySpeed &&
+            physicalSlipAngle >= (6 * Math.PI) / 180;
+
+        const driftSteeringEngaged =
+            state.driftActive || driftWeight > 0.01 || brakeDriftSteering || physicalSlide;
 
         const driverIsSteering = steerInput !== 0;
 
@@ -407,7 +424,9 @@ export function createVehicleDynamics({ vehicle, body, controller, step = PHYSIC
         //
         // Drift trajectory/yaw assistance must never prevent A/D from
         // changing the actual front-wheel state.steering direction.
-        if (state.driftActive && driverIsSteering) {
+        if (driftSteeringEngaged && driverIsSteering) {
+            // Directly apply the requested front-wheel direction throughout
+            // an active drift, a direction transfer, and a measured slide.
             state.steering = steerInput * Math.max(maxSteer, driftMaxSteer);
         } else {
             // Preserve the existing smooth state.steering behaviour outside
