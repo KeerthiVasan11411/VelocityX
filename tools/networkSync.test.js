@@ -45,6 +45,25 @@ assert.ok(normal.p[0] <= makePose(5).p[0] + 0.05);
 const visual = reconcilePose(peer, normal, 1 / 60);
 assert.ok(Math.abs(visual.p[0] - normal.p[0]) < 1e-6);
 
+// A server timestamp mapped into the local performance timeline already
+// accounts for packet transit. Rendering must not subtract transit a second
+// time, or high-latency opponents appear hundreds of milliseconds behind.
+const delayedPeer = { buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
+for (let seq = 0; seq < 6; seq++) {
+    const timelineTime = 1000 + seq * FRAME_MS;
+    const arrivalTime = timelineTime + 134;
+    receiveSnapshot(delayedPeer, makePose(seq), arrivalTime, timelineTime);
+}
+const delayedNow = 1000 + 5 * FRAME_MS + 134;
+delayedPeer.delay = 30;
+const delayedPose = sampleSnapshot(delayedPeer, delayedNow);
+assert.ok(Math.abs(delayedPeer.transit - 134) < 1e-6);
+assert.ok(Math.abs(delayedPeer.sampleTime - (delayedNow - 30)) < 1e-6,
+    "mapped server timestamps must not have transit subtracted twice");
+assert.equal(delayedPeer.mode, "PREDICT",
+    "high transit should use the short bounded prediction horizon, not replay stale buffered poses");
+assert.ok(delayedPose.p[0] > delayedPeer.buffer.at(-1).d.p[0]);
+
 const latestTime = peer.buffer.at(-1).t;
 const predicted = sampleSnapshot(peer, latestTime + peer.delay + 50);
 assert.equal(peer.mode, "PREDICT");
