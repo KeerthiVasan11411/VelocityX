@@ -229,19 +229,19 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         particleIndex = (particleIndex + 1) % MAX_SMOKE;
 
         p.position.copy(position);
-        p.position.y += dust ? 0.035 : 0.15;
+        p.position.y += dust ? 0.06 : 0.15;
         p.dust = dust;
-        p.color.setHex(dust ? 0xb5a58c : 0xc7cccf);
+        p.color.setHex(dust ? 0xc2ad8b : 0xc7cccf);
 
         p.velocity.set(
-            velocity.x * (dust ? 0.035 : 0.08) + (Math.random() - 0.5) * (dust ? 0.45 : 1),
-            dust ? 0.08 + Math.random() * 0.16 : 0.45 + Math.random() * 0.5,
-            velocity.z * (dust ? 0.035 : 0.08) + (Math.random() - 0.5) * (dust ? 0.45 : 1)
+            velocity.x * (dust ? 0.06 : 0.08) + (Math.random() - 0.5) * (dust ? 0.85 : 1),
+            dust ? 0.22 + Math.random() * 0.32 : 0.45 + Math.random() * 0.5,
+            velocity.z * (dust ? 0.06 : 0.08) + (Math.random() - 0.5) * (dust ? 0.85 : 1)
         );
 
         p.age = 0;
 
-        p.life = dust ? 0.38 + Math.random() * 0.22 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
+        p.life = dust ? 0.75 + Math.random() * 0.35 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
     }
 
     function updateSmoke(dt) {
@@ -267,12 +267,12 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             positions[i * 3 + 1] = p.position.y;
             positions[i * 3 + 2] = p.position.z;
 
-            sizes[i] = p.dust ? 0.16 + progress * 0.48 : 0.35 + progress * 1.5;
+            sizes[i] = p.dust ? 0.42 + progress * 1.05 : 0.35 + progress * 1.5;
             colors[i * 3] = p.color.r;
             colors[i * 3 + 1] = p.color.g;
             colors[i * 3 + 2] = p.color.b;
 
-            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.20 : 0.55);
+            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.48 : 0.55);
         }
 
         smokeGeometry.attributes.position.needsUpdate = true;
@@ -820,7 +820,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         dustEmissionTime += dt;
 
         const emitNow = emissionTime >= 0.055;
-        const emitDustNow = dustEmissionTime >= 0.11;
+        const emitDustNow = dustEmissionTime >= 0.055;
 
         if (emitNow) emissionTime = 0;
         if (emitDustNow) dustEmissionTime = 0;
@@ -884,7 +884,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
                 emitSmoke(contact, velocity, skid ? 0.9 : 0.3);
             } else if (emitDustNow && i >= 2 && speed > 8 && !skid) {
                 // Low, short-lived road dust: pooled particles, two rear tyres, one draw call.
-                emitSmoke(contact, velocity, THREE.MathUtils.clamp(speed / 90, 0.12, 0.28), true);
+                emitSmoke(contact, velocity, THREE.MathUtils.clamp(speed / 55, 0.25, 0.65), true);
             }
         }
 
