@@ -234,9 +234,9 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         p.color.setHex(dust ? 0xd2b88f : 0xc7cccf);
 
         p.velocity.set(
-            velocity.x * (dust ? 0.10 : 0.08) + (Math.random() - 0.5) * (dust ? 1.4 : 1),
-            dust ? 0.48 + Math.random() * 0.62 : 0.45 + Math.random() * 0.5,
-            velocity.z * (dust ? 0.10 : 0.08) + (Math.random() - 0.5) * (dust ? 1.4 : 1)
+            velocity.x * (dust ? 0.90 : 0.08) + (Math.random() - 0.5) * (dust ? 1.8 : 1),
+            dust ? 0.32 + Math.random() * 0.48 : 0.45 + Math.random() * 0.5,
+            velocity.z * (dust ? 0.90 : 0.08) + (Math.random() - 0.5) * (dust ? 1.8 : 1)
         );
 
         p.age = 0;
