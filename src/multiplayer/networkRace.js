@@ -438,7 +438,10 @@ body.vx-menu-open #vx-live-standings {
                 pose.generation < (peer.generation ?? 0)) continue;
             if (peer.generation !== undefined && peer.generation !== pose.generation) peer.effects?.reset();
             peer.networkRtt = ping;
-            receiveSnapshot(peer, pose, now, pose.captured - offset - performance.timeOrigin);
+            const timelineTime = Number.isFinite(pose.captured)
+                ? pose.captured - offset - performance.timeOrigin
+                : undefined;
+            receiveSnapshot(peer, pose, now, timelineTime);
         }
     });
     socket.on("race:peer-left", (d) => {
