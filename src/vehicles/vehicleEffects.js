@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } = {}) {
     const MAX_MARKS = 1600;
-    const MAX_SMOKE = 100;
+    const MAX_SMOKE = 220;
 
     const group = new THREE.Group();
 
@@ -229,19 +229,19 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         particleIndex = (particleIndex + 1) % MAX_SMOKE;
 
         p.position.copy(position);
-        p.position.y += dust ? 0.06 : 0.15;
+        p.position.y += dust ? 0.28 : 0.15;
         p.dust = dust;
-        p.color.setHex(dust ? 0xc2ad8b : 0xc7cccf);
+        p.color.setHex(dust ? 0xd2b88f : 0xc7cccf);
 
         p.velocity.set(
-            velocity.x * (dust ? 0.06 : 0.08) + (Math.random() - 0.5) * (dust ? 0.85 : 1),
-            dust ? 0.22 + Math.random() * 0.32 : 0.45 + Math.random() * 0.5,
-            velocity.z * (dust ? 0.06 : 0.08) + (Math.random() - 0.5) * (dust ? 0.85 : 1)
+            velocity.x * (dust ? 0.10 : 0.08) + (Math.random() - 0.5) * (dust ? 1.4 : 1),
+            dust ? 0.48 + Math.random() * 0.62 : 0.45 + Math.random() * 0.5,
+            velocity.z * (dust ? 0.10 : 0.08) + (Math.random() - 0.5) * (dust ? 1.4 : 1)
         );
 
         p.age = 0;
 
-        p.life = dust ? 0.75 + Math.random() * 0.35 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
+        p.life = dust ? 1.25 + Math.random() * 0.55 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
     }
 
     function updateSmoke(dt) {
@@ -267,12 +267,12 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             positions[i * 3 + 1] = p.position.y;
             positions[i * 3 + 2] = p.position.z;
 
-            sizes[i] = p.dust ? 0.42 + progress * 1.05 : 0.35 + progress * 1.5;
+            sizes[i] = p.dust ? 0.95 + progress * 2.15 : 0.35 + progress * 1.5;
             colors[i * 3] = p.color.r;
             colors[i * 3 + 1] = p.color.g;
             colors[i * 3 + 2] = p.color.b;
 
-            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.48 : 0.55);
+            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.78 : 0.55);
         }
 
         smokeGeometry.attributes.position.needsUpdate = true;
@@ -820,7 +820,8 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         dustEmissionTime += dt;
 
         const emitNow = emissionTime >= 0.055;
-        const emitDustNow = dustEmissionTime >= 0.055;
+        const dustInterval = speed > 45 ? 0.025 : 0.055;
+        const emitDustNow = dustEmissionTime >= dustInterval;
 
         if (emitNow) emissionTime = 0;
         if (emitDustNow) dustEmissionTime = 0;
@@ -887,7 +888,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             // Dust is independent of skid state. The old else-if suppressed
             // dust precisely when high-speed drifting or braking activated smoke.
             if (emitDustNow && i >= 2 && speed > 8) {
-                const dustIntensity = THREE.MathUtils.clamp(speed / 42, 0.35, 1.0);
+                const dustIntensity = THREE.MathUtils.clamp(speed / 75, 0.35, 1.0);
                 emitSmoke(contact, velocity, dustIntensity, true);
             }
         }
