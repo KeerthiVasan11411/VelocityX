@@ -157,6 +157,18 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                 return;
             }
             if (r.status !== "running") return;
+            if (message.type === "metrics") {
+                console.log("[VX_DIAG] Race:", {
+                    map: r.map,
+                    players: players.length,
+                    ...message,
+                    mainRssMiB: Math.round(process.memoryUsage.rss() / 1048576),
+                    combinedRssMiB: Math.round(a.worker.combinedRss() / 1048576),
+                    pendingInputDrivers: a.worker.pendingInputs.size,
+                    inputIpcBusy: a.worker.inputBusy,
+                });
+                return;
+            }
             if (message.type === "snapshot") {
                 // Replace stale queued snapshots with the newest available sample.
                 a.latest = message;
