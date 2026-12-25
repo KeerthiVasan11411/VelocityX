@@ -1277,7 +1277,7 @@ export function createDrivingSystem({
         dynamics?.reset();
     }
 
-    function resetAllInputs(reason = "explicit") {
+    function resetAllInputs() {
         vxReleaseAllFingers();
         keyboardHeld.clear();
         releaseTouch();
@@ -1505,28 +1505,28 @@ export function createDrivingSystem({
     window.addEventListener("blur", () => {
         keyboardHeld.clear();
         for (const code of drivingKeys) syncInput(code);
-        if (document.hidden) resetAllInputs("hidden-on-blur");
+        if (document.hidden) resetAllInputs();
     });
 
     window.addEventListener("pagehide", () => {
         vxReleaseAllFingers("pagehide");
-        resetAllInputs("pagehide");
+        resetAllInputs();
     });
 
     document.addEventListener("visibilitychange", () => {
-        if (document.hidden) resetAllInputs("visibility-hidden");
+        if (document.hidden) resetAllInputs();
     });
 
     // Fullscreen transitions and orientation changes do not prove fingers lifted.
     // Keep current held inputs unless the document actually becomes hidden.
     document.addEventListener("fullscreenchange", () => {
-        if (document.hidden) resetAllInputs("fullscreen-hidden");
+        if (document.hidden) resetAllInputs();
     });
     document.addEventListener("webkitfullscreenchange", () => {
-        if (document.hidden) resetAllInputs("webkit-fullscreen-hidden");
+        if (document.hidden) resetAllInputs();
     });
     window.addEventListener("orientationchange", () => {
-        if (document.hidden) resetAllInputs("orientation-hidden");
+        if (document.hidden) resetAllInputs();
     });
 
     touch.addEventListener("contextmenu", (event) => {
