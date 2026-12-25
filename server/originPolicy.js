@@ -4,7 +4,7 @@ export function createOriginValidator(configuredOrigins) {
 
         try {
             const url = new URL(origin);
-            const hostname = url.hostname.replace(/^\\[|\\]$/g, "");
+            const hostname = url.hostname.replace(/^\[|\]$/g, "");
 
             const isLocal =
                 hostname === "localhost" ||
