@@ -254,7 +254,7 @@ const reactivated=contacts.peers.get("peer");
 assert.ok(reactivated.active,"overlapping fresh peer must recover a solid hull");
 assert.ok(Math.abs(reactivated.body.translation().y-before.y)<.01,"rebase must not launch opponent vertically");
 const rebasedContact=chassis.collider.contactShape(reactivated.collider.shape,reactivated.body.translation(),reactivated.body.rotation(),0);
-assert.ok(!rebasedContact || rebasedContact.distance>=-.15,"rebase must separate overlapping hulls");
+assert.ok(!rebasedContact || rebasedContact.distance>=-.08,"rebase must resolve overlap before enabling the peer collider");
 assert.deepEqual(chassis.body.translation(),before,"rebase must not move local driver");
 contacts.clear();
 assert.equal(contacts.peers.size,0);
