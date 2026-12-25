@@ -98,6 +98,8 @@ assert.equal(race.tick, 1200);
 // World snapshot: all slots, finite physical state, and one binary attachment.
 const snapshot = race.snapshot(10000);
 assert.equal(snapshot.drivers.length, 8);
+assert.ok(snapshot.drivers.every((d) => d.inputAckTick === 1200),
+    "authoritative snapshots expose each driver's contiguous accepted-input watermark");
 const packet = encodeWorldPoses(snapshot.drivers, new Map(players.map((p) => [p.id, p.slot])));
 assert.equal(decodeWorldPoses(packet).size, 8);
 assert.equal(decodeWorldPoses(packet.slice(0, -1)), null);
