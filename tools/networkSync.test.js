@@ -60,9 +60,13 @@ const delayedPose = sampleSnapshot(delayedPeer, delayedNow);
 assert.ok(Math.abs(delayedPeer.transit - 134) < 1e-6);
 assert.ok(Math.abs(delayedPeer.sampleTime - (delayedNow - 30)) < 1e-6,
     "mapped server timestamps must not have transit subtracted twice");
-assert.equal(delayedPeer.mode, "PREDICT",
-    "high transit should use the short bounded prediction horizon, not replay stale buffered poses");
-assert.ok(delayedPose.p[0] > delayedPeer.buffer.at(-1).d.p[0]);
+assert.equal(delayedPeer.mode, "HOLD",
+    "prediction must enter HOLD when the required extrapolation exceeds the 80 ms safety horizon");
+const delayedLastX = delayedPeer.buffer.at(-1).d.p[0];
+assert.ok(delayedPose.p[0] > delayedLastX,
+    "the pose should advance only through the bounded forecast, not replay stale buffered poses");
+assert.ok(delayedPose.p[0] <= delayedLastX + SPEED * 0.08 + 0.01,
+    "high-transit prediction must remain inside the 80 ms forecast bound");
 
 const latestTime = peer.buffer.at(-1).t;
 const predicted = sampleSnapshot(peer, latestTime + peer.delay + 50);
