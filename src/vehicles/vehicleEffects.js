@@ -882,9 +882,13 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
             if (emitNow && (skid || (burnout && i >= 2))) {
                 emitSmoke(contact, velocity, skid ? 0.9 : 0.3);
-            } else if (emitDustNow && i >= 2 && speed > 8 && !skid) {
-                // Low, short-lived road dust: pooled particles, two rear tyres, one draw call.
-                emitSmoke(contact, velocity, THREE.MathUtils.clamp(speed / 55, 0.25, 0.65), true);
+            }
+
+            // Dust is independent of skid state. The old else-if suppressed
+            // dust precisely when high-speed drifting or braking activated smoke.
+            if (emitDustNow && i >= 2 && speed > 8) {
+                const dustIntensity = THREE.MathUtils.clamp(speed / 42, 0.35, 1.0);
+                emitSmoke(contact, velocity, dustIntensity, true);
             }
         }
 
