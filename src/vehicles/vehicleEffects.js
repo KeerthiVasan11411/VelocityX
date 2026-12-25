@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } = {}) {
     const MAX_MARKS = 1600;
-    const MAX_SMOKE = 160;
+    const MAX_SMOKE = 120;
 
     const group = new THREE.Group();
 
@@ -231,7 +231,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         p.position.copy(position);
         p.position.y += dust ? 0.28 : 0.15;
         p.dust = dust;
-        p.color.setHex(dust ? 0xd2b88f : 0xc7cccf);
+        p.color.setHex(dust ? 0xe0d4bd : 0xc7cccf);
 
         p.velocity.set(
             velocity.x * (dust ? 0.90 : 0.08) + (Math.random() - 0.5) * (dust ? 1.1 : 1),
@@ -241,7 +241,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
         p.age = 0;
 
-        p.life = dust ? 0.9 + Math.random() * 0.35 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
+        p.life = dust ? 0.75 + Math.random() * 0.25 : 0.65 + intensity * 0.7 + Math.random() * 0.35;
     }
 
     function updateSmoke(dt) {
@@ -267,12 +267,12 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
             positions[i * 3 + 1] = p.position.y;
             positions[i * 3 + 2] = p.position.z;
 
-            sizes[i] = p.dust ? 0.58 + progress * 1.15 : 0.35 + progress * 1.5;
+            sizes[i] = p.dust ? 0.42 + progress * 0.82 : 0.35 + progress * 1.5;
             colors[i * 3] = p.color.r;
             colors[i * 3 + 1] = p.color.g;
             colors[i * 3 + 2] = p.color.b;
 
-            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.52 : 0.55);
+            alphas[i] = Math.sin(progress * Math.PI) * (p.dust ? 0.34 : 0.55);
         }
 
         smokeGeometry.attributes.position.needsUpdate = true;
@@ -820,7 +820,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         dustEmissionTime += dt;
 
         const emitNow = emissionTime >= 0.055;
-        const dustInterval = speed > 45 ? 0.045 : 0.075;
+        const dustInterval = speed > 45 ? 0.065 : 0.10;
         const emitDustNow = dustEmissionTime >= dustInterval;
 
         if (emitNow) emissionTime = 0;
