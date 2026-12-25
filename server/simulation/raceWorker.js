@@ -6,7 +6,7 @@ import { monotonicEpoch, ONLINE_HZ } from "../../src/multiplayer/authoritativePr
 let race, timer, clock, epoch, finished = false, initialized = false, closing = false;
 let snapshotBusy = false;
 let stepWindowCount = 0, stepWindowTotalMs = 0, stepWindowMaxMs = 0;
-let advanceWindowMaxMs = 0, catchUpWindowTicks = 0;
+let advanceWindowMaxMs = 0, catchUpWindowTicks = 0, backlogWindowMaxMs = 0;
 let snapshotWindowSent = 0, snapshotWindowSkippedBusy = 0;
 let inputWindowBatches = 0, inputWindowCommands = 0;
 const rss = () => process.memoryUsage.rss();
@@ -94,7 +94,8 @@ process.on("message", (message) => {
                     const advanceStarted = performance.now();
                     const advancedTicks = clock.advance();
                     advanceWindowMaxMs = Math.max(advanceWindowMaxMs, performance.now() - advanceStarted);
-                    catchUpWindowTicks += advancedTicks;
+                    catchUpWindowTicks += Math.max(0, advancedTicks - 1);
+                    backlogWindowMaxMs = Math.max(backlogWindowMaxMs, clock.accumulator);
                     // The same simulation steps and snapshot timeline, but
                     // no obsolete snapshots queued across a congested pipe.
                     if (!finished && snapshotDue && !snapshotBusy) {
@@ -110,6 +111,7 @@ process.on("message", (message) => {
                             rss: rss(),
                             tick: clock.tick,
                             backlogMs: Number(clock.accumulator.toFixed(2)),
+                            backlogMaxMs: Number(backlogWindowMaxMs.toFixed(2)),
                             stepAvgMs: stepWindowCount ? Number((stepWindowTotalMs / stepWindowCount).toFixed(3)) : 0,
                             stepMaxMs: Number(stepWindowMaxMs.toFixed(3)),
                             advanceMaxMs: Number(advanceWindowMaxMs.toFixed(3)),
@@ -120,7 +122,7 @@ process.on("message", (message) => {
                             inputCommands: inputWindowCommands,
                         });
                         stepWindowCount = stepWindowTotalMs = stepWindowMaxMs = 0;
-                        advanceWindowMaxMs = catchUpWindowTicks = 0;
+                        advanceWindowMaxMs = catchUpWindowTicks = backlogWindowMaxMs = 0;
                         snapshotWindowSent = snapshotWindowSkippedBusy = 0;
                         inputWindowBatches = inputWindowCommands = 0;
                     }
