@@ -185,7 +185,6 @@ export function receiveSnapshot(p, d, now, timelineTime) {
 
     let t = now;
     if (Number.isFinite(timelineTime)) {
-        p.authoritativeTimeline = true;
         const age = clamp(now - timelineTime, 0, 500);
         p.transit = p.transit === undefined ? age : p.transit + 0.08 * (age - p.transit);
         t = previous ? Math.max(previous.t + 1, timelineTime) : timelineTime;
