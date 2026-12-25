@@ -62,6 +62,32 @@ assert.equal(queue.consume(13 + INPUT_HOLD_TICKS).brake, false);
 assert.equal(queue.pending.size, 0);
 
 await RAPIER.init();
+
+// Chassis creation is transactional: a collider failure must not leave an
+// orphan rigid body in the shared physics world.
+let removedFailedBody = false;
+const failedBody = {};
+const failingWorld = {
+    createRigidBody: () => failedBody,
+    createCollider: () => { throw Error("synthetic collider creation failure"); },
+    removeRigidBody: (body) => {
+        assert.equal(body, failedBody);
+        removedFailedBody = true;
+    },
+};
+assert.throws(() => createVehicleChassis({
+    RAPIER,
+    world: failingWorld,
+}, {
+    config: { id: "sport-sedan" },
+    size: { x: 1.8, y: 1.4, z: 4.2 },
+    wheels: [],
+    collisionHull: new Float32Array([
+        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
+    ]),
+}), /synthetic collider creation failure/);
+assert.equal(removedFailedBody, true, "failed chassis setup removes its partially-created rigid body");
+
 function fixturePhysics() {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.timestep = PHYSICS_DT;
