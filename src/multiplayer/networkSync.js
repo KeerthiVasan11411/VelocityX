@@ -308,7 +308,11 @@ export function sampleAt(p, target, horizonLimit = 0.08, accelerationLimit = hor
 
 export function sampleSnapshot(p, now) {
     const delay = clamp(Number.isFinite(p.delay) ? p.delay : 30, 24, 100);
-    const target = Math.max(p.sampleTime ?? -Infinity, now - delay - (p.authoritativeTimeline ? p.transit ?? 0 : 0));
+    // Snapshot timestamps are already mapped from the server clock into this
+    // client's performance timeline in networkRace.js. Transit is measured for
+    // diagnostics/buffer adaptation only; subtracting it again double-counts
+    // one-way network delay and makes every opponent render unnecessarily old.
+    const target = Math.max(p.sampleTime ?? -Infinity, now - delay);
     p.sampleTime = target;
     const result = sampleAt(p, target);
     if (!result) return null;
