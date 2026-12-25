@@ -15,6 +15,84 @@ const loader = new GLTFLoader();
 // template, so switching modes never reparses the same multi-megabyte GLB.
 const vehicleTemplateLoads = new Map();
 
+const WHEEL_NAMES = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"];
+
+const MIRROR_OBJECT_BY_VEHICLE = {
+    "electric-fastback": "Body_35",
+    "retro-city-car": "Body_35",
+    "rear-engine-sports-coupe": "Body_38",
+    "mid-engine-supercar": "Body_38",
+    "executive-sedan": "Body_36",
+    "luxury-limousine": "Body_35",
+    "muscle-coupe": "Body_37",
+    "sport-sedan": "Body_38",
+};
+
+const COCKPIT_PROFILES = {
+    "executive-sedan": {
+        eyeOffset: [-0.3, 0.44, -0.31],
+        lookY: -0.19,
+        lookDistance: 10,
+        fov: 73,
+    },
+
+    "sport-sedan": {
+        eyeOffset: [-0.28, 0.405, -0.31],
+        lookY: -0.16,
+        lookDistance: 10,
+        fov: 73,
+    },
+
+    "luxury-limousine": {
+        eyeOffset: [-0.4, 0.415, -0.34],
+        lookY: -0.15,
+        lookDistance: 10,
+        fov: 73,
+    },
+
+    "boxy-off-roader": {
+        eyeOffset: [-0.43, 0.42, -0.33],
+        lookY: -0.17,
+        lookDistance: 10,
+        fov: 73,
+    },
+
+    "muscle-coupe": {
+        eyeOffset: [-0.4, 0.425, -0.27],
+        lookY: -0.27,
+        lookDistance: 10,
+        fov: 73,
+    },
+
+    "retro-city-car": {
+        eyeOffset: [-0.3, 0.39, -0.27],
+        lookY: -0.35,
+        lookDistance: 10,
+        fov: 75,
+    },
+
+    "electric-fastback": {
+        eyeOffset: [-0.3, 0.44, -0.39],
+        lookY: -0.48,
+        lookDistance: 10,
+        fov: 75,
+    },
+
+    "mid-engine-supercar": {
+        eyeOffset: [-0.38, 0.365, -0.22],
+        lookY: -0.38,
+        lookDistance: 10,
+        fov: 75,
+    },
+
+    "rear-engine-sports-coupe": {
+        eyeOffset: [-0.355, 0.405, -0.215],
+        lookY: -0.62,
+        lookDistance: 10,
+        fov: 75,
+    },
+};
+
 function loadVehicleTemplate(config) {
     if (!vehicleTemplateLoads.has(config.id)) {
         const task = loadSmartGLB(loader, config.url).catch((error) => {
@@ -71,9 +149,7 @@ export function instantiateVehicle(config, gltf) {
     const finalBounds = new THREE.Box3().setFromObject(root);
     const size = finalBounds.getSize(new THREE.Vector3());
 
-    const names = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"];
-
-    const wheels = names.map((name, index) => {
+    const wheels = WHEEL_NAMES.map((name, index) => {
         const object = model.getObjectByName(name);
 
         if (!object) {
@@ -99,64 +175,12 @@ export function instantiateVehicle(config, gltf) {
         };
     });
 
-    if (config.id === "electric-fastback") {
-        const rearViewMirror = model.getObjectByName("Body_35");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-    if (config.id === "retro-city-car") {
-        const rearViewMirror = model.getObjectByName("Body_35");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-    if (config.id === "rear-engine-sports-coupe") {
-        const rearViewMirror = model.getObjectByName("Body_38");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-    if (config.id === "mid-engine-supercar") {
-        const rearViewMirror = model.getObjectByName("Body_38");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-    if (config.id === "executive-sedan") {
-        const rearViewMirror = model.getObjectByName("Body_36");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-
-    if (config.id === "luxury-limousine") {
-        const rearViewMirror = model.getObjectByName("Body_35");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-
-    if (config.id === "muscle-coupe") {
-        const rearViewMirror = model.getObjectByName("Body_37");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
-    }
-
-    if (config.id === "sport-sedan") {
-        const rearViewMirror = model.getObjectByName("Body_38");
-
-        if (rearViewMirror) {
-            rearViewMirror.visible = false;
-        }
+    const mirrorName = Object.hasOwn(MIRROR_OBJECT_BY_VEHICLE, config.id)
+        ? MIRROR_OBJECT_BY_VEHICLE[config.id]
+        : null;
+    if (mirrorName) {
+        const mirror = model.getObjectByName(mirrorName);
+        if (mirror) mirror.visible = false;
     }
 
     const steering = model.getObjectByName("Steering_Wheel");
@@ -176,72 +200,8 @@ export function instantiateVehicle(config, gltf) {
     // eyeOffset is relative to the steering-wheel pivot.
     // Each vehicle can be calibrated independently.
 
-    const cockpitProfiles = {
-        "executive-sedan": {
-            eyeOffset: [-0.3, 0.44, -0.31],
-            lookY: -0.19,
-            lookDistance: 10,
-            fov: 73,
-        },
 
-        "sport-sedan": {
-            eyeOffset: [-0.28, 0.405, -0.31],
-            lookY: -0.16,
-            lookDistance: 10,
-            fov: 73,
-        },
-
-        "luxury-limousine": {
-            eyeOffset: [-0.4, 0.415, -0.34],
-            lookY: -0.15,
-            lookDistance: 10,
-            fov: 73,
-        },
-
-        "boxy-off-roader": {
-            eyeOffset: [-0.43, 0.42, -0.33],
-            lookY: -0.17,
-            lookDistance: 10,
-            fov: 73,
-        },
-
-        "muscle-coupe": {
-            eyeOffset: [-0.4, 0.425, -0.27],
-            lookY: -0.27,
-            lookDistance: 10,
-            fov: 73,
-        },
-
-        "retro-city-car": {
-            eyeOffset: [-0.3, 0.39, -0.27],
-            lookY: -0.35,
-            lookDistance: 10,
-            fov: 75,
-        },
-
-        "electric-fastback": {
-            eyeOffset: [-0.3, 0.44, -0.39],
-            lookY: -0.48,
-            lookDistance: 10,
-            fov: 75,
-        },
-
-        "mid-engine-supercar": {
-            eyeOffset: [-0.38, 0.365, -0.22],
-            lookY: -0.38,
-            lookDistance: 10,
-            fov: 75,
-        },
-
-        "rear-engine-sports-coupe": {
-            eyeOffset: [-0.355, 0.405, -0.215],
-            lookY: -0.62,
-            lookDistance: 10,
-            fov: 75,
-        },
-    };
-
-    const cockpitProfile = cockpitProfiles[config.id] ?? cockpitProfiles["executive-sedan"];
+    const cockpitProfile = COCKPIT_PROFILES[config.id] ?? COCKPIT_PROFILES["executive-sedan"];
 
     const eye = steeringPosition.clone().add(new THREE.Vector3(...cockpitProfile.eyeOffset));
 
