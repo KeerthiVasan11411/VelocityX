@@ -27,7 +27,11 @@ function snapshotInterval(current, previous) {
         const interval = current.captured - previous.captured;
         if (interval > 0 && interval <= 750) return interval;
     }
-    return clamp(current.sent - previous.sent, 1, 750);
+    if (Number.isFinite(current.sent) && Number.isFinite(previous.sent)) {
+        const sentInterval = current.sent - previous.sent;
+        if (sentInterval > 0) return clamp(sentInterval, 1, 750);
+    }
+    return 1000 / 30;
 }
 
 function resetPlayback(p, resetNetworkMetrics = false) {
@@ -181,7 +185,6 @@ export function receiveSnapshot(p, d, now, timelineTime) {
 
     let t = now;
     if (Number.isFinite(timelineTime)) {
-        p.authoritativeTimeline = true;
         const age = clamp(now - timelineTime, 0, 500);
         p.transit = p.transit === undefined ? age : p.transit + 0.08 * (age - p.transit);
         t = previous ? Math.max(previous.t + 1, timelineTime) : timelineTime;
