@@ -11,6 +11,10 @@ const EXIT_RANGE = 40;
 const CONTACT_RANGE = 12;
 const REBASE_SEPARATION_ATTEMPTS = 12;
 const MAX_REBASE_PENETRATION = 0.08;
+const CONTACT_IMPULSE_HOLD_TICKS = 18;
+const CONTACT_SEPARATION_SLOP = 0.015;
+const CONTACT_QUERY_DISTANCE = 0.04;
+const MAX_CONTACT_SEPARATION_PER_TICK = 0.35;
 const xyz = ({ x, y, z }) => [x, y, z];
 const xyzw = ({ x, y, z, w }) => [x, y, z, w];
 
@@ -48,7 +52,7 @@ export class PeerContacts {
             .setGravityScale(0).setCanSleep(false).setEnabled(false));
         try {
             const collider = world.createCollider(desc, body);
-            this.peers.set(id, { body, collider, active: false, previous: null, current: null, generation: null, unavailable: false });
+            this.peers.set(id, { body, collider, active: false, previous: null, current: null, generation: null, unavailable: false, contactHoldUntilTick: -1, tick: 0 });
         } catch (error) {
             world.removeRigidBody(body);
             throw error;
@@ -76,6 +80,7 @@ export class PeerContacts {
         this.lastTick = tick;
         let moved = false;
         for (const [id, p] of this.peers) {
+            p.tick = tick;
             const next = sample(id, tick), prev = sample(id, tick - 1);
             const eligible = next && prev && next.generation === prev.generation &&
                 (distance(position, next.p) < (p.active ? EXIT_RANGE : ACTIVE_RANGE) ||
@@ -86,6 +91,7 @@ export class PeerContacts {
                 if (p.active) p.body.setEnabled(false);
                 p.active = false;
                 p.previous = p.current = null;
+                p.contactHoldUntilTick = -1;
                 continue;
             }
 
@@ -127,6 +133,7 @@ export class PeerContacts {
                     p.previous = p.current = null;
                     continue;
                 }
+                p.contactHoldUntilTick = -1;
                 p.body.setTranslation(placement, true);
                 p.body.setRotation(rot(prev.q), true);
                 p.body.setLinvel(this.targetVelocity, true);
@@ -139,24 +146,27 @@ export class PeerContacts {
             p.unavailable = false;
             p.previous = physicalPose(p, prev);
             const close = distance(position, p.previous.p) < CONTACT_RANGE;
-            // A finite-mass body keeps its impact velocity instead of being
-            // instantly driven back into our chassis by a delayed snapshot.
-            this.error.fromArray(prev.p).sub(this.position.fromArray(p.previous.p))
-                .multiplyScalar(close ? 3 : 8).clampLength(0, close ? 2 : 8);
-            this.targetVelocity.add(this.error);
-            this.velocity.fromArray(p.previous.v);
-            this.targetVelocity.sub(this.velocity).clampLength(0, (close ? 12 : 45) * ONLINE_DT);
-            p.body.setLinvel(this.velocity.add(this.targetVelocity), true);
+            // A collision impulse is generated locally before the matching
+            // authoritative snapshot can traverse the network. Do not steer
+            // the proxy back toward that older trajectory during this window.
+            if (p.contactHoldUntilTick < tick) {
+                this.error.fromArray(prev.p).sub(this.position.fromArray(p.previous.p))
+                    .multiplyScalar(close ? 3 : 8).clampLength(0, close ? 2 : 8);
+                this.targetVelocity.add(this.error);
+                this.velocity.fromArray(p.previous.v);
+                this.targetVelocity.sub(this.velocity).clampLength(0, (close ? 12 : 45) * ONLINE_DT);
+                p.body.setLinvel(this.velocity.add(this.targetVelocity), true);
 
-            this.qa.fromArray(p.previous.q).invert();
-            this.qb.fromArray(prev.q).multiply(this.qa).normalize();
-            if (this.qb.w < 0) this.qb.set(-this.qb.x, -this.qb.y, -this.qb.z, -this.qb.w);
-            this.error.set(this.qb.x, this.qb.y, this.qb.z).multiplyScalar(close ? 5 : 14).clampLength(0, 3);
-            this.angular.add(this.error);
-            const av = p.body.angvel();
-            this.velocity.set(av.x, av.y, av.z);
-            this.angular.sub(this.velocity).clampLength(0, (close ? 14 : 40) * ONLINE_DT);
-            p.body.setAngvel(this.velocity.add(this.angular), true);
+                this.qa.fromArray(p.previous.q).invert();
+                this.qb.fromArray(prev.q).multiply(this.qa).normalize();
+                if (this.qb.w < 0) this.qb.set(-this.qb.x, -this.qb.y, -this.qb.z, -this.qb.w);
+                this.error.set(this.qb.x, this.qb.y, this.qb.z).multiplyScalar(close ? 5 : 14).clampLength(0, 3);
+                this.angular.add(this.error);
+                const av = p.body.angvel();
+                this.velocity.set(av.x, av.y, av.z);
+                this.angular.sub(this.velocity).clampLength(0, (close ? 14 : 40) * ONLINE_DT);
+                p.body.setAngvel(this.velocity.add(this.angular), true);
+            }
             p.target = next;
             if (close) this.nearContact = true;
         }
@@ -164,9 +174,58 @@ export class PeerContacts {
     }
 
     afterStep() {
+        let moved = false;
         for (const p of this.peers.values()) {
-            if (p.active && p.target) p.current = physicalPose(p, p.target);
+            if (!p.active || !p.target) continue;
+
+            // Rapier resolves the impact first. If a small residual overlap
+            // remains, project only the remote proxy out of the local hull;
+            // never teleport the driver's chassis or discard outward impact
+            // momentum. This also prevents a delayed snapshot correction from
+            // leaving the two solid hulls interpenetrating for many frames.
+            const position = p.body.translation();
+            const contact = this.localCollider?.contactShape(
+                p.collider.shape, position, p.body.rotation(), CONTACT_QUERY_DISTANCE
+            );
+            if (contact && contact.distance <= CONTACT_QUERY_DISTANCE) {
+                p.contactHoldUntilTick = Math.max(
+                    p.contactHoldUntilTick,
+                    p.tick + CONTACT_IMPULSE_HOLD_TICKS
+                );
+
+                if (contact.distance < -CONTACT_SEPARATION_SLOP) {
+                    this.error.set(contact.normal1.x, 0, contact.normal1.z);
+                    if (this.error.lengthSq() < 0.1) {
+                        this.error.set(position.x - this.localCollider.translation().x, 0,
+                            position.z - this.localCollider.translation().z);
+                    }
+                    if (this.error.lengthSq() < 0.001) this.error.set(1, 0, 0);
+                    this.error.normalize();
+                    const correction = Math.min(
+                        MAX_CONTACT_SEPARATION_PER_TICK,
+                        -contact.distance + CONTACT_SEPARATION_SLOP
+                    );
+                    p.body.setTranslation({
+                        x: position.x + this.error.x * correction,
+                        y: position.y,
+                        z: position.z + this.error.z * correction,
+                    }, true);
+
+                    // Keep the solver's separating velocity; remove only a
+                    // residual component that would drive the proxy inward.
+                    const velocity = p.body.linvel();
+                    const inward = velocity.x * this.error.x + velocity.z * this.error.z;
+                    if (inward < 0) {
+                        this.velocity.set(velocity.x, velocity.y, velocity.z)
+                            .addScaledVector(this.error, -inward);
+                        p.body.setLinvel(this.velocity, true);
+                    }
+                    moved = true;
+                }
+            }
+            p.current = physicalPose(p, p.target);
         }
+        if (moved) this.physics.world.propagateModifiedBodyPositionsToColliders();
     }
 
     // A common presentation transform preserves local/peer separation while
