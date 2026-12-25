@@ -281,7 +281,7 @@ export function createDrivingSystem({
             slipAngle,
             lateralSpeed,
             grounded: contacts >= 2,
-            snap: snap || !chase.ready,
+            snap: snap || !chase.ready || Math.abs(p.y - chase.y) > 8,
         });
 
         if (contacts >= 2 && chaseRoadNormal.lengthSq() > 0.001 && chaseRawUp.y > 0.35) {
@@ -380,7 +380,7 @@ export function createDrivingSystem({
 
         const distance = size.z / 2 + dynamicCamera.rearDistance;
 
-        const cameraHeight = size.y + dynamicCamera.roofOffset + dynamicCamera.airborneLift + dynamicCamera.landingKick;
+        const cameraHeight = size.y + dynamicCamera.roofOffset + dynamicCamera.airborneLift + dynamicCamera.landingKick * 0.18;
 
         const targetHeight = size.y * CHASE_CONFIG.targetHeight;
 
