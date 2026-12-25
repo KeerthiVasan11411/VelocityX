@@ -45,6 +45,11 @@ assert.equal(decodeInputs(new Uint8Array([1, 0, 0, 0, 1, 128])), null);
 queue.accept([{ tick: 9, mask: 1 }, ...commands, { tick: 500, mask: 1 }], 10);
 queue.accept([{ tick: 11, mask: 2 }], 10);
 assert.equal(queue.pending.size, 2);
+const gapQueue = new InputQueue();
+gapQueue.accept([{ tick: 12, mask: 2 }], 10);
+assert.equal(gapQueue.ackTick, 10, "future acknowledgement must not jump over missing ticks");
+gapQueue.accept([{ tick: 11, mask: 1 }], 10);
+assert.equal(gapQueue.ackTick, 12, "acknowledgement advances only after the gap is filled");
 assert.ok(queue.consume(11).accelerate);
 assert.ok(queue.consume(12).brake);
 assert.ok(queue.consume(12 + INPUT_HOLD_TICKS).brake);
@@ -93,6 +98,8 @@ assert.equal(race.tick, 1200);
 // World snapshot: all slots, finite physical state, and one binary attachment.
 const snapshot = race.snapshot(10000);
 assert.equal(snapshot.drivers.length, 8);
+assert.ok(snapshot.drivers.every((d) => d.inputAckTick === 1200),
+    "authoritative snapshots expose each driver's contiguous accepted-input watermark");
 const packet = encodeWorldPoses(snapshot.drivers, new Map(players.map((p) => [p.id, p.slot])));
 assert.equal(decodeWorldPoses(packet).size, 8);
 assert.equal(decodeWorldPoses(packet.slice(0, -1)), null);

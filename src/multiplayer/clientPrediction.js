@@ -14,6 +14,7 @@ export class ClientPrediction {
         Object.assign(this, { epoch, clock, rtt, send, adapter });
         this.tick = 0;
         this.confirmed = -1;
+        this.inputAckTick = 0;
         this.history = new Map([[0, { state: adapter.capture(), mask: 0 }]]);
         this.pending = null;
         this.commands = new Map();
@@ -46,6 +47,8 @@ export class ClientPrediction {
     receive(snapshot) {
         if (!Number.isInteger(snapshot.tick) || snapshot.tick <= this.confirmed ||
             snapshot.tick <= (this.pending?.tick ?? -1)) return;
+        if (Number.isInteger(snapshot.inputAckTick))
+            this.inputAckTick = Math.max(this.inputAckTick, snapshot.inputAckTick);
         this.pending = snapshot;
     }
 
@@ -144,13 +147,14 @@ export class ClientPrediction {
         this.lastMask = mask;
         // Bound memory even if no snapshot arrives during a network outage.
         for (const tick of this.commands.keys()) if (tick < this.scheduledUntil - HISTORY_LIMIT) this.commands.delete(tick);
-        if ((this.scheduledUntil > this.lastSentTick || now - this.lastSent >= 33) &&
-            this.scheduledUntil > this.confirmed) {
+        const resendFrom = Math.max(1, this.confirmed + 1, this.inputAckTick + 1, this.scheduledUntil - 31);
+        if ((this.scheduledUntil > Math.max(this.lastSentTick, this.inputAckTick) || now - this.lastSent >= 33) &&
+            this.scheduledUntil >= resendFrom) {
             const commands = [];
-            for (let tick = Math.max(1, this.confirmed + 1, this.scheduledUntil - 31); tick <= this.scheduledUntil; tick++) {
+            for (let tick = resendFrom; tick <= this.scheduledUntil; tick++) {
                 const command = this.commands.get(tick);
                 if (command !== undefined) commands.push({ tick, mask: command });
-                else commands.length = 0;
+                else { commands.length = 0; break; }
             }
             if (commands.length) {
                 this.send(encodeInputs(commands));

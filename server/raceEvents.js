@@ -174,7 +174,8 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                         if (!peer?.connected || !peer.conn.transport.writable) continue;
                         peer.volatile.emit("race:snapshot:v7", {
                             id: a.id, tick: latest.tick, captured: latest.captured,
-                            own: d.state, progress: d.progress, impact: d.impact, packet,
+                            own: d.state, progress: d.progress, impact: d.impact,
+                            inputAckTick: d.inputAckTick, packet,
                         });
                     }
                 });
