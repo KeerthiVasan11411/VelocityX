@@ -152,7 +152,7 @@ export function createDrivingSystem({
     // Road-relative adaptive chase camera.
 
     const CHASE_CONFIG = {
-        roofOffset: 1.35,
+        roofOffset: 1.10,
 
         rearDistance: 4.4,
 
