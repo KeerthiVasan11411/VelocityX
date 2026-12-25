@@ -172,7 +172,7 @@ export class AuthoritativeRace {
             drivers: [...this.drivers.values()].filter((d) => !d.departed).map((d) => {
                 const state = captureBody(d, d.generation);
                 return {
-                    id: d.id, state, progress: d.rules.standings,
+                    id: d.id, state, progress: d.rules.standings, inputAckTick: d.inbox.ackTick,
                     impact: d.impact && this.tick - d.impact.tick <= Math.ceil(ONLINE_HZ / 4) ? d.impact : null,
                     pose: {
                         p: state.p, q: state.q, v: state.v, generation: d.generation,
