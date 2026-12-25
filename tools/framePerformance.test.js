@@ -18,12 +18,17 @@ assert.ok(timing.report.worstFrameMs >= 119);
 timing.reset();
 assert.equal(timing.report, null);
 assert.equal(timing.text, "FPS --");
-for (const hz of [60, 120, 144, 165]) {
-    const pacer = new FramePacer();
-    pacer.setLimit(60);
-    let rendered = 0;
-    for (let i = 0; i < hz * 10; i++) if (pacer.shouldRender(i * 1000 / hz)) rendered++;
-    assert.ok(Math.abs(rendered - 600) <= 1, `${hz} Hz: ${rendered}`);
+// A 120 FPS adaptive ceiling follows 60/90/120 Hz displays, while
+// explicit 60/90 FPS caps remain stable on faster displays.
+for (const hz of [60, 90, 120, 144, 165]) {
+    for (const cap of [60, 90, 120]) {
+        const pacer = new FramePacer();
+        pacer.setLimit(cap);
+        let rendered = 0;
+        for (let i = 0; i < hz * 10; i++) if (pacer.shouldRender(i * 1000 / hz)) rendered++;
+        const expected = Math.min(hz, cap) * 10;
+        assert.ok(Math.abs(rendered - expected) <= 1, `${hz} Hz / ${cap} FPS: ${rendered} vs ${expected}`);
+    }
 }
 const pacer = new FramePacer();
 pacer.setLimit(60);
