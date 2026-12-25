@@ -37,6 +37,21 @@ for (let seq = 0; seq < 6; seq++) {
     receiveSnapshot(peer, makePose(seq), 5 + seq * FRAME_MS);
 }
 
+// Missing optional server timestamps must fall back to arrival timing,
+// not become a large negative but finite timeline after null arithmetic.
+const timestampFallbackPeer = { buffer: [], delay: 30, jitter: 0, lastSeq: -1 };
+const snapshotInterval = 1000 / 30;
+for (let seq = 0; seq < 6; seq++) {
+    const pose = { ...makePose(seq), captured: null, sent: null };
+    receiveSnapshot(timestampFallbackPeer, pose, 2000 + seq * snapshotInterval);
+}
+assert.equal(timestampFallbackPeer.buffer.length, 6);
+assert.ok(Math.abs(
+    timestampFallbackPeer.buffer.at(-1).t -
+    timestampFallbackPeer.buffer[0].t -
+    5 * snapshotInterval
+) < 1e-6, "missing timestamps use the expected 30 Hz arrival interval");
+
 const normal = sampleSnapshot(peer, 5 + 5 * FRAME_MS);
 assert.equal(peer.mode, "INTERP");
 assert.ok(normal.p[0] >= makePose(3).p[0] - 0.05);
