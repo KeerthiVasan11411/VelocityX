@@ -35,6 +35,9 @@ export function createVehicleChassis(physics, vehicle) {
     const wheelRestLength = rest;
     const wheelStaticEq = rest - 9.81 / (4 * stiffness);
     const body = world.createRigidBody(vehicleBodyDescription(RAPIER, vehicle));
+    let controller = null;
+
+    try {
 
     // Wheels use raycast suspension.
 
@@ -51,7 +54,7 @@ export function createVehicleChassis(physics, vehicle) {
         body
     );
 
-    const controller = world.createVehicleController(body);
+        controller = world.createVehicleController(body);
 
     controller.indexUpAxis = 1;
     controller.setIndexForwardAxis = 2;
@@ -93,5 +96,11 @@ export function createVehicleChassis(physics, vehicle) {
     }
 
     const dynamics = createVehicleDynamics({ vehicle, body, controller, step: world.timestep });
-    return { body, controller, collider, dynamics, wheelRestLength, wheelStaticEq };
+
+        return { body, controller, collider, dynamics, wheelRestLength, wheelStaticEq };
+    } catch (error) {
+        if (controller) world.removeVehicleController(controller);
+        world.removeRigidBody(body);
+        throw error;
+    }
 }
