@@ -29,70 +29,69 @@ const MIRROR_OBJECT_BY_VEHICLE = {
 };
 
 const COCKPIT_PROFILES = {
-        "executive-sedan": {
-            eyeOffset: [-0.3, 0.44, -0.31],
-            lookY: -0.19,
-            lookDistance: 10,
-            fov: 73,
-        },
+    "executive-sedan": {
+        eyeOffset: [-0.3, 0.44, -0.31],
+        lookY: -0.19,
+        lookDistance: 10,
+        fov: 73,
+    },
 
-        "sport-sedan": {
-            eyeOffset: [-0.28, 0.405, -0.31],
-            lookY: -0.16,
-            lookDistance: 10,
-            fov: 73,
-        },
+    "sport-sedan": {
+        eyeOffset: [-0.28, 0.405, -0.31],
+        lookY: -0.16,
+        lookDistance: 10,
+        fov: 73,
+    },
 
-        "luxury-limousine": {
-            eyeOffset: [-0.4, 0.415, -0.34],
-            lookY: -0.15,
-            lookDistance: 10,
-            fov: 73,
-        },
+    "luxury-limousine": {
+        eyeOffset: [-0.4, 0.415, -0.34],
+        lookY: -0.15,
+        lookDistance: 10,
+        fov: 73,
+    },
 
-        "boxy-off-roader": {
-            eyeOffset: [-0.43, 0.42, -0.33],
-            lookY: -0.17,
-            lookDistance: 10,
-            fov: 73,
-        },
+    "boxy-off-roader": {
+        eyeOffset: [-0.43, 0.42, -0.33],
+        lookY: -0.17,
+        lookDistance: 10,
+        fov: 73,
+    },
 
-        "muscle-coupe": {
-            eyeOffset: [-0.4, 0.425, -0.27],
-            lookY: -0.27,
-            lookDistance: 10,
-            fov: 73,
-        },
+    "muscle-coupe": {
+        eyeOffset: [-0.4, 0.425, -0.27],
+        lookY: -0.27,
+        lookDistance: 10,
+        fov: 73,
+    },
 
-        "retro-city-car": {
-            eyeOffset: [-0.3, 0.39, -0.27],
-            lookY: -0.35,
-            lookDistance: 10,
-            fov: 75,
-        },
+    "retro-city-car": {
+        eyeOffset: [-0.3, 0.39, -0.27],
+        lookY: -0.35,
+        lookDistance: 10,
+        fov: 75,
+    },
 
-        "electric-fastback": {
-            eyeOffset: [-0.3, 0.44, -0.39],
-            lookY: -0.48,
-            lookDistance: 10,
-            fov: 75,
-        },
+    "electric-fastback": {
+        eyeOffset: [-0.3, 0.44, -0.39],
+        lookY: -0.48,
+        lookDistance: 10,
+        fov: 75,
+    },
 
-        "mid-engine-supercar": {
-            eyeOffset: [-0.38, 0.365, -0.22],
-            lookY: -0.38,
-            lookDistance: 10,
-            fov: 75,
-        },
+    "mid-engine-supercar": {
+        eyeOffset: [-0.38, 0.365, -0.22],
+        lookY: -0.38,
+        lookDistance: 10,
+        fov: 75,
+    },
 
-        "rear-engine-sports-coupe": {
-            eyeOffset: [-0.355, 0.405, -0.215],
-            lookY: -0.62,
-            lookDistance: 10,
-            fov: 75,
-        },
+    "rear-engine-sports-coupe": {
+        eyeOffset: [-0.355, 0.405, -0.215],
+        lookY: -0.62,
+        lookDistance: 10,
+        fov: 75,
+    },
     };
-
 
 function loadVehicleTemplate(config) {
     if (!vehicleTemplateLoads.has(config.id)) {
@@ -176,7 +175,9 @@ export function instantiateVehicle(config, gltf) {
         };
     });
 
-    const mirrorName = MIRROR_OBJECT_BY_VEHICLE[config.id];
+    const mirrorName = Object.hasOwn(MIRROR_OBJECT_BY_VEHICLE, config.id)
+        ? MIRROR_OBJECT_BY_VEHICLE[config.id]
+        : null;
     if (mirrorName) {
         const mirror = model.getObjectByName(mirrorName);
         if (mirror) mirror.visible = false;
@@ -198,7 +199,6 @@ export function instantiateVehicle(config, gltf) {
     // ========================================================
     // eyeOffset is relative to the steering-wheel pivot.
     // Each vehicle can be calibrated independently.
-
 
 
     const cockpitProfile = COCKPIT_PROFILES[config.id] ?? COCKPIT_PROFILES["executive-sedan"];
