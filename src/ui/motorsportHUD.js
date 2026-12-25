@@ -301,7 +301,8 @@ export async function installMotorsportHUD({
         fps = true,
         mini = true,
         quality = "High",
-        fpsLimit = 0;
+        // Adaptive mode follows display-synchronised RAF, with a 120 Hz ceiling.
+        fpsLimit = 120;
 
     // Motion blur is opt-in by default. A saved user preference
     // below still overrides this value.
@@ -315,11 +316,11 @@ export async function installMotorsportHUD({
         )
             ? saved.motionBlurQuality
             : quality;
-        if ([0, 60, 120].includes(Number(saved.fpsLimit))) {
+        if ([0, 60, 90, 120].includes(Number(saved.fpsLimit))) {
             fpsLimit = Number(saved.fpsLimit);
         } else {
-            // Old 30 FPS setting must never silently carry into the new renderer.
-            fpsLimit = 0;
+            // Invalid or obsolete values fall back to the adaptive 120 FPS ceiling.
+            fpsLimit = 120;
         }
         if (typeof saved.fps === "boolean") fps = saved.fps;
         if (typeof saved.mini === "boolean") mini = saved.mini;
@@ -728,7 +729,7 @@ export async function installMotorsportHUD({
                 ]);
         if (name === "settings") {
             content.innerHTML =
-                `<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
+                `<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
                 buttons([["main", "BACK"]]);
             for (const k of ["master", "engine", "effects"])
                 $("vx-audio-" + k).oninput = (e) =>
