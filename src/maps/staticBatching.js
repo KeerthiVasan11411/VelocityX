@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pacificRouteFrusta, splitSpatialMesh } from "./spatialMeshCulling.js";
 
-export function optimizeStaticMap(root, scene) {
+export function optimizeStaticMap(root, scene, track = null) {
     const CELL_SIZE = 320;
     const MAX_BATCH_VERTICES = 480000;
 
     const groups = new Map();
+    const views = pacificRouteFrusta(track);
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
@@ -167,8 +169,6 @@ export function optimizeStaticMap(root, scene) {
         const cellZ = Math.floor(center.z / CELL_SIZE);
 
         const key = [
-            cellX,
-            cellZ,
             compatibleMaterial,
             signature,
             Boolean(geometry.index),
@@ -180,11 +180,13 @@ export function optimizeStaticMap(root, scene) {
         let group = groups.get(key);
 
         if (!group) {
-            group = [];
+            group = new Map();
             groups.set(key, group);
         }
 
-        group.push(mesh);
+        const cell = cellX + "/" + cellZ;
+        if (!group.has(cell)) group.set(cell, []);
+        group.get(cell).push({ mesh, bounds: box.clone(), faces: (geometry.index?.count ?? geometry.attributes.position.count) / 3 });
     });
 
     const renderRoot = new THREE.Group();
@@ -242,25 +244,88 @@ export function optimizeStaticMap(root, scene) {
         }
     }
 
-    for (const meshes of groups.values()) {
-        let chunk = [];
-        let vertexCount = 0;
-
-        for (const mesh of meshes) {
-            const count = mesh.geometry.attributes.position.count;
-
-            if (chunk.length && vertexCount + count > MAX_BATCH_VERTICES) {
-                createBatch(chunk);
+    // An opaque material can be safely merged across cells if the actual
+    // route views favor fewer draw submissions over more frustum-culling.
+    // Keep the original 320 m grouping for materials where culling wins.
+    function chunks(entries) {
+        const result = [];
+        let chunk = [], count = 0;
+        for (const entry of entries) {
+            const n = entry.mesh.geometry.attributes.position.count;
+            if (chunk.length && count + n > MAX_BATCH_VERTICES) {
+                result.push(chunk);
                 chunk = [];
-                vertexCount = 0;
+                count = 0;
             }
-
-            chunk.push(mesh);
-            vertexCount += count;
+            chunk.push(entry);
+            count += n;
         }
-
-        createBatch(chunk);
+        if (chunk.length) result.push(chunk);
+        return result;
     }
+
+    function workload(batches) {
+        let draws = 0, triangles = 0;
+        for (const batch of batches) {
+            const bounds = new THREE.Box3();
+            let faces = 0;
+            for (const entry of batch) {
+                bounds.union(entry.bounds);
+                faces += entry.faces;
+            }
+            // Conservative bounds for a world-space merged geometry.
+            const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+            for (const view of views) if (view.intersectsSphere(sphere)) {
+                draws++;
+                triangles += faces;
+            }
+        }
+        return { draws, triangles, cost: draws * 700 + triangles };
+    }
+
+    const batching = { expandedGroups: 0, baselineBatches: 0, selectedBatches: 0, estimatedBaselineDraws: 0, estimatedSelectedDraws: 0 };
+    for (const cells of groups.values()) {
+        const baseline = [...cells.values()].flatMap(chunks);
+        const combined = chunks([...cells.values()].flat());
+        let selected = baseline;
+        const original = workload(baseline);
+        let estimate = original;
+        if (views.length && combined.length < baseline.length) {
+            const candidate = workload(combined);
+            if (candidate.draws < original.draws && candidate.cost < original.cost * .9) {
+                selected = combined;
+                estimate = candidate;
+                batching.expandedGroups++;
+            }
+        }
+        batching.baselineBatches += baseline.length;
+        batching.selectedBatches += selected.length;
+        batching.estimatedBaselineDraws += original.draws;
+        batching.estimatedSelectedDraws += estimate.draws;
+        for (const entries of selected) createBatch(entries.map(entry => entry.mesh));
+    }
+    renderRoot.userData.adaptiveBatching = batching;
+
+    // Preserve the original geometry for physics; only replace its visible
+    // representation. Split only meshes where route-view sampling predicts
+    // a net submission saving, otherwise retain the existing batches.
+    const stats = { views: views.length, splitMeshes: 0, chunks: 0, beforeTriangles: 0, afterTriangles: 0, beforeCalls: 0, afterCalls: 0 };
+    const candidates = [];
+    root.traverse(mesh => { if (mesh.isMesh && visibleInHierarchy(mesh)) candidates.push(mesh); });
+    renderRoot.traverse(mesh => { if (mesh.isMesh && mesh.visible) candidates.push(mesh); });
+    for (const mesh of candidates) {
+        const result = splitSpatialMesh(mesh, views);
+        if (!result) continue;
+        mesh.visible = false;
+        for (const chunk of result.meshes) renderRoot.add(chunk);
+        stats.splitMeshes++;
+        stats.chunks += result.meshes.length;
+        stats.beforeTriangles += result.before;
+        stats.afterTriangles += result.after;
+        stats.beforeCalls += result.beforeCalls;
+        stats.afterCalls += result.afterCalls;
+    }
+    renderRoot.userData.spatialCulling = { ...stats, batching };
 
     renderRoot.updateMatrixWorld(true);
 

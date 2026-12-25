@@ -147,34 +147,26 @@ The host controls the race configuration and starts the race after the required 
 
 ## Multiplayer Synchronization
 
-The multiplayer system includes more than basic position broadcasting.
+VelocityX protocol **10** uses an authoritative, input-driven racing simulation.
 
-VelocityX implements:
+| Component | Implementation |
+|---|---|
+| Physics | 60 Hz online (120 Hz offline) Rapier, shared vehicle dynamics and original map/body collision geometry |
+| Network snapshots | 30 Hz, server-timestamped, binary world poses and local authoritative state |
+| Client inputs | Tick-stamped control masks, redundant recent commands, bounded input queues |
+| Local response | Client-side prediction, acknowledged-tick reconciliation, bounded replay and visual-only corrections |
+| Remote cars | Adaptive interpolation for distant cars; bounded near-car contact prediction with finite-mass collision bodies |
+| Collisions and results | Single server physics world, server checkpoint validation, server-controlled recovery and classification |
+| Isolation | One disposable OS process per race; one active race per low-memory host |
+| Transport | Existing Socket.IO (WebSocket/TCP); unreliable-style volatile updates, not UDP |
 
-- Vehicle pose synchronization
-- Position and rotation synchronization
-- Velocity synchronization
-- Steering synchronization
-- Wheel rotation synchronization
-- Vehicle state synchronization
-- Headlight synchronization
-- Snapshot handling
-- Remote vehicle interpolation
-- Pose reconciliation
-- Server clock synchronization
-- Packet sequence validation
-- Respawn generation tracking
-- Multiplayer collision handling
-- Race progress synchronization
-- Server-managed race standings
-- Network telemetry
-- Development network-condition simulation
+The client never submits a vehicle position, collision impulse, lap result or finish claim. Race workers load trusted assets from the repository; no rendering is performed on the server. Offline mode retains the original shared driving system and camera.
 
-The current multiplayer race protocol is:
+Production builds first compile the client, then prepare trusted compact collision mesh packs and vehicle hulls in `dist/vx-server-assets/` (generated, not committed or served over HTTP). A portable SHA-256 manifest verifies both the packs and their source content independently of filesystem timestamps or checkout path. Server startup validates the deployed artifacts, reports `raceAssets: "prepared"` at `/health`, and refuses an incomplete build; race processes reconstruct the exact original collision meshes from verified packs, with no runtime GLB rebuild fallback. Use `npm ci && npm run build` as the Render build command and `npm start` as the start command. For local development, `npm run server` prepares packs before starting. The multiplayer lobby prepares the selected map before accepting readiness; internal map transitions preserve the room request and skip the VASS startup animation. The loading screen reports server and driver preparation, supports cancellation, and releases the room on timeout or failure.
 
-```text
-Protocol Version: 4
-```
+The server runs a five-second tick-based countdown, after both the server and every participating client have loaded the required assets. The server uses bounded native WebAssembly compilation, memory monitoring, and a separate disposable simulation process. The next match cannot start until the previous simulation process has exited. A simulation overload fails the race safely rather than silently dropping physics ticks or restarting the lobby. All players must use the same multiplayer protocol version.
+
+Reconciliation restores rigid-body state, drift state and the previous tick's suspension support normals, then replays pending commands. Soft corrections are rate-limited; major drift or authoritative recovery still corrects immediately. Close opponents use finite-mass prediction bodies with bounded velocity tracking, and share the local correction transform during close contacts. The server still resolves actual dynamic car-to-car momentum. Rapier's internal solver caches are not fully serialized, and residual corrections during contact or packet loss are expected. The multiplayer HUD displays the latest application RTT from existing clock probes, with stale samples marked unavailable. This is an original architecture inspired by competitive-game networking principles, not a reproduction of any proprietary game's implementation or guaranteed WAN performance.
 
 ---
 
@@ -609,7 +601,7 @@ Run the project's source validation:
 npm test
 ```
 
-The current validation checks the Node.js syntax of the server entry point and main game module.
+Validation includes syntax checks, snapshot interpolation, input protocol bounds, fixed-clock behavior, eight-player Rapier simulation, actual car-car collisions, deterministic latency/jitter/loss/recovery simulations, independent steering response and near-peer hull separation. Run `node tools/gameplayPrediction.test.js --real` after preparing the real assets to also exercise both maps. When the public GLBs are present, it also loads both real maps and all nine vehicle hulls for an eight-car smoke test. CI requires the assets. Run the real-asset test explicitly with `npm run test:assets`. The live integration test drives eight Socket.IO clients through the real race process, snapshots and disconnect cleanup. Use `npm run test:race-endurance` for repeated sessions and `npm run test:browser-race` for graphical Chromium integration. For live browser playtests, run `vxNetcodeDiagnostics()` in the developer console to inspect RTT, input lead, acknowledged/predicted ticks, corrections and per-peer buffer metrics.
 
 ---
 
@@ -644,7 +636,7 @@ The CI workflow performs:
 1. Repository checkout
 2. Node.js setup
 3. Dependency installation
-4. Syntax validation
+4. Lint, syntax, protocol, physics and actual-asset tests
 5. Production build
 
 Workflow configuration:
@@ -671,13 +663,11 @@ Server-side protections include:
 - Room-state validation
 - Host permission checks
 - Race-state checks
-- Packet sequence validation
-- Position and rotation bounds
-- Velocity bounds
-- Vehicle-size validation
-- Steering validation
-- Contact validation
-- Respawn generation validation
+- Race ID and protocol validation
+- Bounded input ticks, redundant batches, per-socket input rate limits
+- Neutral controls after stale input
+- Trusted server map and vehicle physics; no client-supplied position or finishing claims
+- Worker capacity limit and loading/runtime watchdog
 - Restricted Socket.IO message size
 - Explicit CORS handling
 

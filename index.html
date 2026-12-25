@@ -747,6 +747,7 @@
             <div class="vx-line"></div>
 
             <div data-loading-text>Preparing your vehicle...</div>
+            <button data-cancel-loading type="button" hidden style="align-self:flex-start;margin-top:24px;background:#151d27;color:white;border:1px solid #66717e;padding:10px 20px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer">CANCEL LOADING</button>
         </section>
 
         <script id="vx-real-match-loader-restore">
@@ -1906,6 +1907,15 @@
 
                 if (retry) {
                     retry.hidden = false;
+                } else {
+                    const loading = document.getElementById("vx-loading");
+                    loading.hidden = false;
+                    loading.querySelector("[data-loading-text]").textContent = "Unable to load VelocityX. Reload to retry.";
+                    sessionStorage.removeItem("vx-gameplay-transition-v4");
+                    const cancel = loading.querySelector("[data-cancel-loading]");
+                    cancel.hidden = false;
+                    cancel.textContent = "RETRY";
+                    cancel.onclick = () => location.reload();
                 }
             });
         </script>

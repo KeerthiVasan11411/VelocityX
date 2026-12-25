@@ -1,4 +1,8 @@
-import { createBodyCollider } from "../vehicles/bodyCollision.js";
+import { captureBody, restoreBody } from "./networkState.js";
+import { createVehicleChassis } from "./vehicleChassis.js";
+import { PeerContacts } from "./peerContacts.js";
+import { PHYSICS_DT } from "./vehicleDynamics.js";
+import { ONLINE_DT } from "../multiplayer/authoritativeProtocol.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
@@ -20,6 +24,21 @@ export function createDrivingSystem({
     onStart,
 }) {
     let physics = null;
+    let physicsPromise = null;
+    let peerContacts = null, peerSampler = null;
+    function preparePhysics() {
+        if (physics) return Promise.resolve(physics);
+        if (!physicsPromise) {
+            physicsPromise = createPhysicsWorld(scene).then((prepared) => {
+                physics = prepared;
+                return physics;
+            }).catch((error) => {
+                physicsPromise = null;
+                throw error;
+            });
+        }
+        return physicsPromise;
+    }
     let cockpitWarmupGeneration = 0;
 
     async function warmCockpitPrograms() {
@@ -103,89 +122,12 @@ export function createDrivingSystem({
             
         }
     }
-    let respawnGeneration = 0; // VX_NETCODE_V4_STAGE2B
+    let respawnGeneration = 0;
     let audioQueue = null,
         audioCollider = null,
         audioImpact = null,
         audioSerial = 0;
-    let lastPeerCollisionTime = -Infinity;
-    let lastWallHitTime = -Infinity;
-    const oppTarget = new THREE.Vector3();
-    const oppDelta = new THREE.Vector3();
-    const oppOld = new THREE.Vector3();
-    const opponents = new Map();
-    function clearOpponents() {
-        for (const p of opponents.values()) physics.world.removeRigidBody(p.body);
-        opponents.clear();
-    }
-    function syncOpponent(id, pose, size) {
-        if (!physics || !active || !body) return;
-        const { RAPIER, world } = physics;
-        let p = opponents.get(id);
-        if (!p) {
-            const rb = world.createRigidBody(
-                RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(...pose.p)
-            );
-            rb.setRotation({ x: pose.q[0], y: pose.q[1], z: pose.q[2], w: pose.q[3] }, true);
-            world.createCollider(
-                RAPIER.ColliderDesc.roundCuboid(size.x * 0.44, size.y * 0.27, size.z * 0.46, 0.06)
-                    .setTranslation(0, size.y * 0.58, 0)
-                    .setFriction(0.18)
-                    .setRestitution(0.08)
-                    .setCollisionGroups(0x00020001),
-                rb
-            );
-            p = { body: rb };
-            opponents.set(id, p);
-        }
-        p.pose = pose;
-        p.received = performance.now();
-    }
-    function stepOpponents() {
-        const now = performance.now();
-        for (const [id, p] of opponents) {
-            const age = (now - p.received) / 1000;
-            if (age > 0.3) {
-                physics.world.removeRigidBody(p.body);
-                opponents.delete(id);
-                continue;
-            }
-
-            const v = p.pose.v;
-
-            // The supplied pose has already passed through
-            // network interpolation and visual reconciliation.
-
-            const horizontalSpeed = Math.hypot(v[0], v[2]);
-
-            const lead = Math.min(0.02, Math.max(0, age), 0.5 / Math.max(horizontalSpeed, 0.001));
-
-            const verticalLead = THREE.MathUtils.clamp(v[1] * lead, -0.08, 0.08);
-
-            oppTarget.set(
-                p.pose.p[0] + v[0] * lead,
-                p.pose.p[1] + verticalLead,
-                p.pose.p[2] + v[2] * lead
-            );
-            const old = p.body.translation();
-            oppOld.set(old.x, old.y, old.z);
-            oppDelta.subVectors(oppTarget, oppOld);
-            const q = p.pose.q,
-                rot = { x: q[0], y: q[1], z: q[2], w: q[3] };
-            if (oppDelta.length() > 12) {
-                p.body.setTranslation(oppTarget, true);
-                p.body.setRotation(rot, true);
-            } else {
-                oppDelta.clampLength(0, Math.max(12, Math.hypot(...v) + 8) * step);
-                p.body.setNextKinematicTranslation({
-                    x: old.x + oppDelta.x,
-                    y: old.y + oppDelta.y,
-                    z: old.z + oppDelta.z,
-                });
-                p.body.setNextKinematicRotation(rot);
-            }
-        }
-    }
+    let lastAuthoritativeImpact = -1;
     let vehicle = null;
     let effects = null;
     let cockpit = null;
@@ -735,51 +677,19 @@ export function createDrivingSystem({
     };
 
     let accumulator = 0;
-    let steering = 0;
-
-    const DRIFT_CONFIG = Object.freeze({
-        entrySpeed: 35 / 3.6,
-        exitSpeed: 18 / 3.6,
-
-        entryResponse: 6.5,
-        recoveryResponse: 7.5,
-        directionResponse: 8,
-
-        minimumAngle: (10 * Math.PI) / 180,
-        maximumAngle: (28 * Math.PI) / 180,
-
-        maximumLateralAcceleration: 18,
-        headingResponse: 6,
-        yawResponse: 7,
-
-        frontGrip: 1.85,
-        rearGrip: 1.15,
-
-        frontStiffness: 1.0,
-        rearStiffness: 0.65,
-
-        driftBrake: 2,
-        poweredDriftForce: 0.92,
-        brakeTapWindow: 0.24,
-    });
-
-    let driftBlend = 0;
-    let driftDirection = 0;
-    let driftSide = 0;
-    let driftActive = false;
-    let driftConsumed = false;
-    let driftNeutralTime = 0;
-    let driftCounterTime = 0;
-    let driftSlipFactor = 1;
-    let brakeHoldTime = 0;
-    let wasBrake = false;
-    let wasHandbrake = false;
-
-    // Keeps an existing drift alive across very short road/contact seams.
-    let driftSupportGrace = 0;
+    let dynamics = null;
+    let networkPrediction = null;
+    let networkInputTimer = null;
+    let networkPaused = false;
+    const renderCorrection = new THREE.Vector3();
+    const rotationCorrection = new THREE.Quaternion();
+    const correctionQuat = new THREE.Quaternion();
+    const networkVisualPosition = new THREE.Vector3();
+    let presentationAt = null;
+    let startGeneration = 0;
     let travelled = 0;
 
-    const step = 1 / 120;
+    let step = PHYSICS_DT;
 
     // MOBILITY_RECOVERY
     let stuckTime = 0,
@@ -803,7 +713,7 @@ export function createDrivingSystem({
         body.setRotation(pose.rotation, true);
         body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        steering = 0;
+        dynamics.state.steering = 0;
         vehicle.root.position.copy(pose.position);
         vehicle.root.quaternion.copy(pose.rotation);
         previousPosition.copy(pose.position);
@@ -879,6 +789,7 @@ export function createDrivingSystem({
         };
     }
     function recoverTrack() {
+        if (race?.online) { networkPrediction?.requestRecovery(); return; }
         if (!active || !body || inspectionMode || inspectionAnimation || race?.locked || !recoveryPose) return;
         resetTransientDrivingState();
         recoverMobility(recoveryPose);
@@ -985,42 +896,8 @@ export function createDrivingSystem({
 
     // Scratch math objects to avoid per-step allocations
     const physForward = new THREE.Vector3();
-    const physQuat = new THREE.Quaternion();
-    const physRoadUp = new THREE.Vector3();
-    const physTmpN = new THREE.Vector3();
-    const physTangent = new THREE.Vector3();
-    const physSide = new THREE.Vector3();
-    const physVel = new THREE.Vector3();
-    const physAero = new THREE.Vector3();
-    const physNormal = new THREE.Vector3();
-    const physSurfaceVel = new THREE.Vector3();
-    const physDir = new THREE.Vector3();
-    const physNextDir = new THREE.Vector3();
-    const physTargetVel = new THREE.Vector3();
-    const physCorrectedVel = new THREE.Vector3();
-    const physChassisFwd = new THREE.Vector3();
-    const physDesiredHeading = new THREE.Vector3();
-    const physCross = new THREE.Vector3();
-    const physOmega = new THREE.Vector3();
-    const physUp = new THREE.Vector3();
-    const physYawRate = new THREE.Vector3();
-    const physTiltRate = new THREE.Vector3();
-    const physError = new THREE.Vector3();
-    const physDelta = new THREE.Vector3();
-
-    function synchronizePhysicsState() {
-        driftConsumed = false;
-        driftNeutralTime = 0;
-        driftCounterTime = 0;
-        driftSide = 0;
-        driftSlipFactor = 1;
-        brakeHoldTime = 0;
-        wasBrake = false;
-        wasHandbrake = false;
-
-        driftBlend = 0;
-        driftDirection = 0;
-        driftActive = false;
+    function synchronizePhysicsState(reset = true) {
+        if (reset) dynamics?.reset();
 
         const p = body.translation();
         const q = body.rotation();
@@ -1033,8 +910,8 @@ export function createDrivingSystem({
 
         previousPhysicsRotation.copy(currentPhysicsRotation);
 
-        previousPhysicsSteering = steering;
-        currentPhysicsSteering = steering;
+        previousPhysicsSteering = dynamics.state.steering;
+        currentPhysicsSteering = dynamics.state.steering;
 
         for (let i = 0; i < 4; i++) {
             const angle = controller.wheelRotation(i) || 0;
@@ -1069,7 +946,7 @@ export function createDrivingSystem({
 
         currentPhysicsRotation.set(q.x, q.y, q.z, q.w);
 
-        currentPhysicsSteering = steering;
+        currentPhysicsSteering = dynamics.state.steering;
 
         for (let i = 0; i < 4; i++) {
             currentWheelRotation[i] = controller.wheelRotation(i) || 0;
@@ -1408,17 +1285,7 @@ export function createDrivingSystem({
     }
 
     function resetTransientDrivingState() {
-        driftActive = false;
-        driftBlend = 0;
-        driftDirection = 0;
-        driftSide = 0;
-        driftConsumed = false;
-        driftNeutralTime = 0;
-        driftCounterTime = 0;
-        driftSlipFactor = 1;
-        brakeHoldTime = 0;
-        wasBrake = false;
-        wasHandbrake = false;
+        dynamics?.reset();
     }
 
     function resetAllInputs(reason = "explicit") {
@@ -1426,7 +1293,7 @@ export function createDrivingSystem({
         keyboardHeld.clear();
         releaseTouch();
         keys.clear();
-        resetTransientDrivingState();
+        if (!networkPrediction) resetTransientDrivingState();
     }
 
     for (const button of touchButtons) {
@@ -1692,7 +1559,6 @@ export function createDrivingSystem({
     });
 
     function removeCurrentVehicle() {
-        clearOpponents();
 
         if (!vehicle) return;
 
@@ -1740,7 +1606,7 @@ export function createDrivingSystem({
         body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         body.setAngvel({ x: 0, y: 0, z: 0 }, true);
 
-        steering = 0;
+        dynamics.state.steering = 0;
         accumulator = 0;
 
         vehicle.root.position.copy(position);
@@ -1766,19 +1632,19 @@ export function createDrivingSystem({
         leaveInspectionMode();
 
         loading = true;
+        const generation = ++startGeneration;
 
         let next = null;
 
         try {
-            if (!physics) {
-                physics = await createPhysicsWorld(scene);
-            }
+            await preparePhysics();
+            if (generation !== startGeneration) return;
 
             next = await loadVehicle(selectedCar);
+            if (generation !== startGeneration) { disposeVehicle(next); return; }
 
-            const { RAPIER, world } = physics;
+            const { RAPIER } = physics;
 
-            const spec = VEHICLE_SPECS[next.config.id];
 
             removeCurrentVehicle();
 
@@ -1793,90 +1659,13 @@ export function createDrivingSystem({
             // Prepare first-person resources before the player's first C press.
             void warmCockpitPrograms();
 
-            const size = vehicle.size;
-            const comY =
-                vehicle.wheels.reduce((sum, w) => sum + w.position.y, 0) / 4 + size.y * 0.08;
-            const stiffness = THREE.MathUtils.clamp(26 + (size.y - 1.4) * 4, 24, 34);
-            const rest = THREE.MathUtils.clamp(size.y * 0.22, 0.3, 0.42);
-            wheelRestLength = rest;
-            wheelStaticEq = rest - 9.81 / (4 * stiffness);
-            const inertia = {
-                x: ((spec.mass * (size.y ** 2 + size.z ** 2)) / 12) * 1.4,
-                y: (spec.mass * (size.x ** 2 + size.z ** 2)) / 12,
-                z: ((spec.mass * (size.x ** 2 + size.y ** 2)) / 12) * 2.0,
-            };
-
-            body = world.createRigidBody(
-                RAPIER.RigidBodyDesc.dynamic()
-                    .setLinearDamping(0.08)
-                    .setAngularDamping(0.8)
-                    .setAdditionalMassProperties(spec.mass, { x: 0, y: comY, z: 0 }, inertia, {
-                        x: 0,
-                        y: 0,
-                        z: 0,
-                        w: 1,
-                    })
-                    .setCcdEnabled(true)
-            );
-
-            // Wheels use raycast suspension.
-
-            const chassis = createBodyCollider(RAPIER, vehicle);
-
+            step = network ? ONLINE_DT : PHYSICS_DT;
+            physics.world.timestep = step;
+            const chassis = createVehicleChassis(physics, vehicle);
+            ({ body, controller, collider: audioCollider, dynamics, wheelRestLength, wheelStaticEq } = chassis);
             audioQueue ??= new RAPIER.EventQueue(true);
-            audioCollider = world.createCollider(
-                chassis
-                    .setActiveEvents(
-                        RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS |
-                            0,
-                    )
-                    .setContactForceEventThreshold(1000),
-                body
-            );
             audioImpact = null;
-            lastPeerCollisionTime = -Infinity;
-            lastWallHitTime = -Infinity;
-
-            controller = world.createVehicleController(body);
-
-            controller.indexUpAxis = 1;
-            controller.setIndexForwardAxis = 2;
-
-            for (let i = 0; i < vehicle.wheels.length; i++) {
-                const wheel = vehicle.wheels[i];
-
-                const restLength = rest;
-
-                const connection = {
-                    x: wheel.position.x,
-
-                    y: wheel.position.y + restLength - 9.81 / (4 * stiffness),
-
-                    z: wheel.position.z,
-                };
-
-                controller.addWheel(
-                    connection,
-                    { x: 0, y: -1, z: 0 },
-                    { x: -1, y: 0, z: 0 },
-                    restLength,
-                    wheel.radius
-                );
-
-                controller.setWheelSuspensionStiffness(i, stiffness);
-
-                controller.setWheelSuspensionCompression(i, 2 * Math.sqrt(stiffness) * 0.72);
-
-                controller.setWheelSuspensionRelaxation(i, 2 * Math.sqrt(stiffness) * 0.88);
-
-                controller.setWheelMaxSuspensionForce(i, spec.mass * 9.81 * 0.85);
-
-                controller.setWheelMaxSuspensionTravel(i, rest * 0.85);
-
-                controller.setWheelFrictionSlip(i, 2.2);
-
-                controller.setWheelSideFrictionStiffness(i, 1.15);
-            }
+            lastAuthoritativeImpact = -1;
 
             scene.add(vehicle.root);
 
@@ -1897,16 +1686,23 @@ export function createDrivingSystem({
 
             
 
+            if (generation !== startGeneration) return;
             stop();
-
-            alert("Vehicle setup failed: " + error.message);
+            throw error;
         } finally {
             loading = false;
         }
     }
 
     function stop() {
-        clearOpponents();
+        peerContacts?.clear();
+        peerContacts = null;
+        peerSampler = null;
+        startGeneration++;
+        setNetworkPrediction(null);
+        renderCorrection.set(0, 0, 0);
+        rotationCorrection.identity();
+        presentationAt = null;
         race?.stop();
 
         inspectionAnimation = null;
@@ -2040,746 +1836,70 @@ export function createDrivingSystem({
         }
     }
 
-    function physicsStep() {
+    function readControls() {
+        return {
+            accelerate: pressed("KeyW", "ArrowUp"),
+            brake: pressed("KeyS", "ArrowDown"),
+            left: pressed("KeyA", "ArrowLeft"),
+            right: pressed("KeyD", "ArrowRight"),
+            handbrake: pressed("Space"),
+            headlights: !!effects?.headlightsEnabled,
+        };
+    }
+    function networkControls() {
+        if (!active || networkPaused || document.hidden || inspectionMode ||
+            document.body.classList.contains("vx-menu-open")) return { headlights: !!effects?.headlightsEnabled };
+        return readControls();
+    }
+    function setNetworkPrediction(prediction) {
+        if (networkInputTimer !== null) clearInterval(networkInputTimer);
+        networkInputTimer = null;
+        networkPrediction = prediction;
+        networkPaused = false;
+        if (prediction) {
+            prediction.pump(networkControls());
+            networkInputTimer = setInterval(() => {
+                if (networkPrediction === prediction) prediction.pump(networkControls());
+            }, 16);
+        }
+    }
+    function physicsStep(input = readControls(), locked = !!race?.locked, replay = false) {
         capturePreviousPhysicsState();
-        if (race?.locked) {
-            
-            steering = 0;
-            for (let i = 0; i < 4; i++) {
-                controller.setWheelSteering(i, 0);
-                controller.setWheelEngineForce(i, 0);
-                controller.setWheelBrake(i, 180);
-            }
-            stepOpponents();
-            controller.updateVehicle(step, undefined, 0x00010001);
-            physics.world.step(audioQueue);
-            race.tick(step, body.translation(), body.linvel());
-            captureCurrentPhysicsState();
-            return;
-        }
-
-        const spec = VEHICLE_SPECS[vehicle.config.id];
-
-        const velocity = body.linvel();
-
-        const rotation = body.rotation();
-
-        physQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
-        const forward = physForward.set(0, 0, 1).applyQuaternion(physQuat);
-
-        const signedSpeed =
-            velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
-
-        const speed = Math.abs(signedSpeed) * 3.6;
-
-        const accelerate = pressed("KeyW", "ArrowUp");
-        const brake = pressed("KeyS", "ArrowDown");
-
-        const left = pressed("KeyA", "ArrowLeft");
-        const right = pressed("KeyD", "ArrowRight");
-
-        const handbrake = pressed("Space");
-
-        let force = 0;
-        let braking = 0;
-
-        if (accelerate && !brake) {
-            if (signedSpeed < -0.8) {
-                braking = 120;
-            } else if (speed < spec.speed) {
-                force = spec.force;
-            }
-        } else if (brake) {
-            if (signedSpeed > 0.8) {
-                braking = 150;
-            } else if (speed < 35) {
-                force = -spec.force * 0.35;
-            }
-        } else {
-            braking = 2;
-        }
-
-
-        const planarSpeed = Math.hypot(velocity.x, velocity.z);
-
-        const clamp = THREE.MathUtils.clamp;
-        const lerp = THREE.MathUtils.lerp;
-
-        const wheelbase = Math.max(
-            1.5,
-            Math.abs(vehicle.wheels[0].position.z - vehicle.wheels[2].position.z)
-        );
-
-        const steerInput = Number(left) - Number(right);
-
-        const maxSteer = Math.min(
-            0.48,
-            Math.atan((wheelbase * 13.5) / Math.max(1, planarSpeed ** 2))
-        );
-
-        const roadUp = physRoadUp.set(0, 0, 0);
-        let grounded = 0;
-
-        for (let i = 0; i < 4; i++) {
-            if (!controller.wheelIsInContact(i)) {
-                continue;
-            }
-
-            const n = controller.wheelContactNormal(i);
-
-            if (n && n.y > 0.65) {
-                roadUp.add(physTmpN.set(n.x, n.y, n.z).normalize());
-
-                grounded++;
-            }
-        }
-
-        const supported = grounded >= 2 && roadUp.lengthSq() > 0.01;
-
-        //
-        // Some road seams/elevation transitions can briefly report
-        // fewer than two supported wheels for only a few frames.
-        //
-        // Do not allow that tiny contact interruption to destroy an
-        // already-active drift session.
-        //
-        // New drifts still require real wheel support.
-        if (supported) {
-            driftSupportGrace = 0.18;
-        } else {
-            driftSupportGrace = Math.max(0, driftSupportGrace - step);
-        }
-
-        const driftSupportAvailable = supported || (driftActive && driftSupportGrace > 0);
-
-        // NFS No Limits drift session:
-        // - Handbrake (Space) or a quick Brake (S) tap while steering initiates drift.
-        // - Holding S alone past brakeTapWindow without throttle cancels drift and applies real brakes.
-        // - Steering can transition the active drift continuously between left and right.
-        const brakeJustPressed = brake && !wasBrake;
-        const handbrakeJustPressed = handbrake && !wasHandbrake;
-        brakeHoldTime = brake ? brakeHoldTime + step : 0;
-        wasBrake = brake;
-        wasHandbrake = handbrake;
-
-        const driftButton = handbrake || brake;
-        if (!driftButton) driftConsumed = false;
-
-        const brakeTapTrigger =
-            brake && (brakeJustPressed || brakeHoldTime <= DRIFT_CONFIG.brakeTapWindow);
-        const intentionalBraking =
-            brake && !handbrake && !accelerate && brakeHoldTime > DRIFT_CONFIG.brakeTapWindow;
-
-        // During an active drift, W has propulsion priority over S.
-        // S can remain held as a drift-control input without applying
-        // braking force while throttle is also held.
-        const driftThrottlePriority = driftActive && accelerate && brake;
-        const wallHitRecent = performance.now() - lastWallHitTime < 150;
-
-        const canEnter =
-            supported &&
-            !wallHitRecent &&
-            signedSpeed > 2 &&
-            planarSpeed >= DRIFT_CONFIG.entrySpeed &&
-            steerInput !== 0;
-        const canContinue =
-            driftSupportAvailable &&
-            !wallHitRecent &&
-            signedSpeed > 0.8 &&
-            planarSpeed >= DRIFT_CONFIG.exitSpeed &&
-            !intentionalBraking;
-
-        if (
-            !driftActive &&
-            !driftConsumed &&
-            canEnter &&
-            (handbrakeJustPressed || handbrake || brakeTapTrigger)
-        ) {
-            //
-            // Every drift starts as a clean independent session.
-            // Previous trajectory direction and slip memory must
-            // never interfere with the next drift.
-
-            driftActive = true;
-            driftConsumed = true;
-
-            driftSide = Math.sign(steerInput);
-
-            driftNeutralTime = 0;
-            driftCounterTime = 0;
-
-            // Clear trajectory memory from previous drift.
-            driftDirection = 0;
-            driftSlipFactor = 1;
-        }
-
-        let targetDriftDir = 0;
-        let targetSlipFactor = 1.0; // VX_DRIFT_SESSION_V5 neutral baseline
-
-        if (driftActive) {
-            //
-            // The physical steering remains completely controlled
-            // by the existing V2/V3/V4 system.
-            //
-            // This section only allows the DRIFT TRAJECTORY itself
-            // to transition from one side to the other.
-
-            const intoDrift = steerInput * driftSide;
-
-            if (steerInput === 0) {
-                // No steering input:
-                // gradually allow the drift to finish.
-
-                driftNeutralTime += step;
-                driftCounterTime = 0;
-
-                targetDriftDir = driftSide * 0.45;
-                targetSlipFactor = 0.6;
-            } else if (intoDrift > 0) {
-                // Driver is steering into the current drift.
-
-                driftNeutralTime = 0;
-                driftCounterTime = 0;
-
-                targetDriftDir = driftSide;
-                targetSlipFactor = 1.0;
-            } else {
-                // Driver is steering toward the opposite side.
-                //
-                // Instead of immediately killing the drift,
-                // begin a controlled transition.
-
-                driftNeutralTime = 0;
-                driftCounterTime += step;
-
-                const requestedSide = Math.sign(steerInput);
-
-                // During the first part of the transition,
-                // reduce the old drift trajectory so the car
-                // can naturally cross through the centre.
-
-                targetDriftDir = driftSide * 0.1;
-                targetSlipFactor = 0.45;
-
-                // Once opposite steering has been held long
-                // enough, transfer the active drift to that side.
-                //
-                // This does NOT alter wheel steering.
-
-                //
-                // During one continuous long drift, opposite steering
-                // must be able to transfer the slide to the new side.
-                //
-                // Keep a very short confirmation window so accidental
-                // steering taps do not flip the drift, but remove most
-                // of the old trajectory memory once the driver commits.
-                if (driftCounterTime >= 0.06) {
-                    driftSide = requestedSide;
-
-                    driftCounterTime = 0;
-                    driftNeutralTime = 0;
-
-                    // The previous 0.35 retained too much of the old
-                    // drift trajectory and could make the new direction
-                    // feel locked.
-                    //
-                    // Preserve only a small amount for continuity.
-                    driftDirection *= 0.1;
-
-                    // Build the newly requested drift direction quickly
-                    // without changing the global directionResponse.
-                    targetDriftDir = driftSide;
-                    targetSlipFactor = 0.9;
-                }
-            }
-
-            // Counter-steering no longer automatically terminates
-            // the drift because it is now used for direction changes.
-            //
-            // Releasing steering still exits naturally, and loss of
-            // speed/contact still terminates the drift normally.
-
-            if (!canContinue || driftNeutralTime >= 0.22) {
-                driftActive = false;
-
-                driftNeutralTime = 0;
-                driftCounterTime = 0;
-
-                if (driftButton) {
-                    driftConsumed = true;
-                }
-            }
-        }
-
-        const response = driftActive ? DRIFT_CONFIG.entryResponse : DRIFT_CONFIG.recoveryResponse;
-        driftBlend += ((driftActive ? 1 : 0) - driftBlend) * (1 - Math.exp(-response * step));
-        driftDirection +=
-            (targetDriftDir - driftDirection) *
-            (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
-        driftSlipFactor +=
-            (targetSlipFactor - driftSlipFactor) *
-            (1 - Math.exp(-DRIFT_CONFIG.directionResponse * step));
-        if (!canContinue || (!driftActive && driftBlend < 0.01)) {
-            driftBlend = 0;
-            driftDirection = 0;
-            driftSide = 0;
-
-            // Fully clear completed-session state.
-
-            if (!driftActive) {
-                driftSlipFactor = 1;
-                driftNeutralTime = 0;
-                driftCounterTime = 0;
-            }
-        }
-
-        const driftWeight = driftBlend * driftBlend * (3 - 2 * driftBlend);
-        const drifting = driftActive && canContinue && driftWeight > 0.001; // VX_DRIFT_SESSION_V5
-
-        //
-        // Front-wheel steering belongs to the DRIVER.
-        // The drift controller may control slip/yaw assistance,
-        // but it must never lock the physical front wheels to driftSide.
-
-        //
-        // Normal driving keeps the original speed-sensitive steering.
-        // Drift mode receives separate steering authority so the driver
-        // can catch and control the slide even at high speed.
-
-        const driftSpeedKmh = planarSpeed * 3.6;
-
-        const highSpeedDriftBlend = clamp((driftSpeedKmh - 80) / 100, 0, 1);
-
-        const driftMaxSteer = lerp(0.36, 0.3, highSpeedDriftBlend);
-
-        //
-        // During an active/transitioning drift the DRIVER owns the
-        // physical front-wheel direction.
-        //
-        // A = guaranteed left steering target
-        // D = guaranteed right steering target
-        // no input = wheels may smoothly return toward center
-
-        const brakeDriftSteering =
-            brake && steerInput !== 0 && signedSpeed > 0.8 && planarSpeed >= DRIFT_CONFIG.exitSpeed;
-
-        const driftSteeringEngaged = driftActive || driftWeight > 0.01 || brakeDriftSteering;
-
-        const driverIsSteering = steerInput !== 0;
-
-        let availableSteer;
-
-        if (driftSteeringEngaged && driverIsSteering) {
-            // Never allow driftWeight or normal high-speed steering
-            // reduction to collapse the driver's wheel angle.
-            availableSteer = Math.max(maxSteer, driftMaxSteer);
-        } else {
-            // Outside active steering input preserve the normal
-            // V3 transition behaviour.
-            availableSteer = lerp(maxSteer, Math.max(maxSteer, driftMaxSteer), driftWeight);
-        }
-
-        const target = steerInput * availableSteer;
-
-        // Strong response while the player is actively steering
-        // during a drift. This prevents temporary straight-wheel
-        // behaviour during drift state transitions.
-        const driftSteeringResponse = lerp(22, 30, highSpeedDriftBlend);
-
-        const steeringResponse =
-            driftSteeringEngaged && driverIsSteering
-                ? driftSteeringResponse
-                : driftSteeringEngaged
-                  ? 18
-                  : 12;
-
-        //
-        // While a drift session is active, physical front-wheel
-        // direction belongs completely to the DRIVER.
-        //
-        // The vehicle may be at any rotation relative to its velocity:
-        // 90, 180, 270 or even 360 degrees.
-        //
-        // Drift trajectory/yaw assistance must never prevent A/D from
-        // changing the actual front-wheel steering direction.
-        if (driftActive && driverIsSteering) {
-            steering = steerInput * Math.max(maxSteer, driftMaxSteer);
-        } else {
-            // Preserve the existing smooth steering behaviour outside
-            // active driver-controlled drifting.
-            steering += (target - steering) * (1 - Math.exp(-steeringResponse * step));
-        }
-
-        if (supported) {
-            roadUp.normalize();
-
-            const tangent = physTangent.copy(forward).projectOnPlane(roadUp).normalize();
-
-            const side = physSide.crossVectors(roadUp, tangent).normalize();
-
-            const v = physVel.set(velocity.x, velocity.y, velocity.z);
-
-            const lateral = v.dot(side);
-
-            // Retain normal lateral grip outside drift.
-            // Avoid fighting the trajectory controller.
-
-            const driftTransition = driftActive || driftBlend > 0.01;
-
-            const normalGrip = handbrake && !driftTransition ? 0.35 : 2.6;
-
-            const dv =
-                ((clamp(-lateral * (1 - Math.exp(-normalGrip * step)), -4 * step, 4 * step) *
-                    grounded) /
-                    4) *
-                (1 - driftWeight);
-
-            body.applyImpulse(side.multiplyScalar(spec.mass * dv), true);
-
-            // Preserve existing ground-relative downforce.
-
-            const aero =
-                (spec.mass *
-                    9.81 *
-                    0.35 *
-                    THREE.MathUtils.smoothstep(planarSpeed, 12, 55) *
-                    grounded) /
-                4;
-
-            body.applyImpulse(physAero.copy(roadUp).multiplyScalar(-aero * step), true);
-
-            if (!handbrake) {
-                const traction = clamp(1 - Math.abs(lateral) / Math.max(planarSpeed, 3), 0.45, 1);
-
-                force *= lerp(traction, 1, driftBlend);
-            }
-        }
-
-        const driftTransition = driftActive || driftBlend > 0.01;
-
-        const normalForce =
-            driftThrottlePriority && speed < spec.speed ? spec.force : handbrake ? 0 : force;
-
-        const driftForce =
-            accelerate && speed < spec.speed ? spec.force * DRIFT_CONFIG.poweredDriftForce : 0;
-
-        force = lerp(
-            driftTransition && accelerate && speed < spec.speed ? spec.force : normalForce,
-            driftForce,
-            driftWeight
-        );
-
-        for (let i = 0; i < 4; i++) {
-            const rear = i >= 2;
-
-            const normalBrake = driftTransition
-                ? accelerate
-                    ? 0
-                    : intentionalBraking
-                      ? braking
-                      : 2
-                : handbrake && rear
-                  ? 220
-                  : braking;
-
-            const wheelBrake = driftThrottlePriority
-                ? 0
-                : lerp(
-                      normalBrake,
-                      intentionalBraking ? braking : accelerate ? DRIFT_CONFIG.driftBrake : 12,
-                      driftWeight
-                  );
-
-            const normalFriction = handbrake && rear && !driftTransition ? 0.9 : 2.2;
-
-            const wheelGrip = lerp(
-                normalFriction,
-                rear ? DRIFT_CONFIG.rearGrip : DRIFT_CONFIG.frontGrip,
-                driftWeight
-            );
-
-            const stiffness = lerp(
-                1.15,
-                rear ? DRIFT_CONFIG.rearStiffness : DRIFT_CONFIG.frontStiffness,
-                driftWeight
-            );
-
-            controller.setWheelSteering(i, rear ? 0 : steering);
-
-            controller.setWheelEngineForce(i, force / 4);
-
-            controller.setWheelBrake(i, wheelBrake);
-
-            controller.setWheelFrictionSlip(i, wheelGrip);
-
-            controller.setWheelSideFrictionStiffness(i, stiffness);
-        }
-
-        stepOpponents();
-        controller.updateVehicle(step, undefined, 0x00010001);
-
-        if (drifting && supported) {
-            const normal = physNormal.set(0, 0, 0);
-            let contacts = 0;
-
-            for (let i = 0; i < 4; i++) {
-                if (!controller.wheelIsInContact(i)) {
-                    continue;
-                }
-
-                const n = controller.wheelContactNormal(i);
-
-                if (n && n.y > 0.65) {
-                    normal.add(physTmpN.set(n.x, n.y, n.z).normalize());
-
-                    contacts++;
-                }
-            }
-
-            if (contacts >= 2 && normal.lengthSq() > 0.01) {
-                normal.normalize();
-
-                const current = body.linvel();
-
-                const worldVelocity = physVel.set(current.x, current.y, current.z);
-
-                const surfaceVelocity = physSurfaceVel.copy(worldVelocity).projectOnPlane(normal);
-
-                const surfaceSpeed = surfaceVelocity.length();
-
-                if (surfaceSpeed > 3) {
-                    const direction = physDir.copy(surfaceVelocity).normalize();
-
-                    const turnRate = clamp(
-                        DRIFT_CONFIG.maximumLateralAcceleration / surfaceSpeed,
-                        0,
-                        1.35
-                    );
-
-                    //
-                    // At high speed the normal turnRate becomes smaller
-                    // because it is divided by surfaceSpeed.
-                    //
-                    // That is correct for an established drift, but during
-                    // an A <-> D direction transfer it can make the old
-                    // velocity direction dominate for too long.
-                    //
-                    // Give the DRIVER temporary trajectory authority only
-                    // while steering against the currently established
-                    // drift direction.
-                    //
-                    // Normal same-direction drifting is untouched.
-
-                    const changingDriftDirection =
-                        steerInput !== 0 &&
-                        Math.abs(driftDirection) > 0.05 &&
-                        Math.sign(steerInput) !== Math.sign(driftDirection);
-
-                    const highSpeedDirectionBlend = changingDriftDirection
-                        ? THREE.MathUtils.smoothstep(surfaceSpeed * 3.6, 80, 160)
-                        : 0;
-
-                    // Blend the trajectory command toward the driver's
-                    // requested side during a high-speed direction change.
-                    //
-                    // Do not instantly snap to steerInput; retain some
-                    // existing drift trajectory for a smooth crossover.
-                    const controlledDriftDirection = lerp(
-                        driftDirection,
-                        steerInput,
-                        highSpeedDirectionBlend * 0.72
-                    );
-
-                    // During the crossover also prevent high speed from
-                    // reducing trajectory authority too far.
-                    const controlledTurnRate = lerp(
-                        turnRate,
-                        Math.max(turnRate, 0.58),
-                        highSpeedDirectionBlend
-                    );
-
-                    const turn = controlledDriftDirection * controlledTurnRate * driftWeight * step;
-
-                    const nextDirection = physNextDir.copy(direction).applyAxisAngle(normal, turn);
-
-                    // Subtle speed scrub proportional to slip tightness; preserves sweeping drift momentum.
-                    const scrubRate = 0.04 + 0.14 * Math.max(0, driftSlipFactor - 0.35);
-                    const targetSpeed = Math.max(
-                        DRIFT_CONFIG.exitSpeed,
-                        surfaceSpeed * (1 - scrubRate * driftWeight * step)
-                    );
-
-                    const targetVelocity = physTargetVel
-                        .copy(nextDirection)
-                        .multiplyScalar(targetSpeed);
-
-                    const correctedVelocity = physCorrectedVel
-                        .copy(worldVelocity)
-                        .sub(surfaceVelocity)
-                        .add(targetVelocity);
-
-                    body.setLinvel(correctedVelocity, true);
-
-                    const q = body.rotation();
-                    physQuat.set(q.x, q.y, q.z, q.w);
-
-                    const chassisForward = physChassisFwd
-                        .set(0, 0, 1)
-                        .applyQuaternion(physQuat)
-                        .projectOnPlane(normal)
-                        .normalize();
-
-                    const baseAngle = lerp(
-                        DRIFT_CONFIG.minimumAngle,
-                        DRIFT_CONFIG.maximumAngle,
-                        clamp((surfaceSpeed - 10) / 35, 0, 1)
-                    );
-                    const angle = baseAngle * clamp(driftSlipFactor, 0.2, 1.0);
-
-                    const desiredHeading = physDesiredHeading
-                        .copy(nextDirection)
-                        .applyAxisAngle(normal, driftSide * angle * driftWeight);
-
-                    const cross = physCross.crossVectors(chassisForward, desiredHeading);
-
-                    const headingError = Math.atan2(
-                        cross.dot(normal),
-                        clamp(chassisForward.dot(desiredHeading), -1, 1)
-                    );
-
-                    //
-                    // At very large drift angles the chassis can become
-                    // almost opposite to the velocity/desired heading.
-                    //
-                    // In that condition the heading controller can
-                    // saturate and fight the driver's A/D steering.
-                    //
-                    // Preserve the normal drift controller at ordinary
-                    // angles, but progressively reduce ONLY the heading
-                    // correction at extreme angles while the driver is
-                    // actively steering.
-                    //
-                    // This does not change physical wheel steering,
-                    // driftSide, driftDirection, grip or the 28-degree
-                    // normal assisted drift target.
-
-                    const absoluteHeadingError = Math.abs(headingError);
-
-                    const extremeDriftBlend =
-                        steerInput !== 0
-                            ? clamp(
-                                  (absoluteHeadingError - (100 * Math.PI) / 180) /
-                                      ((55 * Math.PI) / 180),
-                                  0,
-                                  1
-                              )
-                            : 0;
-
-                    const headingAuthority = lerp(1.0, 0.18, extremeDriftBlend);
-
-                    const desiredYaw = clamp(
-                        driftDirection * turnRate * driftWeight +
-                            headingError * DRIFT_CONFIG.headingResponse * headingAuthority,
-                        -2.2,
-                        2.2
-                    );
-
-                    const angular = body.angvel();
-
-                    const omega = physOmega.set(angular.x, angular.y, angular.z);
-
-                    const currentYaw = omega.dot(normal);
-
-                    const correction =
-                        clamp(
-                            (desiredYaw - currentYaw) *
-                                (1 - Math.exp(-DRIFT_CONFIG.yawResponse * step)),
-                            -4.5 * step,
-                            4.5 * step
-                        ) * driftWeight;
-
-                    omega.addScaledVector(normal, correction);
-
-                    body.setAngvel(omega, true);
-                }
-            }
-        }
+        const force = dynamics.beforeStep(input, locked);
         physics.world.step(audioQueue);
+        const spec = VEHICLE_SPECS[vehicle.config.id];
         audioQueue.drainContactForceEvents((event) => {
             if (!audioCollider) return;
             const h = audioCollider.handle;
             const a = event.collider1(),
                 b = event.collider2();
             if (a !== h && b !== h) return;
-            const other = physics.world.getCollider(a === h ? b : a);
-            const parent = other?.parent();
-            let peer = false;
-            if (parent) {
-                for (const p of opponents.values()) {
-                    if (p.body.handle === parent.handle) {
-                        peer = true;
-                        break;
-                    }
-                }
-            }
             const n = event.maxForceDirection();
-            if (!peer && Math.abs(n.y) > 0.85) return;
+            if (Math.abs(n.y) > 0.85) return;
             const strength = (event.totalForceMagnitude() * step) / Math.max(1, spec.mass);
             const now = performance.now();
-            if (!peer && Math.abs(n.y) < 0.5 && strength >= 1.1) {
-                lastWallHitTime = now;
-                if (driftActive) {
-                    driftActive = false;
-                    driftConsumed = true;
-                }
+            const peerContact = peerContacts?.isCollider(a === h ? b : a);
+            if (!peerContact && Math.abs(n.y) < 0.5 && strength >= 1.1) {
+                dynamics.wallHit();
             }
-            if (strength < 0.35) return;
-            if (peer) lastPeerCollisionTime = now;
+            // The authoritative impact event is the source for peer crash audio.
+            if (peerContact || replay || strength < 0.35) return;
             if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength)
                 return;
-            audioImpact = { serial: ++audioSerial, strength, peer, time: now };
+            audioImpact = { serial: ++audioSerial, strength, peer: false, time: now };
         });
-        // Fresh contact normals after suspension update. No airborne correction.
-        roadUp.set(0, 0, 0);
-        grounded = 0;
-        for (let i = 0; i < 4; i++) {
-            if (!controller.wheelIsInContact(i)) continue;
-            const n = controller.wheelContactNormal(i);
-            if (n && n.y > 0.65) {
-                roadUp.add(physTmpN.set(n.x, n.y, n.z).normalize());
-                grounded++;
-            }
+        dynamics.afterStep(locked);
+        if (!locked && !replay && !networkPrediction) {
+            mobilityStep(force, input.handbrake);
+            rememberRecovery();
         }
-        if (grounded >= 2 && roadUp.lengthSq() > 0.01) {
-            roadUp.normalize();
-            const q = body.rotation(),
-                w = body.angvel();
-            physQuat.set(q.x, q.y, q.z, q.w);
-            const up = physUp.set(0, 1, 0).applyQuaternion(physQuat);
-            const omega = physOmega.set(w.x, w.y, w.z);
-            const yawRate = physYawRate.copy(roadUp).multiplyScalar(omega.dot(roadUp));
-            const tiltRate = physTiltRate.copy(omega).sub(yawRate);
-            const error = physError.crossVectors(up, roadUp);
-            const angle = Math.acos(THREE.MathUtils.clamp(up.dot(roadUp), -1, 1));
-            const risk = THREE.MathUtils.smoothstep(angle, 0.1, 0.55);
-            // Critically damped-style angular feedback, bounded per physics step.
-            const delta = physDelta
-                .copy(error)
-                .multiplyScalar(24 * risk)
-                .addScaledVector(tiltRate, -(3 + 7 * risk))
-                .multiplyScalar(step)
-                .clampLength(0, 0.16);
-            const result = yawRate.add(tiltRate).add(delta);
-            body.setAngvel(result, true);
-        }
-        mobilityStep(force, handbrake);
-        race?.tick(step, body.translation(), body.linvel());
-        rememberRecovery();
+        if (!replay) race?.tick(step, body.translation(), body.linvel());
         captureCurrentPhysicsState();
     }
 
-    function update(dt) {
+    function update(dt, paused = false) {
         if (!active || !vehicle || !body) return;
+        networkPaused = paused;
         document.documentElement.classList.toggle("vx-driving-touch-active", canUseTouch());
         if (!canUseTouch() && vxFingers.size) vxReleaseAllFingers();
         vxApplyFingers();
@@ -2802,17 +1922,28 @@ export function createDrivingSystem({
             return;
         }
 
-        accumulator = Math.min(accumulator + dt, step * 8);
-
-        while (accumulator >= step) {
-            physicsStep();
-
-            accumulator -= step;
+        if (networkPrediction) {
+            const now = performance.now();
+            const presentationDt = presentationAt === null ? dt : Math.min(0.067, (now - presentationAt) / 1000);
+            presentationAt = now;
+            const decay = Math.exp(-presentationDt * 10);
+            // Decay the OLD debt before rollback. A correction added by this
+            // frame's reconciliation must be preserved on its first render.
+            renderCorrection.multiplyScalar(decay);
+            rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
+            networkPrediction.advance(networkControls());
+            accumulator = 0;
+        } else if (!race?.online) {
+            accumulator = Math.min(accumulator + dt, step * 8);
+            while (accumulator >= step) {
+                physicsStep();
+                accumulator -= step;
+            }
         }
 
         const position = body.translation();
 
-        const alpha = THREE.MathUtils.clamp(accumulator / step, 0, 1);
+        const alpha = networkPrediction ? networkPrediction.renderAlpha : THREE.MathUtils.clamp(accumulator / step, 0, 1);
 
         vehicle.root.position.lerpVectors(previousPhysicsPosition, currentPhysicsPosition, alpha);
 
@@ -2821,6 +1952,14 @@ export function createDrivingSystem({
             currentPhysicsRotation,
             alpha
         );
+
+        if (networkPrediction) {
+            networkVisualPosition.copy(vehicle.root.position);
+            // Nearby peers receive this same transform, keeping the displayed
+            // hull separation while corrections fade instead of snapping.
+            vehicle.root.position.add(renderCorrection);
+            vehicle.root.quaternion.premultiply(rotationCorrection).normalize();
+        }
 
         const visualSteering = THREE.MathUtils.lerp(
             previousPhysicsSteering,
@@ -2869,7 +2008,7 @@ export function createDrivingSystem({
 
         vehicle.steering.quaternion.copy(vehicle.steeringBase).multiply(roll);
 
-        if (position.y < track.minY - (track.recoveryDrop ?? 30)) {
+        if (!race?.online && position.y < track.minY - (track.recoveryDrop ?? 30)) {
             recoverTrack();
             return;
         }
@@ -2913,22 +2052,64 @@ export function createDrivingSystem({
     }
 
     return {
+        preparePhysics,
         start,
         stop,
         update,
 
-        syncOpponent,
-        clearOpponents,
-        removeOpponent(id) {
-            const p = opponents.get(id);
-            if (p) {
-                physics.world.removeRigidBody(p.body);
-                opponents.delete(id);
-            }
+        setNetworkPrediction,
+        configureNetworkPeers(sampler) {
+            peerContacts?.clear();
+            peerContacts = new PeerContacts(physics, audioCollider);
+            peerSampler = sampler;
         },
-        opponentPose(id) {
-            const p = opponents.get(id);
-            return p ? { p: p.body.translation(), q: p.body.rotation() } : null;
+        addNetworkPeer(id, car) { peerContacts?.add(id, car); },
+        removeNetworkPeer(id) { peerContacts?.remove(id); },
+        networkPeerVisual(id, buffered) {
+            if (!networkPrediction || !body || !peerContacts) return buffered;
+            return peerContacts.visual(id, networkPrediction.renderAlpha, networkVisualPosition, buffered, renderCorrection, rotationCorrection);
+        },
+        get networkLocalState() {
+            if (!networkPrediction || !body || !dynamics) return null;
+            const state = captureBody({ body, dynamics }, respawnGeneration);
+            return { p: state.p, v: state.v, steering: state.dynamics.steering, nearContact: !!peerContacts?.nearContact };
+        },
+        get predictionAdapter() {
+            return {
+                capture: () => captureBody({ body, dynamics }, respawnGeneration),
+                restore(state) {
+                    respawnGeneration = state.generation;
+                    restoreBody({ body, dynamics, world: physics.world }, state);
+                    peerContacts?.rebase();
+                    synchronizePhysicsState(false);
+                },
+                step(input, locked, replay, tick) {
+                    if (peerSampler && peerContacts) peerContacts.step(tick, body.translation(), peerSampler);
+                    physicsStep(input, locked, replay);
+                    peerContacts?.afterStep();
+                },
+                progress: (progress) => race?.applyStandings(progress, body.translation()),
+                impact(impact) {
+                    if (!impact || impact.serial <= lastAuthoritativeImpact) return;
+                    lastAuthoritativeImpact = impact.serial;
+                    audioImpact = { serial: ++audioSerial, strength: impact.strength, peer: true, time: performance.now() };
+                },
+                correctVisual(before, after, hard) {
+                    const delta = new THREE.Vector3().fromArray(before.p).sub(new THREE.Vector3().fromArray(after.p));
+                    if (hard || delta.length() > 10) {
+                        renderCorrection.set(0, 0, 0);
+                        rotationCorrection.identity();
+                        effects?.reset();
+                        chase.ready = headReady = false;
+                        return;
+                    }
+                    renderCorrection.add(delta).clampLength(0, 4);
+                    rotationCorrection.multiply(new THREE.Quaternion().fromArray(before.q)
+                        .multiply(new THREE.Quaternion().fromArray(after.q).invert())).normalize();
+                    const angle = rotationCorrection.angleTo(correctionQuat.identity());
+                    if (angle > 0.4) rotationCorrection.slerp(correctionQuat.identity(), 1 - 0.4 / angle);
+                },
+            };
         },
         get selectedCar() {
             return selectedCar;
@@ -2969,22 +2150,6 @@ export function createDrivingSystem({
                 "engine-toggle": toggleEngine,
                 lights: toggleLights,
             })[action]?.();
-        },
-        applyNetworkImpact(dv, yaw) {
-            if (!active || !body || race?.locked || !race?.online) return;
-            if (inspectionMode) leaveInspectionMode();
-            const now = performance.now();
-            if (now - lastPeerCollisionTime < 220) return;
-            const m = body.mass();
-            body.applyImpulse({ x: dv[0] * m, y: 0, z: dv[1] * m }, true);
-            const strength = Math.hypot(...dv);
-            if (strength >= 0.35)
-                audioImpact = { serial: ++audioSerial, strength, peer: true, time: now };
-            const a = body.angvel();
-            body.setAngvel(
-                { x: a.x, y: THREE.MathUtils.clamp(a.y + yaw, -2.5, 2.5), z: a.z },
-                true
-            );
         },
         get audioState() {
             if (!active || !vehicle || !body || !controller) return null;
@@ -3044,29 +2209,6 @@ export function createDrivingSystem({
         },
         get respawnGeneration() {
             return respawnGeneration;
-        },
-        get snapshot() {
-            if (!active || !vehicle || !body || !controller) return null;
-            const v = body.linvel();
-            return {
-                generation: respawnGeneration,
-                p: [body.translation().x, body.translation().y, body.translation().z],
-                q: [body.rotation().x, body.rotation().y, body.rotation().z, body.rotation().w],
-                v: [v.x, v.y, v.z],
-                size: vehicle.size.toArray(),
-                steer: steering,
-                spin: Array.from({ length: 4 }, (_, i) => controller.wheelRotation(i) || 0),
-                headlights: !!effects?.headlightsEnabled,
-                flags: inspectionMode
-                    ? [false, false, false]
-                    : [pressed("KeyW", "ArrowUp"), pressed("KeyS", "ArrowDown"), pressed("Space")],
-                contacts: Array.from({ length: 4 }, (_, i) => {
-                    if (!controller.wheelIsInContact(i)) return null;
-                    const p = controller.wheelContactPoint(i),
-                        n = controller.wheelContactNormal(i);
-                    return p && n ? [p.x, p.y, p.z, n.x, n.y, n.z] : null;
-                }),
-            };
         },
         get position() {
             return vehicle?.root.position;

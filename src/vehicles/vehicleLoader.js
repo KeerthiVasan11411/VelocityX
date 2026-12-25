@@ -5,21 +5,8 @@ import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // Common structure verified in the selected GLB files.
 
-export const VEHICLES = [
-    ["executive-sedan", "Executive Sedan"],
-    ["sport-sedan", "Sport Sedan"],
-    ["luxury-limousine", "Luxury Limousine"],
-    ["boxy-off-roader", "Boxy Off-Roader"],
-    ["muscle-coupe", "Muscle Coupe"],
-    ["retro-city-car", "Retro City Car"],
-    ["electric-fastback", "Electric Fastback"],
-    ["mid-engine-supercar", "Mid-Engine Supercar"],
-    ["rear-engine-sports-coupe", "Rear-Engine Sports Coupe"],
-].map(([id, name]) => ({
-    id,
-    name,
-    url: `/assets/vehicles/${id}.glb`,
-}));
+import { VEHICLES } from "./vehicleCatalog.js";
+export { VEHICLES };
 
 const loader = new GLTFLoader();
 
@@ -56,7 +43,10 @@ export async function loadVehicle(id) {
         throw new Error(`Unknown vehicle: ${id}`);
     }
 
-    const gltf = await loadVehicleTemplate(config);
+    return instantiateVehicle(config, await loadVehicleTemplate(config));
+}
+
+export function instantiateVehicle(config, gltf) {
 
     const root = new THREE.Group();
     // SkeletonUtils.clone gives every consumer independent Object3D nodes

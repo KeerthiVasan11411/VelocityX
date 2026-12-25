@@ -1,6 +1,10 @@
 
 import * as T from "three";
 let rapierPromise = null;
+// Vehicle-scale collision proxy for alpha-cutout scenery. At most 16
+// subtriangles per source face, rather than 256 texture-scale fragments.
+// Both browser and build-time server physics use this exact policy.
+const ALPHA_COLLISION_MAX_DEPTH = 2;
 
 async function loadRapier() {
     rapierPromise ??= import("@dimforge/rapier3d-compat").then(
@@ -15,7 +19,14 @@ export function preloadRapier() {
     return loadRapier();
 }
 
-export async function createPhysicsWorld(scene) {
+// Re-use the exact mesh descriptor in browser and prepared server worlds.
+export function createStaticMeshCollider(RAPIER, world, mesh) {
+    return world.createCollider(
+        RAPIER.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.flags).setFriction(mesh.friction)
+    );
+}
+
+export async function createPhysicsWorld(scene, onMesh) {
     const RAPIER = await loadRapier();
     await RAPIER.init();
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -23,6 +34,16 @@ export async function createPhysicsWorld(scene) {
     const masks = new Map();
     const roadColliders = new Set();
     let colliderCount = 0;
+    function addMesh(vertices, indices, flags, friction, isRoad) {
+        const mesh = {
+            vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices),
+            flags, friction, isRoad,
+        };
+        const collider = createStaticMeshCollider(RAPIER, world, mesh);
+        if (isRoad) roadColliders.add(collider.handle);
+        colliderCount++;
+        onMesh?.(mesh);
+    }
     // PACIFIC_RUSH_COLLISION_V2: batch static geometry after full transform.
     const pacificGroups = [[], []]; // 0 road; 1 obstacles and terrain
     function emitPacificBatches() {
@@ -39,15 +60,7 @@ export async function createPhysicsWorld(scene) {
                     (F?.FIX_INTERNAL_EDGES ?? 0) |
                     (F?.MERGE_DUPLICATE_VERTICES ?? 0) |
                     (F?.DELETE_DEGENERATE_TRIANGLES ?? 0);
-                const collider = world.createCollider(
-                    RAPIER.ColliderDesc.trimesh(
-                        Float32Array.from(vertices),
-                        Uint32Array.from(indices),
-                        flags
-                    ).setFriction(1.2)
-                );
-                if (groupIndex === 0) roadColliders.add(collider.handle);
-                colliderCount++;
+                addMesh(vertices, indices, flags, 1.2, groupIndex === 0);
                 vertices = [];
                 indices = [];
                 triangles = 0;
@@ -86,19 +99,24 @@ export async function createPhysicsWorld(scene) {
         if (masks.has(tex)) return masks.get(tex);
         const image = tex.image;
         if (!image || !image.width || !image.height) return null;
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0);
-        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const { width, height } = image;
+        let data = image.data;
+        if (!data) {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(image, 0, 0);
+            data = ctx.getImageData(0, 0, width, height).data;
+        }
+        tex.updateMatrix();
         const uv = new T.Vector2();
         const sample = (u, v) => {
             uv.set(u, v);
             tex.transformUv(uv);
-            const x = Math.min(canvas.width - 1, Math.max(0, Math.floor(uv.x * canvas.width)));
-            const y = Math.min(canvas.height - 1, Math.max(0, Math.floor(uv.y * canvas.height)));
-            return data[(y * canvas.width + x) * 4 + 3] >= 128;
+            const x = Math.min(width - 1, Math.max(0, Math.floor(uv.x * width)));
+            const y = Math.min(height - 1, Math.max(0, Math.floor(uv.y * height)));
+            return data[(y * width + x) * 4 + 3] >= 128;
         };
         masks.set(tex, sample);
         return sample;
@@ -142,15 +160,14 @@ export async function createPhysicsWorld(scene) {
                         ca = mid(c, a),
                         center = mid(ab, c);
                     const hits = [a, b, c, ab, bc, ca, center].filter(solid).length;
-                    if (depth >= 1 && hits === 7) {
+                    if (hits === 7) {
                         emit(a, b, c);
                         return;
                     }
-                    if (depth >= 4) {
+                    if (depth >= ALPHA_COLLISION_MAX_DEPTH) {
                         if (hits >= 2) emit(a, b, c);
                         return;
                     }
-                    if (depth >= 2 && hits === 0) return;
                     split(a, ab, ca, depth + 1);
                     split(ab, b, bc, depth + 1);
                     split(ca, bc, c, depth + 1);
@@ -175,7 +192,11 @@ export async function createPhysicsWorld(scene) {
 
             let flags = 0;
 
-            if (isRoad && !alpha) {
+            if (alpha) {
+                const F = RAPIER.TriMeshFlags;
+                flags = (F?.MERGE_DUPLICATE_VERTICES ?? 0) |
+                    (F?.DELETE_DEGENERATE_TRIANGLES ?? 0);
+            } else if (isRoad) {
                 const F = RAPIER.TriMeshFlags;
 
                 if (F && typeof F.FIX_INTERNAL_EDGES === "number") {
@@ -186,15 +207,7 @@ export async function createPhysicsWorld(scene) {
                 }
             }
 
-            const collider = world.createCollider(
-                RAPIER.ColliderDesc.trimesh(
-                    Float32Array.from(vertices),
-                    Uint32Array.from(indices),
-                    flags
-                ).setFriction(1)
-            );
-            if (isRoad) roadColliders.add(collider.handle);
-            colliderCount++;
+            addMesh(vertices, indices, flags, 1, isRoad);
         });
         if (pacificGroups[0].length || pacificGroups[1].length) {
             emitPacificBatches();

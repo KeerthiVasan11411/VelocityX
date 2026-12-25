@@ -1,658 +1,260 @@
-import { performance } from "node:perf_hooks";
-import { encodePose, decodePose } from "../src/multiplayer/poseCodec.js";
-import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
+import { RaceProcess, RACE_RSS_LIMIT } from "./simulation/raceProcess.js";
+import { PROTOCOL, GREEN_TICK, TICK_MS, decodeInputs, monotonicEpoch } from "../src/multiplayer/authoritativeProtocol.js";
+import { encodeWorldPoses } from "../src/multiplayer/worldSnapshotCodec.js";
 
-const RELAY_MAX_AGE = 100;
-const RELAY_RETRY_MS = 2;
-
-const vxRelayStates = new WeakMap();
-
-function vxGetRelayState(peer) {
-    let state = vxRelayStates.get(peer);
-
-    if (!state) {
-        state = {
-            pending: new Map(),
-            timer: null,
-        };
-
-        vxRelayStates.set(peer, state);
-
-        peer.once("disconnect", () => {
-            if (state.timer !== null) {
-                clearTimeout(state.timer);
-            }
-
-            state.pending.clear();
-            state.timer = null;
-        });
-    }
-
-    return state;
-}
-
-function vxPeerWritable(peer) {
-    return (
-        peer.connected &&
-        peer.conn?.readyState === "open" &&
-        peer.conn?.transport?.writable === true
-    );
-}
-
-function vxScheduleRelay(peer, state) {
-    if (state.timer !== null || state.pending.size === 0 || !peer.connected) {
-        return;
-    }
-
-    state.timer = setTimeout(() => {
-        state.timer = null;
-
-        vxFlushRelay(peer, state);
-    }, RELAY_RETRY_MS);
-
-    state.timer.unref?.();
-}
-
-function vxFlushRelay(peer, state) {
-    if (!peer.connected) {
-        state.pending.clear();
-
-        return;
-    }
-
-    const now = performance.now();
-
-    for (const [senderId, entry] of state.pending) {
-        const valid =
-            entry.room.status === "running" &&
-            entry.room.race === entry.race &&
-            entry.room.players.has(senderId) &&
-            entry.room.players.has(peer.id) &&
-            peer.rooms.has(entry.room.code);
-
-        if (!valid) {
-            state.pending.delete(senderId);
-
-            continue;
-        }
-
-        if (now - entry.queuedAt > RELAY_MAX_AGE) {
-            state.pending.delete(senderId);
-
-            continue;
-        }
-
-        if (!vxPeerWritable(peer)) {
-            continue;
-        }
-
-        state.pending.delete(senderId);
-
-        peer.volatile.emit("race:pose:v3", entry.payload);
-    }
-
-    vxScheduleRelay(peer, state);
-}
-
-function vxRelayPose(room, race, io, sender, pose, changed) {
-    const payload = {
-        id: sender.id,
-        packet: encodePose(pose),
+// Bound concurrent map decoding and physics. Each race has a separate worker,
+// keeping lobby/socket traffic responsive during GLB preparation and stepping.
+// A free/low-memory host must not restore two physics worlds simultaneously.
+const MAX_ACTIVE_RACES = 1;
+const workers = new Set();
+const stopping = new Map();
+let lastRacePeakRss = 0;
+export function raceRuntimeMetrics() {
+    return {
+        active: workers.size,
+        rssMiB: Math.round(process.memoryUsage.rss() / 1048576),
+        combinedRssMiB: Math.round(Math.max(process.memoryUsage.rss(),
+            ...[...workers].map((worker) => worker.combinedRss())) / 1048576),
+        lastRacePeakMiB: Math.round(lastRacePeakRss / 1048576),
     };
+}
 
-    const recipients = io.sockets.adapter.rooms.get(room.code);
-
-    if (!recipients) return;
-
-    for (const peerId of recipients) {
-        if (peerId === sender.id) continue;
-
-        const peer = io.sockets.sockets.get(peerId);
-
-        if (!peer?.connected) continue;
-
-        const state = vxGetRelayState(peer);
-
-        if (state.pending.has(sender.id)) {
-            state.pending.delete(sender.id);
-        }
-
-        // Generation changes must remain reliable.
-
-        if (changed) {
-            peer.emit("race:pose:v3", payload);
-
-            continue;
-        }
-
-        if (vxPeerWritable(peer)) {
-            peer.volatile.emit("race:pose:v3", payload);
-
-            continue;
-        }
-
-        // Keep only the latest pending pose per sender.
-
-        state.pending.set(sender.id, {
-            room,
-            race,
-            payload,
-            queuedAt: performance.now(),
-        });
-
-        vxScheduleRelay(peer, state);
+function stopWorker(a) {
+    if (!a) return;
+    clearTimeout(a.timer);
+    clearInterval(a.memoryMonitor);
+    const worker = a.worker;
+    if (worker && !stopping.has(worker)) {
+        const done = worker.terminate().finally(() => stopping.delete(worker));
+        stopping.set(worker, done);
     }
 }
 
-
-const POSE_RATE = 90;
-const POSE_BURST = 4;
-
-function vxAllowPose(race, playerId) {
-    race.poseBuckets ??= new Map();
-
-    const now = performance.now();
-
-    let bucket = race.poseBuckets.get(playerId);
-
-    if (!bucket) {
-        bucket = {
-            tokens: POSE_BURST,
-            updatedAt: now,
-        };
-
-        race.poseBuckets.set(playerId, bucket);
-    }
-
-    const elapsed = Math.max(0, now - bucket.updatedAt);
-
-    bucket.updatedAt = now;
-
-    bucket.tokens = Math.min(POSE_BURST, bucket.tokens + (elapsed * POSE_RATE) / 1000);
-
-    if (bucket.tokens < 1) {
-        return false;
-    }
-
-    bucket.tokens -= 1;
-
-    return true;
-}
-
-const vec = (a, n, limit) =>
-    Array.isArray(a) &&
-    a.length === n &&
-    a.every((x) => Number.isFinite(x) && Math.abs(x) <= limit);
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
-function axes(q) {
-    const [x, y, z, w] = q;
-    const f = [2 * (x * z + w * y), 1 - 2 * (x * x + y * y)];
-    const l = Math.hypot(...f) || 1;
-    f[0] /= l;
-    f[1] /= l;
-    return [[f[1], -f[0]], f];
-}
-function collide(a, b) {
-    if (Math.abs(a.p[1] - b.p[1]) > Math.min(a.size[1], b.size[1]) * 0.8) return;
-    const A = axes(a.q),
-        B = axes(b.q),
-        delta = [b.p[0] - a.p[0], b.p[2] - a.p[2]];
-    const radius = (s, ax, n) =>
-        Math.abs(dot(ax[0], n)) * s[0] * 0.45 + Math.abs(dot(ax[1], n)) * s[2] * 0.45;
-    let depth = Infinity,
-        n;
-    for (const axis of [...A, ...B]) {
-        const gap = radius(a.size, A, axis) + radius(b.size, B, axis) - Math.abs(dot(delta, axis));
-        if (gap <= 0) return;
-        if (gap < depth) {
-            depth = gap;
-            n = axis.map((x) => x * (dot(delta, axis) >= 0 ? 1 : -1));
-        }
-    }
-    const closing = dot([a.v[0] - b.v[0], a.v[2] - b.v[2]], n);
-    const ia = 1 / a.mass,
-        ib = 1 / b.mass;
-    const j = Math.min(
-        7 / Math.max(ia, ib),
-        (Math.max(0, closing) * 1.12 + Math.min(2, depth * 3)) / (ia + ib)
-    );
-    if (j < 50) return;
-    return [n.map((x) => -x * j * ia), n.map((x) => x * j * ib)];
-}
-function contactEvents(r, a, io, id, pose, now) {
-    a.poses ??= new Map();
-    a.hits ??= new Map();
-    const previous = a.poses.get(id);
-    const jump =
-        previous &&
-        Math.hypot(...pose.p.map((x, i) => x - previous.p[i])) >
-            Math.max(
-                15,
-                (Math.max(Math.hypot(...pose.v), Math.hypot(...previous.v)) *
-                    Math.max(0, now - previous.time)) /
-                    1000 +
-                    5
-            );
-    a.poses.set(id, pose);
-    if (
-        jump ||
-        (previous && (pose.generation !== previous.generation || now - previous.time > 180))
-    ) {
-        pose.safeAfter = now + 180;
-        return;
-    }
-    pose.safeAfter = previous?.safeAfter || 0;
-    if (now < a.startAt || now < pose.safeAfter || a.standings.get(id)?.status !== "RACING") return;
-    for (const [other, b] of a.poses) {
-        if (
-            other === id ||
-            now - b.time > 120 ||
-            now < (b.safeAfter || 0) ||
-            a.standings.get(other)?.status !== "RACING"
-        )
-            continue;
-        const key = [id, other].sort().join("|");
-        if (now - (a.hits.get(key) || 0) < 150) continue;
-
-        const speed = Math.hypot(...b.v);
-
-        const lead = Math.min(
-            0.04,
-            Math.max(0, (now - b.time) / 1000),
-            2.0 / Math.max(speed, 0.001)
-        );
-
-        const alignedB = {
-            ...b,
-            p: b.p.map((x, i) => x + b.v[i] * lead),
-        };
-        const hit = collide(pose, alignedB);
-        if (!hit) continue;
-        a.hits.set(key, now);
-        a.impactSeq = (a.impactSeq || 0) + 1;
-        for (const [target, dv] of [
-            [id, hit[0]],
-            [other, hit[1]],
-        ])
-            io.to(target).emit("race:impact", {
-                id: a.id,
-                impactId: a.impactSeq,
-                generation: a.poses.get(target).generation,
-                dv,
-                yaw: 0,
-            });
-    }
-}
-const cars = new Set(
-    "executive-sedan sport-sedan luxury-limousine boxy-off-roader muscle-coupe retro-city-car electric-fastback mid-engine-supercar rear-engine-sports-coupe".split(
-        " "
-    )
-);
 export function abortRace(room, io, reason) {
-    clearTimeout(room.race?.timer);
+    const a = room.race;
     room.race = null;
     room.status = "waiting";
+    stopWorker(a);
     for (const p of room.players.values()) p.ready = false;
     io.to(room.code).emit("race:abort", reason);
 }
-export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady }) {
-    socket.on("race:start", (ack) => {
-        if (typeof ack !== "function") return;
-        const r = getRoom(socket);
-        if (
-            !r ||
-            r.hostId !== socket.id ||
-            r.status !== "waiting" ||
-            r.players.size < 2 ||
-            ![...r.players.values()].every((p) => p.ready)
-        )
-            return ack({ ok: false, error: "Host and at least two ready players required." });
-        r.status = "loading";
-        const id = crypto.randomUUID();
-        r.race = {
-            id,
-            loaded: new Map(),
-            results: new Map(),
-            last: new Map(),
-            standings: new Map(
-                [...r.players.values()].map((p, slot) => [
-                    p.id,
-                    {
-                        id: p.id,
-                        name: p.callSign,
-                        slot,
-                        lap: 1,
-                        progress: 0,
-                        attempt: 0,
-                        next: 1,
-                        started: false,
-                        invalid: false,
-                        wrong: false,
-                        lastLap: null,
-                        best: null,
-                        clock: 0,
-                        status: "RACING",
-                        bins: new Map(),
-                    },
-                ])
-            ),
-        };
-        r.race.timer = setTimeout(() => {
-            abortRace(r, io, "Loading timed out.");
-            broadcastRoom(r);
-        }, 120000);
-        broadcastRoom(r);
-        io.to(r.code).emit("race:prepare", {
-            protocol: 4,
-            id,
-            laps: r.laps,
-            weather: r.weather,
-            map: r.map,
-            players: [...r.players.values()].map((p, slot) => ({
-                id: p.id,
-                callSign: p.callSign,
-                car: p.car,
-                slot,
-            })),
-        });
-        ack({ ok: true });
-    });
-    socket.on("race:loaded", (d) => {
-        const r = getRoom(socket),
-            a = r?.race;
-        if (r?.status !== "loading" || d?.id !== a?.id) return;
-        if (!cars.has(d.car) || d.car !== r.players.get(socket.id)?.car) {
-            abortRace(r, io, "Vehicle loading failed.");
-            broadcastRoom(r);
-            return;
-        }
-        a.loaded.set(socket.id, d.car);
-        if (a.loaded.size !== r.players.size) return;
-        clearTimeout(a.timer);
-        r.status = "running";
-        a.startAt = Date.now() + 5000;
-        io.to(r.code).emit("race:go", {
-            id: a.id,
-            startAt: a.startAt,
-            cars: Object.fromEntries(a.loaded),
-        });
-        broadcastRoom(r);
-    });
-    socket.on("race:protocol", (ack) => {
-        if (typeof ack === "function") ack(4);
-    });
-    socket.on("race:clock", (ack) => {
-        if (typeof ack === "function") ack(Date.now());
-    });
-    socket.on("race:pose:v3", (d) => {
-        if (d?.packet !== undefined) {
-            const decoded = decodePose(d.packet);
-            if (!decoded) {
-                return;
-            }
-            d = { ...decoded, id: d.id };
-        }
-        const r = getRoom(socket),
-            a = r?.race;
-        if (r?.status !== "running" || d?.id !== a?.id) {
-            return;
-        }
-        const now = Date.now();
-        if (!vxAllowPose(a, socket.id)) {
-            return;
-        }
-        if (!Number.isSafeInteger(d.seq) || d.seq < 0) {
-            return;
-        }
-        a.sequences ??= new Map();
-        if (d.seq <= (a.sequences.get(socket.id) ?? -1)) {
-            return;
-        }
-        const p = d.p,
-            q = d.q;
-        if (
-            !Array.isArray(p) ||
-            p.length !== 3 ||
-            !p.every((x) => Number.isFinite(x) && Math.abs(x) < 10000) ||
-            !Array.isArray(q) ||
-            q.length !== 4 ||
-            !q.every(Number.isFinite) ||
-            Math.abs(Math.hypot(...q) - 1) > 0.1
-        ) {
-            return;
-        }
-        if (
-            !vec(d.v, 3, 150) ||
-            !vec(d.size, 3, 10) ||
-            d.size.some((x) => x < 0.5) ||
-            !Number.isFinite(d.steer) ||
-            Math.abs(d.steer) > 1 ||
-            !vec(d.spin, 4, 1e9) ||
-            !Array.isArray(d.flags) ||
-            d.flags.length !== 3 ||
-            !d.flags.every((x) => typeof x === "boolean") ||
-            !Array.isArray(d.contacts) ||
-            d.contacts.length !== 4 ||
-            !d.contacts.every(
-                (c) =>
-                    c === null ||
-                    (vec(c, 6, 10000) && Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]) < 10)
-            )
-        ) {
-            return;
-        }
-        if (d.headlights !== undefined && typeof d.headlights !== "boolean") {
-            return;
-        }
-        if (!Number.isSafeInteger(d.generation) || d.generation < 0) {
-            return;
-        }
-        a.generations ??= new Map();
-        const priorGeneration = a.generations.get(socket.id);
-        if (priorGeneration !== undefined && d.generation < priorGeneration) {
-            return;
-        }
-        const changed = priorGeneration !== d.generation;
-        a.generations.set(socket.id, d.generation);
-        a.sequences.set(socket.id, d.seq);
-        const pose = {
-            generation: d.generation,
-            seq: d.seq,
-            sent: now,
-            captured:
-                Number.isFinite(d.captured) && d.captured >= 0 && d.captured < 1e12
-                    ? d.captured
-                    : null,
-            p,
-            q,
-            v: d.v,
-            size: d.size,
-            steer: d.steer,
-            spin: d.spin,
-            flags: d.flags,
-            headlights: d.headlights === true,
-            contacts: d.contacts,
-        };
-        a.last.set(socket.id, now);
-        const driver = a.standings.get(socket.id);
-        if (driver?.status === "RACING" && now >= a.startAt)
-            driver.top = Math.max(driver.top || 0, Math.hypot(d.v[0], d.v[2]) * 3.6);
 
-        vxRelayPose(r, a, io, socket, pose, changed);
-        const mass = VEHICLE_SPECS[r.players.get(socket.id)?.car]?.mass;
-        if (Number.isFinite(mass) && mass > 0)
-            contactEvents(r, a, io, socket.id, { ...pose, mass, time: now }, now);
-    });
-    socket.on("race:progress", (d) => {
-        const r = getRoom(socket),
-            a = r?.race,
-            p = a?.standings.get(socket.id),
-            now = Date.now();
-        if (
-            r?.status !== "running" ||
-            d?.id !== a?.id ||
-            !p ||
-            p.status !== "RACING" ||
-            now < a.startAt ||
-            now - (p.received || 0) < 150
-        )
-            return;
-        const s = d.progress;
-        if (
-            !s ||
-            !Number.isInteger(s.lap) ||
-            s.lap < p.lap ||
-            s.lap > Math.min(r.laps, p.lap + 1) ||
-            !Number.isInteger(s.next) ||
-            s.next < 0 ||
-            s.next > 24 ||
-            !Number.isInteger(s.attempt) ||
-            s.attempt < p.attempt ||
-            s.attempt > p.attempt + 1 ||
-            !Number.isFinite(s.progress) ||
-            s.progress < 0 ||
-            s.progress > 1
-        )
-            return;
-        const clock = (now - a.startAt) / 1000;
-        const timing = (x) => (Number.isFinite(x) && x > 0 && x <= clock ? x : null);
-        Object.assign(p, {
-            lap: s.lap,
-            next: s.next,
-            attempt: s.attempt,
-            progress: s.progress,
-            started: s.started === true,
-            invalid: s.invalid === true,
-            wrong: s.wrong === true,
-            lastLap: timing(s.lastLap),
-            best: timing(s.best),
-            clock,
-            received: now,
-        });
-        const bin = Math.floor((p.lap - 1 + p.progress) * 200);
-        if (!p.invalid && !p.bins.has(bin)) p.bins.set(bin, clock);
-        publishStandings(r, io);
-    });
-    socket.on("race:finish", (d) => {
-        const r = getRoom(socket),
-            a = r?.race,
-            p = a?.standings.get(socket.id);
-        if (
-            r?.status !== "running" ||
-            d?.id !== a?.id ||
-            Date.now() < a.startAt ||
-            p?.status !== "RACING"
-        )
-            return;
-        const s = d.progress;
-        const validClientFinish =
-            s &&
-            s.lap === r.laps &&
-            s.started === true &&
-            s.invalid !== true &&
-            s.next === 0 &&
-            Number.isFinite(s.progress) &&
-            s.progress >= 0.8;
-        const validServerFinish =
-            p.lap === r.laps && p.started && !p.invalid && p.next === 0 && p.progress >= 0.8;
-        if (!validClientFinish && !validServerFinish) return;
-        finishDriver(r, p, false, s);
-        settle(r, io, clearReady, broadcastRoom);
-    });
-    socket.on("race:cancel", () => {
-        const r = getRoom(socket);
-        if (r && r.status !== "waiting") {
-            abortRace(r, io, "Race cancelled by a participant.");
-            broadcastRoom(r);
-        }
-    });
-}
-function publishStandings(r, io, force = false) {
-    const a = r.race,
-        now = Date.now();
-    if (!a || (!force && now - (a.published || 0) < 190)) return;
-    a.published = now;
-    const rows = [...a.standings.values()].sort(
-        (x, y) =>
-            Number(y.status === "FINISHED") - Number(x.status === "FINISHED") ||
-            (x.status === "FINISHED" && y.status === "FINISHED" ? x.clock - y.clock : 0) ||
-            Number(x.status === "DNF") - Number(y.status === "DNF") ||
-            y.lap - x.lap ||
-            y.progress - x.progress ||
-            x.slot - y.slot
-    );
-    const leader = rows[0];
-    io.to(r.code).emit("race:standings", {
-        id: a.id,
-        rows: rows.map((p, i) => {
-            const bin = Math.floor((p.lap - 1 + p.progress) * 200),
-                t = leader.bins.get(bin),
-                own = p.bins.get(bin);
-            const gap =
-                i === 0
-                    ? 0
-                    : p.status === "FINISHED" && leader.status === "FINISHED"
-                      ? p.clock - leader.clock
-                      : Number.isFinite(t) && Number.isFinite(own)
-                        ? Math.max(0, own - t)
-                        : null;
-            const { bins, ...row } = p;
-            return { ...row, gap };
-        }),
-    });
-}
-
-function finishDriver(r, p, survivor, s) {
-    const a = r.race;
-    const clock = Math.max(0, (Date.now() - a.startAt) / 1000);
-    if (s && Number.isFinite(s.lastLap) && s.lastLap > 0 && s.lastLap <= clock)
-        p.lastLap = s.lastLap;
-    if (s && Number.isFinite(s.best) && s.best > 0 && s.best <= clock) p.best = s.best;
-    p.status = "FINISHED";
-    p.clock = clock;
-    p.survivor = survivor;
-    if (!survivor) {
-        p.lap = r.laps;
-        p.progress = 1;
-    }
-    a.results.set(p.id, p);
-}
-function settle(r, io, clearReady, broadcastRoom) {
-    const a = r.race;
-    const active = [...a.standings.values()].filter((p) => p.status === "RACING");
-    const complete = active.length === 0;
-    const results = [...a.results.values()]
-        .sort((x, y) => x.clock - y.clock || x.slot - y.slot)
-        .concat([...a.standings.values()].filter((p) => p.status !== "FINISHED"));
-    publishStandings(r, io, true);
-    io.to(r.code).emit("race:results", {
-        id: a.id,
-        complete,
-        results: results.map((p, i) => ({
-            id: p.id,
-            name: p.name,
-            status: p.status,
+function publishResults(room, a, io, message, clearReady, broadcastRoom) {
+    io.to(room.code).emit("race:standings", { id: a.id, rows: message.rows });
+    io.to(room.code).emit("race:results", {
+        id: a.id, complete: message.complete,
+        results: message.rows.map((p, i) => ({
+            id: p.id, name: p.name, status: p.status,
             time: p.status === "FINISHED" ? p.clock : null,
-            best: p.best,
-            top: p.top || 0,
-            survivor: !!p.survivor,
+            best: p.best, top: p.top, survivor: p.survivor,
             position: p.status === "FINISHED" ? i + 1 : null,
         })),
     });
-    if (complete) {
-        r.status = "waiting";
-        r.race = null;
-        clearReady(r);
-        broadcastRoom?.(r);
+    if (message.complete) {
+        room.race = null;
+        room.status = "waiting";
+        stopWorker(a);
+        clearReady(room);
+        broadcastRoom(room);
     }
 }
-export function departRace(r, io, id, clearReady, broadcastRoom) {
-    const a = r.race,
-        p = a?.standings.get(id);
-    if (!p) return;
-    if (p.status === "RACING") p.status = "DNF";
-    io.to(r.code).emit("race:peer-left", { id: a.id, peer: id, name: p.name });
-    const active = [...a.standings.values()].filter((p) => p.status === "RACING");
-    if (active.length === 1 && a.results.size === 0) finishDriver(r, active[0], true);
-    settle(r, io, clearReady, broadcastRoom);
+
+export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearReady, preparedAssets }) {
+    socket.on("race:protocol", (ack) => { if (typeof ack === "function") ack(PROTOCOL); });
+    socket.on("race:clock", (ack) => { if (typeof ack === "function") ack(monotonicEpoch()); });
+
+    socket.on("race:start", async (ack) => {
+        if (typeof ack !== "function") return;
+        // A completed/cancelled worker still owns its memory until termination.
+        // Briefly wait for that slot rather than rejecting an immediate rematch.
+        if (workers.size >= MAX_ACTIVE_RACES && stopping.size) {
+            await Promise.race([...stopping.values(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+        }
+        // Re-read room state after the asynchronous wait (host may have left).
+        const r = getRoom(socket);
+        if (!r || r.hostId !== socket.id || r.status !== "waiting" ||
+            r.players.size < 2 || ![...r.players.values()].every((p) => p.ready))
+            return ack({ ok: false, error: "Host and at least two ready players required." });
+        if (workers.size >= MAX_ACTIVE_RACES)
+            return ack({ ok: false, error: "Simulation capacity reached. Try again shortly." });
+        const players = [...r.players.values()].map((p, slot) => ({
+            id: p.id, callSign: p.callSign, car: p.car, slot,
+        }));
+        const a = {
+            id: crypto.randomUUID(), players, slots: new Map(players.map((p) => [p.id, p.slot])),
+            loaded: new Set(), ready: false, stage: "Preparing server track", inputBuckets: new Map(), departed: new Set(),
+        };
+        try {
+            a.worker = new RaceProcess({ map: r.map, players, laps: r.laps, preparedAssets });
+        } catch (error) {
+            console.error("Race worker creation failed", error);
+            return ack({ ok: false, error: "Unable to start race simulation." });
+        }
+        workers.add(a.worker);
+        r.race = a;
+        r.status = "loading";
+        const fail = (reason) => {
+            if (r.race !== a) return;
+            abortRace(r, io, reason);
+            broadcastRoom(r);
+        };
+        // Defense in depth, not a substitute for reducing allocation size.
+        // Sample native RSS independently of the simulation heartbeat.
+        a.memoryMonitor = setInterval(() => {
+            const combined = a.worker.combinedRss();
+            if (combined > RACE_RSS_LIMIT) {
+                console.error("Race memory pressure:", { map: r.map, combinedRss: combined });
+                fail("Server memory limit reached. The race was stopped safely.");
+            }
+        }, 200);
+        a.publishLoading = () => {
+            if (r.race !== a || r.status !== "loading") return;
+            io.to(r.code).emit("race:loading", {
+                id: a.id, ready: a.ready, stage: a.stage,
+                loaded: a.loaded.size, total: players.length,
+            });
+        };
+        a.tryStart = () => {
+            if (r.race !== a || r.status !== "loading" || !a.ready || a.loaded.size !== players.length) return;
+            clearTimeout(a.timer);
+            r.status = "running";
+            a.epoch = monotonicEpoch() + 1000;
+            const startAt = a.epoch + GREEN_TICK * TICK_MS;
+            io.to(r.code).emit("race:go", { id: a.id, epoch: a.epoch, startAt });
+            a.worker.postMessage({ type: "start", epoch: a.epoch });
+            // Independent watchdog for a stuck or crashed simulation worker.
+            a.lastHeartbeat = performance.now();
+            const watchdog = () => {
+                if (r.race !== a) return;
+                if (performance.now() - a.lastHeartbeat > 5000) fail("Race simulation stopped responding.");
+                else a.timer = setTimeout(watchdog, 1000);
+            };
+            a.timer = setTimeout(watchdog, 1000);
+            broadcastRoom(r);
+        };
+        a.worker.on("message", (message) => {
+            if (r.race !== a) return;
+            a.lastHeartbeat = performance.now();
+            if (message.type === "error") {
+                console.error("Race simulation error:", { map: r.map, stage: a.stage, tick: message.tick, rss: message.rss, error: message.message });
+                return fail(message.message?.startsWith("Prepared race asset")
+                    ? "Server collision assets unavailable. The service must be rebuilt."
+                    : message.message?.startsWith("Simulation exceeded its tick budget")
+                        ? "Server could not sustain the simulation tick rate."
+                        : "The race simulation failed. Please retry.");
+            }
+            if (message.type === "loading") {
+                a.stage = message.stage;
+                a.publishLoading();
+                return;
+            }
+            if (message.type === "ready") {
+                console.log("Race simulation ready:", { map: r.map, players: players.length, rss: a.worker.combinedRss() });
+                a.ready = true;
+                a.stage = "Server ready";
+                a.publishLoading();
+                a.tryStart();
+                return;
+            }
+            if (r.status !== "running") return;
+            if (message.type === "snapshot") {
+                // Replace stale queued snapshots with the newest available sample.
+                a.latest = message;
+                if (a.flushPending) return;
+                a.flushPending = true;
+                setImmediate(() => {
+                    a.flushPending = false;
+                    if (r.race !== a) return;
+                    const latest = a.latest;
+                    a.latest = null;
+                    const drivers = latest.drivers.filter((d) => !a.departed.has(d.id));
+                    const packet = encodeWorldPoses(drivers, a.slots);
+                    for (const d of drivers) {
+                        const peer = io.sockets.sockets.get(d.id);
+                        if (!peer?.connected || !peer.conn.transport.writable) continue;
+                        peer.volatile.emit("race:snapshot:v7", {
+                            id: a.id, tick: latest.tick, captured: latest.captured,
+                            own: d.state, progress: d.progress, impact: d.impact, packet,
+                        });
+                    }
+                });
+            } else if (message.type === "standings") {
+                io.to(r.code).volatile.emit("race:standings", { id: a.id, rows: message.rows });
+            } else if (message.type === "results") {
+                publishResults(r, a, io, message, clearReady, broadcastRoom);
+            }
+        });
+        a.worker.on("error", (error) => { console.error(error); fail("Race worker failed."); });
+        a.worker.on("exit", (code, signal) => {
+            workers.delete(a.worker);
+            lastRacePeakRss = a.worker.peakCombinedRss;
+            console.log("Race simulation released:", { map: r.map, code, signal,
+                peakRss: lastRacePeakRss, lobbyRss: process.memoryUsage.rss() });
+            fail("Race simulation stopped. Please retry.");
+        });
+        a.timer = setTimeout(() => fail(a.ready
+            ? "Race loading timed out waiting for " + players.filter((p) => !a.loaded.has(p.id)).map((p) => p.callSign).join(", ") + "."
+            : "Server track preparation timed out. Please retry."), 120000);
+        broadcastRoom(r);
+        io.to(r.code).emit("race:prepare", {
+            protocol: PROTOCOL, id: a.id, laps: r.laps, weather: r.weather, map: r.map, players,
+        });
+        a.publishLoading();
+        ack({ ok: true });
+    });
+
+    socket.on("race:loaded", (d, ack) => {
+        const respond = (value) => { if (typeof ack === "function") ack(value); };
+        const r = getRoom(socket), a = r?.race;
+        if (r?.status !== "loading" || !a || d?.id !== a.id || d.protocol !== PROTOCOL ||
+            d.car !== r.players.get(socket.id)?.car) {
+            respond({ ok: false, error: "Race readiness is outdated or incompatible." });
+            return;
+        }
+        a.loaded.add(socket.id);
+        respond({ ok: true });
+        a.publishLoading();
+        a.tryStart();
+    });
+
+    socket.on("race:input:v7", (d) => {
+        const r = getRoom(socket), a = r?.race;
+        if (r?.status !== "running" || d?.id !== a?.id || a.departed.has(socket.id)) return;
+        const now = performance.now();
+        let bucket = a.inputBuckets.get(socket.id);
+        if (!bucket) { bucket = { tokens: 12, now }; a.inputBuckets.set(socket.id, bucket); }
+        bucket.tokens = Math.min(12, bucket.tokens + (now - bucket.now) * 0.09);
+        bucket.now = now;
+        if (bucket.tokens < 1) return;
+        bucket.tokens--;
+        const commands = decodeInputs(d.packet);
+        if (commands) a.worker.postMessage({ type: "inputs", id: socket.id, commands });
+    });
+
+    socket.on("race:cancel", (d) => {
+        const r = getRoom(socket);
+        if (r?.status !== "loading" || d?.id !== r.race?.id) return;
+        const name = r.players.get(socket.id)?.callSign ?? "A driver";
+        const reason = d.reason === "track-not-ready" ? name + " has not finished loading the track."
+            : d.reason === "client-preparation" ? name + " could not prepare the vehicle or connection."
+            : d.reason === "timeout" ? name + " timed out preparing the race."
+            : "Race loading cancelled by " + name + ".";
+        abortRace(r, io, reason);
+        broadcastRoom(r);
+    });
+}
+
+export function departRace(r, io, id) {
+    const a = r.race;
+    if (!a || a.departed.has(id)) return;
+    const player = a.players.find((p) => p.id === id);
+    if (!player) return;
+    a.departed.add(id);
+    a.worker.postMessage({ type: "depart", id });
+    io.to(r.code).emit("race:peer-left", { id: a.id, peer: id, name: player.callSign });
+    if (a.departed.size === a.players.length) {
+        r.race = null;
+        r.status = "waiting";
+        stopWorker(a);
+    }
 }

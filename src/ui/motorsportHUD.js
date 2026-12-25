@@ -1,3 +1,4 @@
+import { pingIndicator } from "./pingIndicator.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 export async function installMotorsportHUD({
@@ -8,6 +9,8 @@ export async function installMotorsportHUD({
     audio,
     setFpsLimit,
     getPerformanceText,
+    getPerformanceReport,
+    getPing,
 }) {
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
@@ -18,7 +21,7 @@ export async function installMotorsportHUD({
     const root = document.createElement("section");
     root.id = "vx-motorsport";
     root.hidden = true;
-    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><small id="vx-fps"></small></div>
+    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-network-metrics"><small id="vx-fps"></small><small id="vx-ping" hidden> PING --</small></div></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -68,6 +71,13 @@ export async function installMotorsportHUD({
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
+ .vx-network-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
+ #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
+ #vx-motorsport #vx-ping{font-variant-numeric:tabular-nums;letter-spacing:.5px;font-weight:800;color:#d1d5db}
+ #vx-motorsport #vx-ping[data-quality="good"]{color:#86efac}
+ #vx-motorsport #vx-ping[data-quality="fair"]{color:#fcd34d}
+ #vx-motorsport #vx-ping[data-quality="poor"]{color:#ff8e8e}
+ @media (max-width:540px), (any-pointer:coarse){.vx-network-metrics{column-gap:5px;row-gap:1px}}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
@@ -291,7 +301,8 @@ export async function installMotorsportHUD({
         fps = true,
         mini = true,
         quality = "High",
-        fpsLimit = 0;
+        // Adaptive mode follows display-synchronised RAF, with a 120 Hz ceiling.
+        fpsLimit = 120;
 
     // Motion blur is opt-in by default. A saved user preference
     // below still overrides this value.
@@ -305,11 +316,11 @@ export async function installMotorsportHUD({
         )
             ? saved.motionBlurQuality
             : quality;
-        if ([0, 60, 120].includes(Number(saved.fpsLimit))) {
+        if ([0, 60, 90, 120].includes(Number(saved.fpsLimit))) {
             fpsLimit = Number(saved.fpsLimit);
         } else {
-            // Old 30 FPS setting must never silently carry into the new renderer.
-            fpsLimit = 0;
+            // Invalid or obsolete values fall back to the adaptive 120 FPS ceiling.
+            fpsLimit = 120;
         }
         if (typeof saved.fps === "boolean") fps = saved.fps;
         if (typeof saved.mini === "boolean") mini = saved.mini;
@@ -451,7 +462,15 @@ export async function installMotorsportHUD({
 
                 c.scale(zoom, zoom);
 
-                c.drawImage(map, -renderedMarker.x, -renderedMarker.y);
+                // Only sample the visible rotated square, not the entire 2048²
+                // map every ten HUD updates per second. Preserve exact projection.
+                const half = Math.hypot(w, h) / (2 * zoom) + 2;
+                const sx = Math.max(0, Math.floor(renderedMarker.x - half));
+                const sy = Math.max(0, Math.floor(renderedMarker.y - half));
+                const ex = Math.min(MAP_SIZE, Math.ceil(renderedMarker.x + half));
+                const ey = Math.min(MAP_SIZE, Math.ceil(renderedMarker.y + half));
+                if (ex > sx && ey > sy) c.drawImage(map, sx, sy, ex - sx, ey - sy,
+                    sx - renderedMarker.x, sy - renderedMarker.y, ex - sx, ey - sy);
 
                 c.restore();
             }
@@ -710,7 +729,7 @@ export async function installMotorsportHUD({
                 ]);
         if (name === "settings") {
             content.innerHTML =
-                `<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="0">Uncapped</option><option value="120">120 FPS</option><option value="60">60 FPS</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
+                `<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master", "engine", "effects"].map((k) => `<label>${k[0].toUpperCase() + k.slice(1)} volume<input type="range" id="vx-audio-${k}" min="0" max="100" value="${Math.round(audio.volumes[k] * 100)}"></label>`).join("")}` +
                 buttons([["main", "BACK"]]);
             for (const k of ["master", "engine", "effects"])
                 $("vx-audio-" + k).oninput = (e) =>
@@ -860,23 +879,42 @@ export async function installMotorsportHUD({
                     }
                 }
             }
-            $("vx-session").textContent = race.online
-                ? "MULTIPLAYER"
-                : race.mode === "race"
-                  ? "GRAND CIRCUIT"
-                  : localMode;
-            $("vx-fps").textContent = fps ? getPerformanceText() : "";
+            const sessionLabel = race.online ? "MULTIPLAYER" : race.mode === "race" ? "GRAND CIRCUIT" : localMode;
+            if ($("vx-session").textContent !== sessionLabel) $("vx-session").textContent = sessionLabel;
+            const fpsElement = $("vx-fps");
+            const fpsText = fps ? getPerformanceText() : "";
+            if (fpsElement.textContent !== fpsText) fpsElement.textContent = fpsText;
+            fpsElement.hidden = !fps;
+            const perf = getPerformanceReport?.();
+            if (fps && perf) {
+                const title = `Average FPS; LOW = 1% low FPS (slowest frame times). P95 frame: ${perf.p95FrameMs.toFixed(1)} ms; worst: ${perf.worstFrameMs.toFixed(1)} ms`;
+                if (fpsElement.title !== title) fpsElement.title = title;
+            }
+            const indicator = $("vx-ping");
+            indicator.hidden = !race.online;
+            if (race.online) {
+                const info = pingIndicator(getPing?.());
+                if (indicator.textContent !== info.text) indicator.textContent = info.text;
+                if (indicator.dataset.quality !== info.quality) {
+                    indicator.dataset.quality = info.quality;
+                }
+                if (indicator.title !== info.title) indicator.title = info.title;
+            }
             root.querySelector(".vx-minimap").hidden = !mini;
             const speed = driving.telemetry.speed;
             displaySpeed += (speed - displaySpeed) * (1 - Math.exp(-12 * dt));
-            $("vx-speed").textContent = Math.round(displaySpeed);
-            $("vx-gear").textContent = driving.telemetry.gear;
-            $("vx-distance").textContent = driving.telemetry.distance;
+            for (const [id, value] of [
+                ["vx-speed", String(Math.round(displaySpeed))],
+                ["vx-gear", driving.telemetry.gear],
+                ["vx-distance", driving.telemetry.distance],
+            ]) {
+                const node = $(id);
+                if (node.textContent !== value) node.textContent = value;
+            }
             const max = VEHICLE_SPECS[driving.selectedCar]?.speed || 320;
-            $("vx-speed-arc").setAttribute(
-                "stroke-dasharray",
-                `${Math.min(100, Math.max(0, (displaySpeed / max) * 100))} 100`
-            );
+            const arc = $("vx-speed-arc");
+            const stroke = `${Math.min(100, Math.max(0, (displaySpeed / max) * 100)).toFixed(1)} 100`;
+            if (arc.getAttribute("stroke-dasharray") !== stroke) arc.setAttribute("stroke-dasharray", stroke);
             mapTime += dt;
             if (mapTime > 0.1) {
                 mapTime = 0;
