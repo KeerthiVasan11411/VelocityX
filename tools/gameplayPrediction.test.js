@@ -347,7 +347,7 @@ async function movingContact(rtt = 120) {
         assert.ok(hit,"server must register a physical moving-car impact");
         console.log("MOVING CONTACT METRICS", {rtt,deepest,maxError,missingNear,corrections:client.corrections,reset:client.hardResyncs,maxFrameSteps:client.maxFrameSteps});
         assert.equal(missingNear,0,"fresh nearby peer must remain physical");
-        assert.ok(deepest<0.20,"excessive predicted hull penetration: "+deepest);
+        assert.ok(deepest<0.08,"impact reconciliation must bound residual hull penetration: "+deepest);
         assert.ok(maxError<0.45,"same-tick collision divergence: "+maxError);
         assert.ok(client.hardResyncs===0,"unexpected hard reset during moving contact");
         console.log("MOVING CONTACT PASS", JSON.stringify({serverImpact:hit,
