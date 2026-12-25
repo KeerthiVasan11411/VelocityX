@@ -60,7 +60,8 @@ export function installLobby() {
     <div id="vx-graphics-menu" hidden>
         <label>RENDER RESOLUTION<select id="vx-lobby-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
         <label>MOTION BLUR<select id="vx-lobby-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
-        <small>Applied when the match starts</small>
+        <label>FPS LIMIT<select id="vx-lobby-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label>
+        <small>FPS limit applies in the garage and during gameplay.</small>
     </div>
 </div><button id="vx-free">FREE DRIVE</button></header><footer id="vx-footer" hidden></footer>
       <aside id="vx-console" hidden>
@@ -267,6 +268,7 @@ export function installLobby() {
     const graphicsMenu = $("vx-graphics-menu");
     const lobbyQuality = $("vx-lobby-quality");
     const lobbyMotionBlur = $("vx-lobby-motion-blur");
+    const lobbyFpsLimit = $("vx-lobby-fps-limit");
 
     function readGraphicsSettings() {
         try {
@@ -276,9 +278,10 @@ export function installLobby() {
                 motionBlurQuality: ["Off", "Low", "Medium", "High", "Ultra"].includes(saved.motionBlurQuality)
                     ? saved.motionBlurQuality
                     : "Off",
+                fpsLimit: [0, 60, 90, 120].includes(Number(saved.fpsLimit)) ? Number(saved.fpsLimit) : 120,
             };
         } catch {
-            return { quality: "High", motionBlurQuality: "Off" };
+            return { quality: "High", motionBlurQuality: "Off", fpsLimit: 120 };
         }
     }
 
@@ -287,7 +290,11 @@ export function installLobby() {
             const saved = JSON.parse(localStorage.getItem("vx-hud-settings") || "{}");
             saved.quality = lobbyQuality.value;
             saved.motionBlurQuality = lobbyMotionBlur.value;
+            saved.fpsLimit = Number(lobbyFpsLimit.value);
             localStorage.setItem("vx-hud-settings", JSON.stringify(saved));
+            window.dispatchEvent(new CustomEvent("vx:fps-limit-changed", {
+                detail: { fpsLimit: saved.fpsLimit },
+            }));
         } catch {}
     }
 
@@ -295,6 +302,7 @@ export function installLobby() {
         const saved = readGraphicsSettings();
         lobbyQuality.value = saved.quality;
         lobbyMotionBlur.value = saved.motionBlurQuality;
+        lobbyFpsLimit.value = String(saved.fpsLimit);
     }
 
     function closeGraphicsMenu() {
@@ -317,6 +325,7 @@ export function installLobby() {
 
     lobbyQuality.onchange = saveGraphicsSettings;
     lobbyMotionBlur.onchange = saveGraphicsSettings;
+    lobbyFpsLimit.onchange = saveGraphicsSettings;
     syncGraphicsMenu();
 
     function closeMapMenu() {

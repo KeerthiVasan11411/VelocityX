@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { VEHICLES, loadVehicle, preloadVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
+import { FramePacer } from "../graphics/frameTiming.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
    <div class="vx-night-title"><h1>STREET <em>RACING</em></h1></div>
@@ -28,6 +29,22 @@ export function installShowroom(host, onSelect) {
         locked = false,
         selected = null;
     let preloadStarted = false;
+    const showroomPacer = new FramePacer();
+    function readFpsLimit() {
+        try {
+            const saved = JSON.parse(localStorage.getItem("vx-hud-settings") || "{}");
+            return [0, 60, 90, 120].includes(Number(saved.fpsLimit))
+                ? Number(saved.fpsLimit)
+                : 120;
+        } catch {
+            return 120;
+        }
+    }
+    showroomPacer.setLimit(readFpsLimit());
+    window.addEventListener("vx:fps-limit-changed", (event) => {
+        const limit = Number(event.detail?.fpsLimit);
+        if ([0, 60, 90, 120].includes(limit)) showroomPacer.setLimit(limit);
+    });
     const name = (id) => VEHICLES.find((v) => v.id === id)?.name ?? "No vehicle";
     function buttons() {
         $("prev").disabled = $("next").disabled = locked || pending;
@@ -257,7 +274,7 @@ export function installShowroom(host, onSelect) {
         frame = 0;
         if (!visible || !renderer) return;
         frame = requestAnimationFrame(tick);
-        if (document.hidden) return;
+        if (document.hidden || !showroomPacer.shouldRender(now)) return;
         const w = view.clientWidth,
             h = view.clientHeight;
         if (!w || !h) return;
