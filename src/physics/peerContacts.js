@@ -9,6 +9,8 @@ const distance = (p, q) => Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]);
 const ACTIVE_RANGE = 32;
 const EXIT_RANGE = 40;
 const CONTACT_RANGE = 12;
+const REBASE_SEPARATION_ATTEMPTS = 12;
+const MAX_REBASE_PENETRATION = 0.08;
 const xyz = ({ x, y, z }) => [x, y, z];
 const xyzw = ({ x, y, z, w }) => [x, y, z, w];
 
@@ -103,7 +105,7 @@ export class PeerContacts {
                 const placement = vec(prev.p);
                 const rotation = rot(prev.q);
                 let overlap = this.localCollider?.contactShape(p.collider.shape, placement, rotation, 0);
-                for (let attempt = 0; attempt < 8 && overlap && overlap.distance < -0.03; attempt++) {
+                for (let attempt = 0; attempt < REBASE_SEPARATION_ATTEMPTS && overlap && overlap.distance < -0.03; attempt++) {
                     // Prefer horizontal separation; the shallowest normal of
                     // two coincident chassis may point through the roof.
                     this.error.set(overlap.normal1.x, 0, overlap.normal1.z);
@@ -116,7 +118,9 @@ export class PeerContacts {
                     placement.z += this.error.z;
                     overlap = this.localCollider.contactShape(p.collider.shape, placement, rotation, 0);
                 }
-                if (overlap && overlap.distance < -0.15) {
+                // Do not enable a proxy that is still materially embedded in the local
+                // chassis. A smaller residual is left to Rapier's contact solver.
+                if (overlap && overlap.distance < -MAX_REBASE_PENETRATION) {
                     if (p.active) p.body.setEnabled(false);
                     p.active = false;
                     p.unavailable = true;
