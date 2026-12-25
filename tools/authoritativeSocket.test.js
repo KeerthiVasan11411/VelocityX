@@ -148,6 +148,13 @@ try {
     const health = await response.json();
     assert.equal(health.raceAssets, "prepared");
     assert.equal(health.protocol, PROTOCOL);
+    const diagnosticsResponse = await fetch("http://127.0.0.1:" + port + "/diagnostics");
+    assert.equal(diagnosticsResponse.status, 200);
+    const diagnostics = await diagnosticsResponse.json();
+    assert.ok(Number.isFinite(diagnostics.service.rssMiB));
+    assert.ok(Number.isFinite(diagnostics.service.cpuPercent));
+    assert.ok(diagnostics.service.eventLoopDelayMs);
+    assert.equal(diagnostics.race.active, 0);
     for (const path of ["/vx-server-assets/manifest.json", "/%76x-server-assets/chamonix.v8"]) {
         const privatePack = await fetch("http://127.0.0.1:" + port + path);
         assert.ok(privatePack.status === 403 || privatePack.status === 404, "collision packs are private");
