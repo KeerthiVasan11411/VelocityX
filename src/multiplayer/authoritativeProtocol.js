@@ -1,6 +1,6 @@
 // Online physics runs at 60 Hz; bandwidth stays at 30 world snapshots/sec.
 // Rendering remains independent and offline driving retains its 120 Hz step.
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 export const ONLINE_HZ = 60;
 export const ONLINE_DT = 1 / ONLINE_HZ;
 export const TICK_MS = 1000 / ONLINE_HZ;
@@ -51,13 +51,18 @@ export class InputQueue {
     pending = new Map();
     mask = 0;
     lastInput = -Infinity;
+    // Highest contiguous tick accepted (or already passed by the simulation).
+    // Never acknowledge across a future gap: a later packet may still fill it.
+    ackTick = 0;
     accept(commands, currentTick) {
         if (!Array.isArray(commands) || commands.length > MAX_BATCH) return;
+        this.ackTick = Math.max(this.ackTick, currentTick);
         for (const { tick, mask } of commands) {
             if (!Number.isInteger(tick) || tick <= currentTick ||
                 tick > currentTick + MAX_FUTURE_TICKS || !validMask(mask) || this.pending.has(tick)) continue;
             this.pending.set(tick, mask);
         }
+        while (this.pending.has(this.ackTick + 1)) this.ackTick++;
     }
     consume(tick) {
         if (this.pending.has(tick)) {
