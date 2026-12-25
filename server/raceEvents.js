@@ -83,6 +83,8 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
         const a = {
             id: crypto.randomUUID(), players, slots: new Map(players.map((p) => [p.id, p.slot])),
             loaded: new Set(), ready: false, stage: "Preparing server track", inputBuckets: new Map(), departed: new Set(),
+            inputDiagnostics: { received: 0, rateLimited: 0, decoded: 0 },
+            snapshotLastAt: 0, snapshotIntervalTotalMs: 0, snapshotIntervalCount: 0, snapshotIntervalMaxMs: 0,
         };
         try {
             a.worker = new RaceProcess({ map: r.map, players, laps: r.laps, preparedAssets });
@@ -157,7 +159,33 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
                 return;
             }
             if (r.status !== "running") return;
+            if (message.type === "metrics") {
+                console.log("[VX_DIAG] Race:", {
+                    map: r.map,
+                    players: players.length,
+                    ...message,
+                    mainRssMiB: Math.round(process.memoryUsage.rss() / 1048576),
+                    combinedRssMiB: Math.round(a.worker.combinedRss() / 1048576),
+                    pendingInputDrivers: a.worker.pendingInputs.size,
+                    inputIpcBusy: a.worker.inputBusy,
+                    inputIngress: { ...a.inputDiagnostics },
+                    snapshotIntervalAvgMs: a.snapshotIntervalCount
+                        ? Number((a.snapshotIntervalTotalMs / a.snapshotIntervalCount).toFixed(2)) : 0,
+                    snapshotIntervalMaxMs: Number(a.snapshotIntervalMaxMs.toFixed(2)),
+                });
+                a.inputDiagnostics = { received: 0, rateLimited: 0, decoded: 0 };
+                a.snapshotIntervalTotalMs = a.snapshotIntervalCount = a.snapshotIntervalMaxMs = 0;
+                return;
+            }
             if (message.type === "snapshot") {
+                const snapshotAt = performance.now();
+                if (a.snapshotLastAt) {
+                    const interval = snapshotAt - a.snapshotLastAt;
+                    a.snapshotIntervalTotalMs += interval;
+                    a.snapshotIntervalCount++;
+                    a.snapshotIntervalMaxMs = Math.max(a.snapshotIntervalMaxMs, interval);
+                }
+                a.snapshotLastAt = snapshotAt;
                 // Replace stale queued snapshots with the newest available sample.
                 a.latest = message;
                 if (a.flushPending) return;
@@ -220,15 +248,22 @@ export function installRaceEvents(socket, { io, getRoom, broadcastRoom, clearRea
     socket.on("race:input:v7", (d) => {
         const r = getRoom(socket), a = r?.race;
         if (r?.status !== "running" || d?.id !== a?.id || a.departed.has(socket.id)) return;
+        a.inputDiagnostics.received++;
         const now = performance.now();
         let bucket = a.inputBuckets.get(socket.id);
         if (!bucket) { bucket = { tokens: 12, now }; a.inputBuckets.set(socket.id, bucket); }
         bucket.tokens = Math.min(12, bucket.tokens + (now - bucket.now) * 0.09);
         bucket.now = now;
-        if (bucket.tokens < 1) return;
+        if (bucket.tokens < 1) {
+            a.inputDiagnostics.rateLimited++;
+            return;
+        }
         bucket.tokens--;
         const commands = decodeInputs(d.packet);
-        if (commands) a.worker.postMessage({ type: "inputs", id: socket.id, commands });
+        if (commands) {
+            a.inputDiagnostics.decoded++;
+            a.worker.postMessage({ type: "inputs", id: socket.id, commands });
+        }
     });
 
     socket.on("race:cancel", (d) => {

@@ -1,4 +1,5 @@
 import { verifyPreparedManifest } from "./simulation/preparedAssets.js";
+import { installRuntimeDiagnostics } from "./runtimeDiagnostics.js";
 import { PROTOCOL, ONLINE_HZ } from "../src/multiplayer/authoritativeProtocol.js";
 import { VEHICLE_SPECS } from "../src/vehicles/vehicleConfig.js";
 import { installRaceEvents, abortRace, departRace, raceRuntimeMetrics } from "./raceEvents.js";
@@ -400,6 +401,8 @@ io.on("connection", (socket) => {
 const clientIndex = fileURLToPath(new URL("../dist/index.html", import.meta.url));
 app.get(["/", "/index.html"], (_req, res) => res.sendFile(clientIndex));
 app.use("/assets", express.static(fileURLToPath(new URL("../dist/assets/", import.meta.url)), { dotfiles: "deny" }));
+
+installRuntimeDiagnostics(app, raceRuntimeMetrics);
 
 httpServer.listen(PORT, "0.0.0.0", () => {
     console.log("[VelocityX] Multiplayer online on port " + PORT + "; verified collision assets ready.");

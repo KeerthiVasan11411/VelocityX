@@ -16,7 +16,7 @@ const reserve = createServer();
 await new Promise((resolve) => reserve.listen(0, "127.0.0.1", resolve));
 const port = reserve.address().port;
 await new Promise((resolve) => reserve.close(resolve));
-const child = spawn(process.execPath, ["server/index.js"], { env: { ...process.env, PORT: String(port),
+const child = spawn(process.execPath, ["server/index.js"], { env: { ...process.env, VX_DIAGNOSTICS_TOKEN: "vx-test-diagnostics-secret", PORT: String(port),
     ...(process.env.VX_TEST_PRODUCTION ? { NODE_ENV: "production" } : {}) }, stdio: "inherit" });
 const client = () => io("http://127.0.0.1:" + port, { autoConnect: false, transports: ["websocket"], reconnection: false });
 const req = (s, event, data) => s.timeout(5000).emitWithAck(event, ...data);
@@ -148,6 +148,17 @@ try {
     const health = await response.json();
     assert.equal(health.raceAssets, "prepared");
     assert.equal(health.protocol, PROTOCOL);
+    const unauthorizedDiagnostics = await fetch("http://127.0.0.1:" + port + "/diagnostics");
+    assert.equal(unauthorizedDiagnostics.status, 401);
+    const diagnosticsResponse = await fetch("http://127.0.0.1:" + port + "/diagnostics", {
+        headers: { Authorization: "Bearer vx-test-diagnostics-secret" },
+    });
+    assert.equal(diagnosticsResponse.status, 200);
+    const diagnostics = await diagnosticsResponse.json();
+    assert.ok(Number.isFinite(diagnostics.service.rssMiB));
+    assert.ok(Number.isFinite(diagnostics.service.cpuPercent));
+    assert.ok(diagnostics.service.eventLoopDelayMs);
+    assert.equal(diagnostics.race.active, 0);
     for (const path of ["/vx-server-assets/manifest.json", "/%76x-server-assets/chamonix.v8"]) {
         const privatePack = await fetch("http://127.0.0.1:" + port + path);
         assert.ok(privatePack.status === 403 || privatePack.status === 404, "collision packs are private");
