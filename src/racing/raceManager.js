@@ -2,6 +2,16 @@ import * as T from "three";
 import { points as chamonixPoints, gates as chamonixGates } from "../maps/chamonix/raceRoute.js";
 import { PACIFIC_ROUTE_UV } from "../maps/pacificRush/raceRoute.js";
 const geometryCache = new WeakMap();
+
+// Calibrated Pacific Rush start-line transform shared by route construction
+// and multiplayer spawn alignment.
+const PACIFIC_START = new T.Vector3(-70.7447738647461, 3.673441171646118, 112.82101440429688);
+const PACIFIC_ROTATION = new T.Quaternion(
+    0.006532114464789629,
+    -0.7053436636924744,
+    0.007057649549096823,
+    -0.7088003158569336
+);
 const vec = (a) => new T.Vector3(...a);
 function nearestRoadY(track, x, z, fallback = 0) {
     let best = Infinity,
@@ -26,12 +36,11 @@ function raceGeometry(track) {
                 z = r.z + v * r.span;
             return [x, nearestRoadY(track, x, z, track.getFrame().p.y), z];
         });
-        const safe = { p: new T.Vector3(-70.7447738647461, 3.673441171646118, 112.82101440429688) };
         let oi = 0,
             bd = Infinity;
         for (let i = 0; i < points.length; i++) {
             const p = points[i],
-                d = (p[0] - safe.p.x) ** 2 + (p[2] - safe.p.z) ** 2;
+                d = (p[0] - PACIFIC_START.x) ** 2 + (p[2] - PACIFIC_START.z) ** 2;
             if (d < bd) {
                 bd = d;
                 oi = i;
@@ -39,9 +48,7 @@ function raceGeometry(track) {
         }
         points = points.slice(oi).concat(points.slice(0, oi));
         // Keep gates in the direction of the approved start orientation.
-        const forward = new T.Vector3(0, 0, 1).applyQuaternion(
-            new T.Quaternion(0.006532114464789629, -0.7053436636924744, 0.007057649549096823, -0.7088003158569336)
-        );
+        const forward = new T.Vector3(0, 0, 1).applyQuaternion(PACIFIC_ROTATION);
         const tangent = vec(points[2]).sub(vec(points[points.length - 2]));
         if (tangent.dot(forward) < 0) points = [points[0], ...points.slice(1).reverse()];
 
@@ -49,11 +56,6 @@ function raceGeometry(track) {
         // a small registration offset. Anchor the ordered route to the actual
         // start line before generating gates; otherwise progress starts tens
         // of metres away and the player is incorrectly classified as off-route.
-        const PACIFIC_START = new T.Vector3(
-            -70.7447738647461,
-            3.673441171646118,
-            112.82101440429688
-        );
         const routeAnchor = vec(points[0]);
         const routeOffset = new T.Vector3(
             PACIFIC_START.x - routeAnchor.x,
@@ -77,13 +79,6 @@ function raceGeometry(track) {
         });
         start = gs[0];
         // The route was anchored to this approved start location above.
-        const PACIFIC_ROTATION = new T.Quaternion(
-            0.006532114464789629,
-            -0.7053436636924744,
-            0.007057649549096823,
-            -0.7088003158569336
-        );
-
         const pacificForward = new T.Vector3(0, 0, 1)
             .applyQuaternion(PACIFIC_ROTATION)
             .setY(0)
