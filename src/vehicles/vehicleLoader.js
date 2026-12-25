@@ -91,7 +91,7 @@ const COCKPIT_PROFILES = {
         lookDistance: 10,
         fov: 75,
     },
-    };
+};
 
 function loadVehicleTemplate(config) {
     if (!vehicleTemplateLoads.has(config.id)) {
