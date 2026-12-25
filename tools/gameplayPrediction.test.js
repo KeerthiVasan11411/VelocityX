@@ -256,6 +256,16 @@ assert.ok(Math.abs(reactivated.body.translation().y-before.y)<.01,"rebase must n
 const rebasedContact=chassis.collider.contactShape(reactivated.collider.shape,reactivated.body.translation(),reactivated.body.rotation(),0);
 assert.ok(!rebasedContact || rebasedContact.distance>=-.08,"rebase must resolve overlap before enabling the peer collider");
 assert.deepEqual(chassis.body.translation(),before,"rebase must not move local driver");
+// Exercise post-solver recovery independently: only the remote proxy may be
+// projected out of a residual overlap, and the local chassis stays untouched.
+reactivated.body.setTranslation(before,true);
+contacts.afterStep();
+const projectedContact=chassis.collider.contactShape(
+    reactivated.collider.shape,reactivated.body.translation(),reactivated.body.rotation(),0
+);
+assert.ok(!projectedContact || projectedContact.distance>=-.08,
+    "post-step contact recovery must separate the remote proxy");
+assert.deepEqual(chassis.body.translation(),before,"post-step recovery must not move local driver");
 contacts.clear();
 assert.equal(contacts.peers.size,0);
 physics.world.free();
