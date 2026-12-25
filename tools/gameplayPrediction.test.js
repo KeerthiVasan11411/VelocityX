@@ -42,6 +42,40 @@ const cars = new Map(drivers.map(p => [p.car, {...fixture, config:{id:p.car}}]))
 const verified = process.argv.includes("--real") ? await verifyPreparedManifest() : null;
 const load = async (map) => map === "flat" ? {...flat(), cars} : loadRaceAssets(map, drivers, undefined, verified);
 
+// High-angle drift steering regression: broadside velocity must not end the
+// drift session or leave the front wheels following stale drift direction.
+{
+    const { physics } = flat();
+    const chassis = createVehicleChassis(physics, fixture);
+    const dynamics = chassis.dynamics;
+    chassis.body.setTranslation({ x: 0, y: 36, z: 0 }, true);
+    chassis.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    chassis.body.setLinvel({ x: 40, y: 0, z: 0 }, true); // high-speed broadside slide
+    dynamics.state.supportCount = 4;
+    dynamics.state.supportX = 0;
+    dynamics.state.supportY = 1;
+    dynamics.state.supportZ = 0;
+    dynamics.state.driftActive = true;
+    dynamics.state.driftBlend = 1;
+    dynamics.state.driftSide = -1; // left input is countersteering
+    dynamics.state.driftDirection = -1;
+    dynamics.beforeStep({ accelerate: true, left: true, handbrake: true }, false);
+    assert.equal(dynamics.state.driftActive, true, "broadside speed must not prematurely terminate drift");
+    assert.ok(dynamics.state.steering > 0.2, "countersteer must immediately command the left front-wheel direction");
+
+    // Even after the session flag transitions off, measured physical slip
+    // must retain driver-priority steering while the car is still sliding.
+    dynamics.state.driftActive = false;
+    dynamics.state.driftBlend = 0;
+    dynamics.state.driftSide = 0;
+    dynamics.state.driftDirection = 0;
+    dynamics.beforeStep({ accelerate: true, right: true }, false);
+    assert.ok(dynamics.state.steering < -0.2, "measured slide must keep right steering responsive after session transition");
+    physics.world.free();
+    console.log("HIGH-SPEED DRIFT COUNTERSTEER PASS");
+}
+
+
 async function independent(map, rtt, stalled = 0, independentPump = false) {
     const server = await load(map), local = await load(map);
     const auth = new AuthoritativeRace({...server, players:drivers, laps:5});
