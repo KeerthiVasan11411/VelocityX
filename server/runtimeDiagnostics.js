@@ -1,4 +1,5 @@
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { timingSafeEqual } from "node:crypto";
 
 const MIB = 1024 * 1024;
 const delay = monitorEventLoopDelay({ resolution: 20 });
@@ -35,8 +36,14 @@ function sample() {
 }
 
 export function installRuntimeDiagnostics(app, getRaceMetrics) {
-    app.get("/diagnostics", (_req, res) => {
+    const token = String(process.env.VX_DIAGNOSTICS_TOKEN || "");
+    app.get("/diagnostics", (req, res) => {
         res.set("Cache-Control", "no-store");
+        if (!token) return res.sendStatus(404);
+        const supplied = String(req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        const expectedBuffer = Buffer.from(token);
+        const suppliedBuffer = Buffer.from(supplied);
+        if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) return res.sendStatus(401);
         res.json({
             service: sample(),
             race: typeof getRaceMetrics === "function" ? getRaceMetrics() : null,
