@@ -18,16 +18,25 @@ export const unpackControls = (mask) => Object.fromEntries(keys.map((key, i) => 
 // A batch repeats a short contiguous range of recent commands. The first accepted
 // command for a tick wins; duplicates and expired ticks cannot change history.
 export function encodeInputs(commands) {
-    if (!commands.length || commands.length > MAX_BATCH) throw Error("Invalid input batch");
+    if (!Array.isArray(commands) || !commands.length || commands.length > MAX_BATCH)
+        throw Error("Invalid input batch");
+
+    const firstTick = commands[0].tick;
+    const lastTick = firstTick + commands.length - 1;
+    if (!Number.isInteger(firstTick) || firstTick < 1 || lastTick > 0xffffffff)
+        throw Error("Invalid input command");
+
     const data = new Uint8Array(5 + commands.length);
     const view = new DataView(data.buffer);
-    view.setUint32(0, commands[0].tick, true);
+    view.setUint32(0, firstTick, true);
     data[4] = commands.length;
+
     for (let i = 0; i < commands.length; i++) {
-        if (commands[i].tick !== commands[0].tick + i || !validMask(commands[i].mask))
+        if (commands[i].tick !== firstTick + i || !validMask(commands[i].mask))
             throw Error("Invalid input command");
         data[5 + i] = commands[i].mask;
     }
+
     return data;
 }
 const validMask = (mask) => Number.isInteger(mask) && mask >= 0 && mask <= 127;
@@ -37,7 +46,7 @@ export function decodeInputs(packet) {
         ? new DataView(packet) : new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
     if (view.byteLength < 6 || view.byteLength > 5 + MAX_BATCH) return null;
     const first = view.getUint32(0, true), count = view.getUint8(4);
-    if (!count || count !== view.byteLength - 5 || first + count > 0x100000000) return null;
+    if (!first || !count || count !== view.byteLength - 5 || first + count > 0x100000000) return null;
     const commands = [];
     for (let i = 0; i < count; i++) {
         const mask = view.getUint8(5 + i);
