@@ -40,7 +40,8 @@ export function installRuntimeDiagnostics(app, getRaceMetrics) {
     app.get("/diagnostics", (req, res) => {
         res.set("Cache-Control", "no-store");
         if (!token) return res.sendStatus(404);
-        const supplied = String(req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+        const authorization = String(req.get("authorization") || "");
+        const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7) : "";
         const expectedBuffer = Buffer.from(token);
         const suppliedBuffer = Buffer.from(supplied);
         if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) return res.sendStatus(401);
