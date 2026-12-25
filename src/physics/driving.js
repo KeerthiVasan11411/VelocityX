@@ -5,6 +5,7 @@ import { PHYSICS_DT } from "./vehicleDynamics.js";
 import { ONLINE_DT } from "../multiplayer/authoritativeProtocol.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
+import { createDynamicChaseState, updateDynamicChaseState } from "../camera/dynamicChase.js";
 import * as THREE from "three";
 
 import { VEHICLES, loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
@@ -172,6 +173,8 @@ export function createDrivingSystem({
 
         obstacleRecovery: 3.0,
     };
+    const dynamicChase = createDynamicChaseState();
+
     const chase = {
         ready: false,
 
@@ -199,6 +202,7 @@ export function createDrivingSystem({
     const chasePosition = new THREE.Vector3();
 
     const chaseTarget = new THREE.Vector3();
+    const chaseRollAxis = new THREE.Vector3();
 
     function getThirdPersonPose(dt = 0, snap = true) {
         const p = vehicle.root.position;
@@ -221,6 +225,16 @@ export function createDrivingSystem({
 
         const heading =
             horizontal > 0.1 ? Math.atan2(chaseRawForward.x, chaseRawForward.z) : chase.heading;
+
+        const velocity = body?.linvel();
+        const speedKmh = velocity ? Math.hypot(velocity.x, velocity.z) * 3.6 : 0;
+        const forwardSpeed = velocity
+            ? velocity.x * chaseRawForward.x + velocity.z * chaseRawForward.z
+            : 0;
+        const lateralSpeed = velocity
+            ? velocity.x * chaseRawForward.z - velocity.z * chaseRawForward.x
+            : 0;
+        const slipAngle = Math.atan2(lateralSpeed, Math.max(2, Math.abs(forwardSpeed))) * 180 / Math.PI;
 
         // ====================================================
         // ROAD INCLINATION
@@ -259,6 +273,16 @@ export function createDrivingSystem({
                 contacts++;
             }
         }
+
+        const dynamicCamera = updateDynamicChaseState(dynamicChase, {
+            dt: frameTime,
+            heading,
+            speedKmh,
+            slipAngle,
+            lateralSpeed,
+            grounded: contacts >= 2,
+            snap: snap || !chase.ready,
+        });
 
         if (contacts >= 2 && chaseRoadNormal.lengthSq() > 0.001 && chaseRawUp.y > 0.35) {
             chaseRoadNormal.normalize();
@@ -321,11 +345,7 @@ export function createDrivingSystem({
                 Math.cos(heading - chase.heading)
             );
 
-            const velocity = body?.linvel();
-
-            const speed = velocity ? Math.hypot(velocity.x, velocity.z) * 3.6 : 0;
-
-            const speedBlend = THREE.MathUtils.smoothstep(speed, 35, 150);
+            const speedBlend = dynamicCamera.speedBlend;
 
             const errorBlend = THREE.MathUtils.smoothstep(Math.abs(delta), 0.035, 0.35);
 
@@ -358,9 +378,9 @@ export function createDrivingSystem({
 
         chaseForward.set(Math.sin(chase.heading), 0, Math.cos(chase.heading));
 
-        const distance = size.z / 2 + CHASE_CONFIG.rearDistance;
+        const distance = size.z / 2 + dynamicCamera.rearDistance;
 
-        const cameraHeight = size.y + CHASE_CONFIG.roofOffset;
+        const cameraHeight = size.y + dynamicCamera.roofOffset + dynamicCamera.airborneLift + dynamicCamera.landingKick;
 
         const targetHeight = size.y * CHASE_CONFIG.targetHeight;
 
@@ -385,6 +405,8 @@ export function createDrivingSystem({
         chasePosition.set(p.x, stableHeight + verticalOffset, p.z);
 
         chasePosition.addScaledVector(chaseForward, -rearOffset);
+        chasePosition.x += Math.cos(chase.heading) * dynamicCamera.lateralOffset;
+        chasePosition.z -= Math.sin(chase.heading) * dynamicCamera.lateralOffset;
 
         // ====================================================
         // REAR ROAD CLEARANCE
@@ -402,9 +424,9 @@ export function createDrivingSystem({
 
         // Initial road-relative viewing target.
 
-        const targetForward = CHASE_CONFIG.lookAhead * cosPitch - targetHeight * sinPitch;
+        const targetForward = dynamicCamera.lookAhead * cosPitch - targetHeight * sinPitch;
 
-        const targetVertical = targetHeight * cosPitch + CHASE_CONFIG.lookAhead * sinPitch;
+        const targetVertical = targetHeight * cosPitch + dynamicCamera.lookAhead * sinPitch;
 
         chaseTarget.set(p.x, stableHeight + targetVertical, p.z);
 
@@ -506,7 +528,7 @@ export function createDrivingSystem({
         const baseViewAngle = Math.atan2(
             targetHeight - cameraHeight,
 
-            distance + CHASE_CONFIG.lookAhead
+            distance + dynamicCamera.lookAhead
         );
 
         const framingAngle = baseViewAngle - baseFocusAngle;
@@ -538,7 +560,7 @@ export function createDrivingSystem({
             THREE.MathUtils.degToRad(35)
         );
 
-        const viewDistance = horizontalDistance + CHASE_CONFIG.lookAhead;
+        const viewDistance = horizontalDistance + dynamicCamera.lookAhead;
 
         chaseTarget.copy(chasePosition);
 
@@ -1817,15 +1839,19 @@ export function createDrivingSystem({
             camera.lookAt(cameraTarget);
         } else {
             camera.near = 0.15;
-            camera.fov = 60;
-            camera.far = 70000;
-
             const pose = getThirdPersonPose(dt, snap);
+            camera.fov = dynamicChase.fov;
+            camera.far = 70000;
             camera.position.copy(pose.position);
             cameraTarget.copy(pose.target);
 
             camera.up.set(0, 1, 0);
             camera.lookAt(cameraTarget);
+            if (Math.abs(dynamicChase.roll) > 0.0001) {
+                chaseRollAxis.subVectors(cameraTarget, camera.position).normalize();
+                camera.up.applyAxisAngle(chaseRollAxis, dynamicChase.roll);
+                camera.lookAt(cameraTarget);
+            }
         }
         if (
             previousNear !== camera.near ||
