@@ -27,10 +27,11 @@ function snapshotInterval(current, previous) {
         const interval = current.captured - previous.captured;
         if (interval > 0 && interval <= 750) return interval;
     }
-    const sentInterval = current.sent - previous.sent;
-    return Number.isFinite(sentInterval) && sentInterval > 0 && sentInterval <= 750
-        ? sentInterval
-        : 1000 / 30;
+    if (Number.isFinite(current.sent) && Number.isFinite(previous.sent)) {
+        const sentInterval = current.sent - previous.sent;
+        if (sentInterval > 0) return clamp(sentInterval, 1, 750);
+    }
+    return 1000 / 30;
 }
 
 function resetPlayback(p, resetNetworkMetrics = false) {
