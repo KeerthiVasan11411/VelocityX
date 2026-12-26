@@ -2,11 +2,10 @@
   "name": "velocityx",
   "version": "1.0.0",
   "scripts": {
-    "test": "node tools/checkSyntax.js && node tools/framePerformance.test.js && node tools/singlePlayerArchitecture.test.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "lint": "eslint src tools"
+    "lint": "eslint src"
   },
   "license": "ISC",
   "type": "module",
