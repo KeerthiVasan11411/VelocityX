@@ -348,15 +348,16 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
             driving.selectCar(car);
 
-            if (mode === "race") {
+            const startRace = mode === "race";
+            if (startRace) {
                 race.startSolo(0, Math.max(1, Math.min(5, Number(laps) || 3)));
-                race.launch(Date.now() + 3000);
             } else {
                 race.setFreeMode();
             }
             environment.setMode(weather ?? "day");
 
             await driving.start();
+            if (startRace) race.launch(Date.now() + 3000);
 
 
             done(driving.active);
