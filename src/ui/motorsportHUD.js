@@ -2,7 +2,6 @@ import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 export async function installMotorsportHUD({
     driving,
-    race,
     track,
     renderer,
     audio,
@@ -61,7 +60,6 @@ export async function installMotorsportHUD({
      border-color: #86efac !important;
      filter: drop-shadow(0 0 4px #86efac88);
  }
- body:not(.vx-hud-active) .vx-old-race,body.vx-hud-free .vx-old-race{display:none!important}
  body.vx-menu-open #drive-touch{visibility:hidden!important}
  #vx-motorsport{position:fixed;inset:0;z-index:80;pointer-events:none;color:white;font:14px Orbitron Variable, sans-serif;text-shadow:0 2px 8px #000}
  #vx-motorsport[hidden],#vx-motorsport [hidden]{display:none!important}
@@ -168,75 +166,6 @@ export async function installMotorsportHUD({
 
  #vx-motorsport .vx-quick #vx-pause svg {
      border-color: #ff8b75;
- }
-
- body.vx-hud-active .vx-old-race {
-     position: fixed !important;
-     top: calc(max(12px, env(safe-area-inset-top)) + 63px) !important;
-     right: max(16px, env(safe-area-inset-right)) !important;
-     background: transparent !important;
-     border: 0 !important;
-     padding: 0 !important;
-     box-shadow: none !important;
-     border-radius: 0 !important;
-     text-align: right;
-     pointer-events: none;
-     font-variant-numeric: tabular-nums;
-     text-shadow: 0 1px 3px #000, 0 0 5px #000;
- }
-
- body.vx-hud-active .vx-old-race [data-hud] {
-     margin: 0 !important;
-     white-space: normal !important;
- }
-
- .vx-race-lap {
-     font-size: 13px;
-     font-weight: 800;
-     letter-spacing: 1px;
- }
-
- .vx-race-time {
-     font-size: 28px;
-     line-height: 1.25;
-     font-weight: 900;
-     letter-spacing: -0.5px;
- }
-
- .vx-race-checkpoint {
-     font-size: 11px;
-     font-weight: 700;
-     margin-top: 3px;
- }
-
- .vx-race-progress {
-     width: 135px;
-     height: 3px;
-     margin: 5px 0 5px auto;
-     background: #ffffff50;
-     box-shadow: 0 1px 3px #0008;
- }
-
- .vx-race-progress > span {
-     display: block;
-     height: 100%;
-     background: #ff713a;
- }
-
- .vx-race-best {
-     font-size: 10px;
-     font-weight: 600;
- }
-
- .vx-race-warning {
-     color: #ffb080;
-     font-size: 12px;
-     font-weight: 900;
-     margin-top: 5px;
- }
-
- body.vx-menu-open .vx-old-race {
-     visibility: hidden;
  }
 
  @media (any-pointer: coarse), (max-height: 550px) {
@@ -826,7 +755,7 @@ export async function installMotorsportHUD({
                     }
                 }
             }
-            const sessionLabel = race.mode === "race" ? "GRAND CIRCUIT" : localMode;
+            const sessionLabel = localMode;
             if ($("vx-session").textContent !== sessionLabel) $("vx-session").textContent = sessionLabel;
             const fpsElement = $("vx-fps");
             const fpsText = fps ? getPerformanceText() : "";
