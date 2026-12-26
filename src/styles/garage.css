@@ -157,3 +157,19 @@
     #vx-showroom .vx-night-title { top:14%; }
     .vx-night-title h1 { font-size:clamp(24px,8vw,40px); }
 }
+
+
+/* Restore recognizable, consistently aligned garage header controls. */
+#vx-garage[data-screen] header{position:absolute;z-index:50;inset:0 0 auto;min-height:68px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:12px 24px}
+#vx-garage[data-screen] .vx-brand{margin-right:auto;flex:0 0 auto;font:900 22px/1 Orbitron Variable,sans-serif;letter-spacing:-.04em;color:#fff}
+#vx-garage[data-screen] header>button,#vx-garage[data-screen] #vx-map-button,#vx-garage[data-screen] #vx-graphics-button{box-sizing:border-box;min-width:48px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #ffffff28;border-radius:3px;background:#1c2430ed;color:#f7f4f8;font:700 11px Orbitron Variable,sans-serif;cursor:pointer}
+#vx-garage[data-screen] header>button:hover,#vx-garage[data-screen] #vx-map-button:hover,#vx-garage[data-screen] #vx-graphics-button:hover{border-color:#ff5275;background:#30202d}
+#vx-garage[data-screen] #vx-fullscreen{width:44px;min-width:44px;padding:8px}
+#vx-garage[data-screen] .vx-fullscreen-icon{display:block;width:19px;height:19px;background:linear-gradient(#fff,#fff) left top/7px 2px no-repeat,linear-gradient(#fff,#fff) left top/2px 7px no-repeat,linear-gradient(#fff,#fff) right top/7px 2px no-repeat,linear-gradient(#fff,#fff) right top/2px 7px no-repeat,linear-gradient(#fff,#fff) left bottom/7px 2px no-repeat,linear-gradient(#fff,#fff) left bottom/2px 7px no-repeat,linear-gradient(#fff,#fff) right bottom/7px 2px no-repeat,linear-gradient(#fff,#fff) right bottom/2px 7px no-repeat}
+#vx-garage[data-screen] .vx-settings-icon{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#vx-garage[data-screen] #vx-graphics-control,#vx-garage[data-screen] #vx-map-control{position:relative;flex:0 0 auto}
+#vx-garage[data-screen] #vx-graphics-menu,#vx-garage[data-screen] #vx-map-menu{position:absolute;z-index:60;top:calc(100% + 8px);right:0;min-width:230px;padding:14px;border:1px solid #ff527566;background:#14111df5;box-shadow:0 12px 36px #0009}
+#vx-garage[data-screen] #vx-graphics-menu[hidden],#vx-garage[data-screen] #vx-map-menu[hidden]{display:none!important}
+#vx-garage[data-screen] #vx-graphics-menu label{display:grid;gap:7px;margin:8px 0;color:#f5dce6;font:700 10px Orbitron Variable,sans-serif}
+#vx-garage[data-screen] #vx-graphics-menu select{width:100%;padding:8px;color:white;background:#252334;border:1px solid #ffffff35}
+@media(max-width:650px){#vx-garage[data-screen] header{gap:5px;padding:8px 10px}#vx-garage[data-screen] .vx-brand{font-size:16px}#vx-garage[data-screen] header>button,#vx-garage[data-screen] #vx-map-button,#vx-garage[data-screen] #vx-graphics-button{min-width:38px;min-height:38px;padding:6px;font-size:9px}#vx-garage[data-screen] #vx-fullscreen{width:38px;min-width:38px}}
