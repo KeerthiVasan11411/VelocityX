@@ -674,35 +674,6 @@
             <button data-cancel-loading type="button" hidden style="align-self:flex-start;margin-top:24px;background:#151d27;color:white;border:1px solid #66717e;padding:10px 20px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer">CANCEL LOADING</button>
         </section>
 
-        <script id="vx-real-match-loader-restore">
-            (() => {
-                const transition = window.vxGameplayTransitionV4;
-
-                if (!transition) return;
-
-                const loading = document.getElementById("vx-loading");
-
-                if (!loading) return;
-
-                const mapName =
-                    transition.map === "pacific-rush" ? "PACIFIC RUSH" : "CHAMONIX ALPS";
-
-                loading.querySelector("h1").textContent = mapName;
-
-                loading.querySelector("[data-race-info]").textContent =
-                    transition.mode === "multiplayer"
-                        ? "MULTIPLAYER"
-                        : "FREE RIDE" +
-                          (transition.carName ? " / " + transition.carName : "");
-
-                loading.querySelector("[data-loading-text]").textContent =
-                    transition.mode === "multiplayer"
-                        ? "Preparing multiplayer world..."
-                        : "Preparing your vehicle...";
-
-                loading.hidden = false;
-            })();
-        </script>
         <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
             <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
 
