@@ -218,7 +218,7 @@ export function installShowroom(host, onSelect) {
     }
 
     const canPreloadInGarage = () => visible && !locked && !document.hidden &&
-        document.getElementById("vx-multiplayer")?.hidden === false;
+        document.getElementById("vx-garage")?.hidden === false;
     async function preloadRemainingVehicles(activeId) {
         if (preloadStarted || !canPreloadInGarage()) return;
         if (sessionStorage.getItem("vx-gameplay-transition-v4")) return;
