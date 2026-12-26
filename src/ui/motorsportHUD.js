@@ -191,27 +191,17 @@ export async function installMotorsportHUD({
          font-size: 8px;
      }
 
-     body.vx-hud-active .vx-old-race {
-         top: calc(max(8px, env(safe-area-inset-top)) + 53px) !important;
-         right: max(10px, env(safe-area-inset-right)) !important;
-     }
 
-     .vx-race-lap { font-size: 11px; }
-     .vx-race-time { font-size: 22px; }
-     .vx-race-checkpoint { font-size: 9px; }
-     .vx-race-best { font-size: 9px; }
-     .vx-race-progress { width: 110px; }
+
+
+
  }
 
  @media (max-width: 540px) and (orientation: portrait) {
      #vx-motorsport .vx-quick {
          top: 75px;
      }
-
-     body.vx-hud-active .vx-old-race {
-         top: 130px !important;
-     }
- }
+}
 `;
     document.head.append(style);
     const overlay = $("vx-pause-overlay"),
