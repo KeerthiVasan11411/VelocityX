@@ -1,5 +1,6 @@
 import "../styles/garage.css";
 import { installShowroom } from "./showroom.js";
+import { installFullscreenController } from "../ui/fullscreenController.js";
 
 const MAPS = Object.freeze({
     chamonix: "CHAMONIX ALPS",
@@ -14,6 +15,7 @@ export function installGarage() {
         <header>
             <strong class="vx-brand">VELOCITY<span>X</span></strong>
             <span id="vx-garage-status" aria-live="polite">SINGLE PLAYER</span>
+            <button id="vx-fullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button>
         </header>
         <div id="vx-showroom"></div>
         <section id="vx-garage-console" aria-label="Race setup">
@@ -25,6 +27,9 @@ export function installGarage() {
             </label>
             <label>MODE
                 <select id="vx-mode-select"><option value="free">FREE DRIVE</option><option value="race">GRAND CIRCUIT</option></select>
+            </label>
+            <label id="vx-laps-label">LAPS
+                <select id="vx-laps-select"><option value="1">1 LAP</option><option value="2">2 LAPS</option><option value="3" selected>3 LAPS</option><option value="4">4 LAPS</option><option value="5">5 LAPS</option></select>
             </label>
             <label>ENVIRONMENT
                 <select id="vx-weather-select">
@@ -51,6 +56,14 @@ export function installGarage() {
     let weather = localStorage.getItem("vx-weather") || "day";
 
     $("vx-map-select").value = selectedMap();
+    installFullscreenController($("vx-fullscreen"));
+    const syncModeControls = () => {
+        const raceMode = $("vx-mode-select").value === "race";
+        $("vx-laps-label").hidden = !raceMode;
+        $("vx-free").textContent = raceMode ? "START GRAND CIRCUIT" : "START FREE DRIVE";
+    };
+    $("vx-mode-select").addEventListener("change", syncModeControls);
+    syncModeControls();
     $("vx-weather-select").value = ["day", "evening", "night", "snow"].includes(weather) ? weather : "day";
     weather = $("vx-weather-select").value;
 
@@ -88,12 +101,12 @@ export function installGarage() {
         const done = (ok) => {
             starting = false;
             $("vx-free").disabled = !selectedCar;
-            $("vx-free").textContent = "START FREE DRIVE";
+            syncModeControls();
             $("vx-garage-status").textContent = ok ? "SINGLE PLAYER" : "READY";
             if (ok) setVisible(false);
         };
         window.dispatchEvent(new CustomEvent("vx:free-drive", {
-            detail: { car: selectedCar, weather, mode: $("vx-mode-select").value, done },
+            detail: { car: selectedCar, weather, mode: $("vx-mode-select").value, laps: Number($("vx-laps-select").value), done },
         }));
     }
 
@@ -122,7 +135,7 @@ export function installGarage() {
         pendingStart = false;
         starting = false;
         $("vx-free").disabled = !selectedCar;
-        $("vx-free").textContent = "START FREE DRIVE";
+        syncModeControls();
         $("vx-garage-status").textContent = "WORLD LOAD FAILED";
     });
     window.addEventListener("vx:return-garage", () => {
