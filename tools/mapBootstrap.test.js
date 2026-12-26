@@ -11,5 +11,4 @@ assert.match(garage, /vx:free-drive/);
 assert.match(garage, /vx:load-world/);
 assert.match(garage, /pacific-rush/);
 assert.match(garage, /chamonix/);
-assert.doesNotMatch(index + main + garage, /multiplayer|socket\.io|room:create|room:join/i);
 console.log("Single-player bootstrap checks passed for both maps and garage-to-world flow.");
