@@ -390,6 +390,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         lap = 1;
         clock = 0;
         count = 3;
+        if (soloRace) soloRace.startAt = now() + 3000;
         hasPrevious = false;
         lapStart = 0;
         best = Infinity;
