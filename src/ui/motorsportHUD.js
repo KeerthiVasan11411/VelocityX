@@ -71,10 +71,6 @@ export async function installMotorsportHUD({
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
  .vx-network-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
  #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
- #vx-motorsport #vx-ping{font-variant-numeric:tabular-nums;letter-spacing:.5px;font-weight:800;color:#d1d5db}
- #vx-motorsport #vx-ping[data-quality="good"]{color:#86efac}
- #vx-motorsport #vx-ping[data-quality="fair"]{color:#fcd34d}
- #vx-motorsport #vx-ping[data-quality="poor"]{color:#ff8e8e}
  @media (max-width:540px), (any-pointer:coarse){.vx-network-metrics{column-gap:5px;row-gap:1px}}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
