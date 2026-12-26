@@ -19,7 +19,7 @@ export async function installMotorsportHUD({
     const root = document.createElement("section");
     root.id = "vx-motorsport";
     root.hidden = true;
-    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-network-metrics"><small id="vx-fps"></small></div></div>
+    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-performance-metrics"><small id="vx-fps"></small></div></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -69,9 +69,9 @@ export async function installMotorsportHUD({
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
- .vx-network-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
+ .vx-performance-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
  #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
- @media (max-width:540px), (any-pointer:coarse){.vx-network-metrics{column-gap:5px;row-gap:1px}}
+ @media (max-width:540px), (any-pointer:coarse){.vx-performance-metrics{column-gap:5px;row-gap:1px}}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
