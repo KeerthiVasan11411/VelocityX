@@ -399,8 +399,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         const frameAt = Number.isFinite(timestamp) ? timestamp : now;
         const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
         last = frameAt;
-        if (document.hidden || (!document.getElementById("vx-multiplayer")?.hidden && !race.online) ||
-            (race.online && !net.running)) {
+        if (document.hidden || !document.getElementById("vx-garage")?.hidden) {
             if (!idle) { frameTiming.reset(); framePacer.reset(); }
             idle = true;
             last = null;
