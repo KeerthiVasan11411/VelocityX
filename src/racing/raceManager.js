@@ -27,7 +27,7 @@ function nearestRoadY(track, x, z, fallback = 0) {
 function raceGeometry(track) {
     if (geometryCache.has(track.roadTriangles)) return geometryCache.get(track.roadTriangles);
     const pacific = !!track.pacificRoute;
-    let points, gs, start, spawn;
+    let points, gs, start;
     if (pacific) {
         const r = track.pacificRoute;
         points = PACIFIC_ROUTE_UV.map(([u, v]) => {
@@ -93,11 +93,6 @@ function raceGeometry(track) {
         start.lo = -8;
         start.hi = 8;
 
-        spawn = {
-            p: start.p.clone().addScaledVector(start.f, -7),
-            tangent: start.f.clone(),
-            normal: start.n.clone(),
-        };
     } else {
         points = chamonixPoints;
         gs = chamonixGates.map((g) => ({
@@ -112,27 +107,14 @@ function raceGeometry(track) {
         start.n.set(-start.f.z, 0, start.f.x);
         start.lo = -14.9;
         start.hi = 14.9;
-        spawn = {
-            p: new T.Vector3(53.9233, 35.8592, 392.1508),
-            tangent: start.f.clone(),
-            normal: start.n.clone(),
-        };
     }
-    const grid = Array.from({ length: 8 }, (_, i) => ({
-        p: start.p
-            .clone()
-            .addScaledVector(start.f, -8 - Math.floor(i / 2) * 8)
-            .addScaledVector(start.n, i % 2 ? 2 : -2),
-        tangent: start.f.clone(),
-    }));
-
-    const geometry = { points, gs, start, spawn, grid };
+    const geometry = { points, gs, start };
     geometryCache.set(track.roadTriangles, geometry);
     return geometry;
 }
-export function createRace(scene, track, { headless = false, now = Date.now } = {}) {
-    const panel = headless ? { hidden: true } : document.createElement("div");
-    if (!headless) {
+export function createRace(scene, track) {
+    const panel = document.createElement("div");
+    {
         panel.style.cssText = "position:fixed;top:100px;right:16px;z-index:40;background:#101923ed;color:white;padding:12px;border-radius:10px;font:14px Orbitron Variable, sans-serif;max-width:240px";
         panel.className = "vx-old-race";
         panel.hidden = true;
@@ -140,9 +122,9 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         document.body.append(panel);
     }
     let mode = "free";
-    const hud = headless ? { hidden: true } : panel.querySelector("[data-hud]");
+    const hud = panel.querySelector("[data-hud]");
     const group = new T.Group();
-    if (!headless) scene.add(group);
+    scene.add(group);
     group.visible = false;
     const material = new T.MeshBasicMaterial({ color: 0x55e6ff });
     const pacific = !!track.pacificRoute;
@@ -163,7 +145,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         invalid = false,
         started = false,
         refresh = 0;
-    if (pacific && !headless) {
+    if (pacific) {
         const startVisual = new T.Group();
         startVisual.name = "VX_PACIFIC_START_FINISH";
 
@@ -227,7 +209,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
     }
     const marker = new T.Group();
     group.add(marker);
-    for (const side of headless ? [] : [-1, 1]) {
+    for (const side of [-1, 1]) {
         const pole = new T.Mesh(new T.BoxGeometry(0.25, 5, 0.25), material);
         pole.position.set(side, 2.5, 0);
         marker.add(pole);
@@ -238,7 +220,6 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
 
     // Original map supplies the only visible finish marking.
     function showGate() {
-        if (headless) return;
         marker.visible = next !== 0;
         const g = gs[next];
         marker.position.copy(g.p);
@@ -251,7 +232,6 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
     const fmt = (s) =>
         Number.isFinite(s) ? `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}` : "--";
     function display(p) {
-        if (headless) return;
         hud.hidden = state === "idle";
 
         if (state === "idle") return;
@@ -461,7 +441,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
             const audioStep = Math.max(0, Math.ceil(count));
             if (Number.isFinite(audioStep) && audioStep <= 3 && audioStep !== audioCount) {
                 audioCount = audioStep;
-                if (!headless) window.dispatchEvent(new CustomEvent("vx:countdown-audio", { detail: audioStep }));
+                window.dispatchEvent(new CustomEvent("vx:countdown-audio", { detail: audioStep }));
             }
             if (count <= 0) {
                 state = "running";
