@@ -342,14 +342,14 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
     overview();
     window.addEventListener("vx:free-drive", async (e) => {
-        const { car, weather, mode = "free", done } = e.detail;
+        const { car, weather, mode = "free", laps = 3, done } = e.detail;
         try {
             if (driving.active) throw Error("Driving session active");
 
             driving.selectCar(car);
 
             if (mode === "race") {
-                race.startSolo(0, 3);
+                race.startSolo(0, Math.max(1, Math.min(5, Number(laps) || 3)));
                 race.launch(Date.now() + 3000);
             } else {
                 race.setFreeMode();
