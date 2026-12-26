@@ -15,7 +15,7 @@ if (!probe || probe.status !== 0) {
     const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
     // Exercise the actual inline loader bootstrap in Chromium. Only the
     // gameplay module is stubbed; this test is about document navigation,
-    // not WebGL or physics. Seed exactly the session state lobby writes.
+    // not WebGL or physics. Seed a solo gameplay transition.
     const server = createServer((req, res) => {
         if (req.url.startsWith("/src/game/main.js")) {
             res.setHeader("Content-Type", "application/javascript");
@@ -27,8 +27,7 @@ if (!probe || probe.status !== 0) {
         }
         const url = new URL(req.url, "http://localhost");
         const map = url.searchParams.get("vxMap") ?? "chamonix";
-        const transition = { mode: "multiplayer", map,
-            request: { event: "room:create", data: { map, car: "sport-sedan", callSign: "VX Test" } } };
+        const transition = { mode: "free", map, car: "sport-sedan" };
         const seed = "<script>sessionStorage.setItem('vx-gameplay-transition-v4'," +
             JSON.stringify(JSON.stringify(transition)) + ");</script>";
         res.setHeader("Content-Type", "text/html");
