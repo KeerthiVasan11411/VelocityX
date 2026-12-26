@@ -6,7 +6,7 @@ import { installGarage } from "../garage/garage.js";
 
 installGarage();
 
-// Core Garage/lobby startup is installed.
+// Core single-player garage startup is installed.
 // This does NOT mean a gameplay map has been loaded.
 window.dispatchEvent(new Event("vx:garage-ready"));
 
@@ -60,9 +60,7 @@ function scheduleSelectedMapTransferPreload() {
     setTimeout(start, 700);
 }
 
-const gameplayTransitionPending = sessionStorage.getItem("vx-gameplay-transition-v4") !== null;
-
-if (!gameplayTransitionPending) {
+if (true) {
     scheduleSelectedMapTransferPreload();
 }
 
@@ -166,9 +164,7 @@ function scheduleSelectedMapParsePreload() {
     setTimeout(start, 5000);
 }
 
-if (!gameplayTransitionPending) {
-    scheduleSelectedMapParsePreload();
-}
+scheduleSelectedMapParsePreload();
 
 window.addEventListener("vx:map-selection-changed", (event) => {
     const map = event.detail?.map;
@@ -194,7 +190,7 @@ function loadWorldRuntime(map) {
     }
     requestedMap = map;
     // A failed ES module evaluation cannot be retried in the same document.
-    // Report it to the lobby, which can start a guarded internal transition.
+    // Report a guarded world-load failure to the garage.
     worldRuntimePromise = import("./worldRuntime.js").catch((error) => {
         console.error("VelocityX world preparation failed", error);
         window.dispatchEvent(new CustomEvent("vx:world-load-error", { detail: { error } }));
@@ -206,9 +202,3 @@ window.addEventListener("vx:load-world", (event) => {
     void loadWorldRuntime(event.detail?.map || selectedMapAsset().map);
 });
 
-// Only a free-ride continuation starts a world automatically. A multiplayer
-// continuation must connect and successfully reissue its room request first.
-const gameplayTransition = window.vxGameplayTransitionV4;
-if (gameplayTransition?.mode === "free") {
-    void loadWorldRuntime(gameplayTransition.map);
-}
