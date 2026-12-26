@@ -1,10 +1,10 @@
 import "@fontsource-variable/orbitron";
-import { installLobby } from "../multiplayer/lobby.js";
+import { installGarage } from "../garage/garage.js";
 
 // Startup contains the Garage only.
 // Gameplay world code is imported only when requested.
 
-installLobby();
+installGarage();
 
 // Core Garage/lobby startup is installed.
 // This does NOT mean a gameplay map has been loaded.
@@ -143,7 +143,7 @@ function scheduleSelectedMapParsePreload() {
         started = true;
 
         const prepare = () => {
-            if (worldRuntimePromise || document.hidden || document.getElementById("vx-multiplayer")?.hidden) return;
+            if (worldRuntimePromise || document.hidden || document.getElementById("vx-garage")?.hidden) return;
             void prepareSelectedMapGLB().catch(() => {
                 // Normal world loading remains the fallback.
             });
