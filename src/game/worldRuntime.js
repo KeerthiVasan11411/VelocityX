@@ -425,13 +425,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         } else controls.update();
         audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
         const localAudioState = driving.audioState;
-        audio.update(
-            dt,
-            localAudioState,
-            null,
-            { position: camera.position.toArray(), right: audioRight.toArray() },
-            motorsportHUD.paused
-        );
+        audio.update(dt, localAudioState, motorsportHUD.paused);
         motorsportHUD.update(dt);
         environment.update(dt);
         if (framePacer.shouldRender(frameAt)) {
