@@ -28,7 +28,6 @@ export function createDrivingSystem({
     ultraGraphics,
     track,
     controls,
-    race,
     onStart,
 }) {
     let physics = null;
@@ -756,8 +755,6 @@ export function createDrivingSystem({
             const rh = roadHeight(c.x, c.z, c.y);
             if (rh === null || Math.abs(rh - c.y) > 0.25) return;
         }
-        const token = race?.recoveryToken(p);
-        if (token === false) return;
         recoveryPose = {
             position: new THREE.Vector3(p.x, p.y + 0.15, p.z),
             rotation: attitude,
@@ -765,10 +762,9 @@ export function createDrivingSystem({
         };
     }
     function recoverTrack() {
-        if (!active || !body || inspectionMode || inspectionAnimation || race?.locked || !recoveryPose) return;
+        if (!active || !body || inspectionMode || inspectionAnimation || !recoveryPose) return;
         resetTransientDrivingState();
         recoverMobility(recoveryPose);
-        race?.onRecovery(body.translation(), recoveryPose.token);
         accumulator = 0;
         chase.ready = false;
         headReady = false;
@@ -830,7 +826,6 @@ export function createDrivingSystem({
             }
             const target = recoveryPose || pose;
             recoverMobility(target);
-            race?.onRecovery(body.translation(), target.token);
             safePose = null;
         }
     }
@@ -1560,7 +1555,6 @@ export function createDrivingSystem({
 
         recoveryPose = null;
         recoveryTimer = 0;
-        race?.reset();
         const frame = track.getFrame(90);
 
         const position = frame.p.clone().addScaledVector(frame.normal, 0);
@@ -1587,7 +1581,6 @@ export function createDrivingSystem({
         recoveryPose = {
             position: position.clone(),
             rotation: yaw.clone(),
-            token: race?.recoveryToken(position),
         };
         previousPosition.copy(position);
         synchronizePhysicsState();
@@ -1666,7 +1659,6 @@ export function createDrivingSystem({
 
     function stop() {
         startGeneration++;
-        race?.stop();
 
         inspectionAnimation = null;
         leaveInspectionMode();
@@ -1809,9 +1801,9 @@ export function createDrivingSystem({
             headlights: !!effects?.headlightsEnabled,
         };
     }
-    function physicsStep(input = readControls(), locked = !!race?.locked) {
+    function physicsStep(input = readControls()) {
         capturePreviousPhysicsState();
-        const force = dynamics.beforeStep(input, locked);
+        const force = dynamics.beforeStep(input, false);
         physics.world.step(audioQueue);
         const spec = VEHICLE_SPECS[vehicle.config.id];
         audioQueue.drainContactForceEvents((event) => {
@@ -1829,11 +1821,8 @@ export function createDrivingSystem({
             audioImpact = { serial: ++audioSerial, strength, time: now };
         });
         dynamics.afterStep(locked);
-        if (!locked) {
-            mobilityStep(force, input.handbrake);
-            rememberRecovery();
-        }
-        race?.tick(step, body.translation(), body.linvel());
+        mobilityStep(force, input.handbrake);
+        rememberRecovery();
         captureCurrentPhysicsState();
     }
 
@@ -2042,10 +2031,9 @@ export function createDrivingSystem({
                 speed,
                 throttle:
                     !inspectionMode &&
-                    !race?.locked &&
                     (pressed("KeyW", "ArrowUp") || (pressed("KeyS", "ArrowDown") && speed < 8)),
                 brake:
-                    !inspectionMode && !race?.locked
+                    !inspectionMode
                         ? pressed("Space")
                             ? 1
                             : (pressed("KeyS", "ArrowDown") && v.x * f.x + v.z * f.z > 0.8) ||
