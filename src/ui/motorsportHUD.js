@@ -17,6 +17,7 @@ export async function installMotorsportHUD({
     root.id = "vx-motorsport";
     root.hidden = true;
     root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong></div>
+ <div id="vx-fps-indicator" aria-live="off">FPS --</div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -50,6 +51,8 @@ export async function installMotorsportHUD({
     document.body.append(root);
     const style = document.createElement("style");
     style.textContent = `
+ #vx-fps-indicator{position:absolute;top:22px;right:24px;padding:6px 9px;border:1px solid #ffffff30;border-radius:3px;background:#101820b8;color:#e9f2f7;font:700 10px Orbitron Variable,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums;pointer-events:none}
+
  #vx-motorsport [data-action="lights"][aria-pressed="true"] {
      color: #86efac !important;
  }
@@ -204,6 +207,8 @@ export async function installMotorsportHUD({
     let opened = false,
         shown = false,
         displaySpeed = 0,
+        fpsElapsed = 0,
+        fpsFrames = 0,
         mapTime = 0,
         mini = true,
         quality = "High",
@@ -709,6 +714,14 @@ export async function installMotorsportHUD({
             document.body.classList.toggle("vx-hud-free", active);
             if (!active) {
                 return;
+            }
+            fpsElapsed += dt;
+            fpsFrames++;
+            if (fpsElapsed >= 0.5) {
+                const fpsNode = $("vx-fps-indicator");
+                if (fpsNode) fpsNode.textContent = "FPS " + Math.round(fpsFrames / fpsElapsed);
+                fpsElapsed = 0;
+                fpsFrames = 0;
             }
             for (const b of root.querySelectorAll(".vx-quick button")) {
                 if (
