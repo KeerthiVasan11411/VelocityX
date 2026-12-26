@@ -59,7 +59,7 @@ export function installGarage() {
 
     const style = document.createElement("style");
     style.textContent = [
-        '#vx-garage[data-screen]{position:fixed;inset:0;z-index:20;display:block;overflow:hidden;padding:0;background:#120d19 url('/assets/branding/studio.svg') center/100% 100% no-repeat;border-top:3px solid #ff5275}',
+        '#vx-garage[data-screen]{position:fixed;inset:0;z-index:20;display:block;overflow:hidden;padding:0;background:#120d19 url(/assets/branding/studio.svg) center/100% 100% no-repeat;border-top:3px solid #ff5275}',
         '#vx-garage[hidden]{display:none!important}',
         '#vx-garage[data-screen] header{position:absolute;z-index:30;inset:0 0 auto;min-height:64px;height:auto;display:flex;align-items:center;gap:10px;padding:10px 24px;background:linear-gradient(#100b16ee,#100b1699);box-sizing:border-box}',
         '#vx-garage .vx-brand{margin-right:auto;color:#fff;font:900 20px Orbitron Variable,sans-serif;letter-spacing:.08em}',
