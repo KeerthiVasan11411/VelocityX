@@ -41,7 +41,7 @@ export function installGarage() {
         '<svg class="vx-settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.7 2.8h4.6l.55 2.05c.52.2 1.02.49 1.48.85l2.04-.56 2.3 3.98-1.5 1.5c.04.29.06.59.06.89s-.02.6-.06.89l1.5 1.5-2.3 3.98-2.04-.56c-.46.36-.96.65-1.48.85l-.55 2.05H9.7l-.55-2.05a7.2 7.2 0 0 1-1.48-.85l-2.04.56-2.3-3.98 1.5-1.5a6.5 6.5 0 0 1 0-1.78l-1.5-1.5 2.3-3.98 2.04.56c.46-.36.96-.65 1.48-.85L9.7 2.8Z"/><circle cx="12" cy="11.5" r="3.15"/></svg></button>' +
         '<div id="vx-graphics-menu" hidden><label>RENDER RESOLUTION<select id="vx-garage-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>' +
         '<label>MOTION BLUR<select id="vx-garage-motion-blur"><option>Off</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>' +
-        '<label>FPS LIMIT<select id="vx-garage-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label>' +
+        '<label>FPS LIMIT<select id="vx-garage-fps-limit"><option value="120">Adaptive</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label>' +
         '<small>Applied in the Garage and during driving</small></div></div>' +
         '<button id="vx-free" type="button">FREE DRIVE</button></header><p id="vx-message" role="status" aria-live="polite"></p>';
     document.body.append(panel);
