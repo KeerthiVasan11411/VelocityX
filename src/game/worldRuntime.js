@@ -8,7 +8,7 @@ import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
 import { createUltraGraphics } from "../graphics/ultraGraphics.js";
-import { FrameTiming, FramePacer } from "../graphics/frameTiming.js";
+import { FramePacer } from "../graphics/framePacer.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -66,9 +66,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
         }
     } catch {}
     let fpsLimit = 0;
-    const frameTiming = new FrameTiming();
     const framePacer = new FramePacer();
-    let mapCulling = null;
     let environmentRef = null;
     let ultraGraphicsRef = null;
 
@@ -107,7 +105,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
         const n = Number(limit);
         fpsLimit = Number.isFinite(n) && n > 0 ? n : 0;
         framePacer.setLimit(fpsLimit);
-        frameTiming.reset();
     }
 
     applyRenderQuality();
@@ -305,7 +302,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         
     }
 
-    if (PACIFIC_RUSH) mapCulling = optimizeStaticMap(root, scene, track).userData.spatialCulling;
+    if (PACIFIC_RUSH) optimizeStaticMap(root, scene, track);
 
     function overview() {
         driving?.stop();
@@ -362,8 +359,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         renderer,
         audio,
         setFpsLimit,
-        getPerformanceText: () => frameTiming.text,
-        getPerformanceReport: () => frameTiming.report,
     });
 
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
@@ -376,10 +371,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
     window.dispatchEvent(new CustomEvent("vx:world-ready", { detail: { map: activeMap } }));
 
-    window.vxPerformanceDiagnostics = () => ({
-        map: activeMap, ...frameTiming.report, fpsLimit,
-        drawCalls: ultraGraphics.sceneCalls, mapCulling, environment: environment.diagnostics,
-    });
     let last = null;
     let idle = true;
     renderer.setAnimationLoop((timestamp) => {
@@ -388,7 +379,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
         last = frameAt;
         if (document.hidden || !document.getElementById("vx-garage")?.hidden) {
-            if (!idle) { frameTiming.reset(); framePacer.reset(); }
+            if (!idle) framePacer.reset();
             idle = true;
             last = null;
             audio.update(dt, null);
@@ -407,7 +398,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         motorsportHUD.update(dt);
         environment.update(dt);
         if (framePacer.shouldRender(frameAt)) {
-            const renderStart = performance.now();
             ultraGraphics.render(scene, camera, renderQuality, {
                 active: driving.active,
                 paused: motorsportHUD.paused,
@@ -419,11 +409,9 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
                 protectionRoot: driving.renderProtectionRoot,
                 fpsLimit,
             });
-            frameTiming.record(frameAt, renderStart - now, performance.now() - renderStart);
         }
     });
     document.addEventListener("visibilitychange", () => {
-        frameTiming.reset();
         framePacer.reset();
         last = null;
     });
