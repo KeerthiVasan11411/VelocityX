@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { VEHICLES, loadVehicle, preloadVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
-import { FramePacer } from "../graphics/frameTiming.js";
+import { FramePacer } from "../graphics/framePacer.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
    <div class="vx-night-title"><h1>STREET <em>RACING</em></h1></div>
