@@ -478,7 +478,7 @@ export function createAudioEngine() {
         if (gear !== voice.gear && voice.running && running && !p.electric) {
             voice.shiftTimer = 0.18;
 
-            if (!voice.remote && speed > 10) {
+            if (speed > 10) {
                 play("shift", 0.25, 1, 12, 0.45);
             }
         }
