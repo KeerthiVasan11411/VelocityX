@@ -4,7 +4,6 @@ import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
-import { installNetworkRace } from "../multiplayer/networkRace.js";
 
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
@@ -344,23 +343,10 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     });
 
     overview();
-    const net = installNetworkRace({
-        scene,
-        camera,
-        renderer,
-        driving,
-        race,
-        environment,
-    });
-    // Read-only diagnostics for multiplayer playtests (no extra HUD work).
-    window.vxNetcodeDiagnostics = () => net.diagnostics;
-    window.addEventListener("vx:lobby-open", () => {
-        if (!race.online) overview();
-    });
     window.addEventListener("vx:free-drive", async (e) => {
         const { car, weather, done } = e.detail;
         try {
-            if (race.online || driving.active) throw Error("Driving session active");
+            if (driving.active) throw Error("Driving session active");
 
             driving.selectCar(car);
 
@@ -388,7 +374,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         setFpsLimit,
         getPerformanceText: () => frameTiming.text,
         getPerformanceReport: () => frameTiming.report,
-        getPing: () => net.pingReading,
+        getPing: () => null,
     });
     const audioRight = new T.Vector3();
 
@@ -405,7 +391,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     window.vxPerformanceDiagnostics = () => ({
         map: activeMap, ...frameTiming.report, fpsLimit,
         drawCalls: ultraGraphics.sceneCalls, mapCulling, environment: environment.diagnostics,
-        prediction: net.diagnostics,
     });
     let last = null;
     let idle = true;
@@ -425,17 +410,16 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         idle = false;
 
         if (driving.active) {
-            if (!motorsportHUD.paused || race.online) {
+            if (!motorsportHUD.paused) {
                 driving.update(dt, motorsportHUD.paused);
             }
         } else controls.update();
-        net.update(dt);
         audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
         const localAudioState = driving.audioState;
         audio.update(
             dt,
             localAudioState,
-            net.audioStates,
+            null,
             { position: camera.position.toArray(), right: audioRight.toArray() },
             motorsportHUD.paused
         );
