@@ -75,7 +75,6 @@ src/
   vehicles/     Vehicle models, configuration and effects
 public/
   assets/       Maps, vehicles, audio and branding
-tools/          Syntax, performance and architecture tests
 ```
 
 ## Validation
@@ -83,10 +82,7 @@ tools/          Syntax, performance and architecture tests
 ```bash
 npm run lint
 npm run build
-npm test
 ```
-
-The checks cover JavaScript syntax, frame-performance helpers, and the single-player-only application structure.
 
 ## Credits
 
