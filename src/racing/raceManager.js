@@ -3,8 +3,7 @@ import { points as chamonixPoints, gates as chamonixGates } from "../maps/chamon
 import { PACIFIC_ROUTE_UV } from "../maps/pacificRush/raceRoute.js";
 const geometryCache = new WeakMap();
 
-// Calibrated Pacific Rush start-line transform shared by route construction
-// and multiplayer spawn alignment.
+// Calibrated Pacific Rush start-line transform used by route construction.
 const PACIFIC_START = new T.Vector3(-70.7447738647461, 3.673441171646118, 112.82101440429688);
 const PACIFIC_ROTATION = new T.Quaternion(
     0.006532114464789629,
@@ -147,9 +146,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
     group.visible = false;
     const material = new T.MeshBasicMaterial({ color: 0x55e6ff });
     const pacific = !!track.pacificRoute;
-    const { points, gs, start, spawn, grid } = raceGeometry(track);
-    let online = null;
-    const originalFrame = track.getFrame;
+    const { points, gs, start } = raceGeometry(track);
     const currentPosition = new T.Vector3();
     const previousPosition = new T.Vector3();
     let hasPrevious = false;
@@ -310,7 +307,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
 
         set(
             ".vx-race-lap",
-            "LAP " + String(lap).padStart(2, "0") + "/" + String(online?.laps ?? 3).padStart(2, "0")
+            "LAP " + String(lap).padStart(2, "0") + "/" + String(3).padStart(2, "0")
         );
 
         set(".vx-race-time", fmt(clock));
@@ -407,60 +404,6 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         hud.hidden = true;
         hasPrevious = false;
     }
-    track.getFrame = (...args) =>
-        online ? online.frame : mode === "race" ? spawn : originalFrame(...args);
-    function prepare(slot, laps) {
-        const frame = { ...grid[slot], p: grid[slot].p.clone(), normal: start.n.clone() };
-        let best = Infinity;
-        for (const [a, b, c] of track.roadTriangles) {
-            const den = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-            if (Math.abs(den) < 1e-9) continue;
-            const u = ((b.z - c.z) * (frame.p.x - c.x) + (c.x - b.x) * (frame.p.z - c.z)) / den;
-            const v = ((c.z - a.z) * (frame.p.x - c.x) + (a.x - c.x) * (frame.p.z - c.z)) / den;
-            if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) {
-                const y = u * a.y + v * b.y + (1 - u - v) * c.y;
-                const d = Math.abs(y - start.p.y);
-                if (d < best) {
-                    best = d;
-                    frame.p.y = y;
-                }
-            }
-        }
-        if (!Number.isFinite(best)) {
-            if (pacific) {
-                frame.p.y = nearestRoadY(track, frame.p.x, frame.p.z, start.p.y);
-            } else {
-                throw Error("Grid road missing");
-            }
-        }
-        online = { frame, laps, startAt: Infinity };
-        mode = "race";
-        reset();
-    }
-    function launch(at, authoritative = false) {
-        if (online) { online.startAt = at; online.authoritative = authoritative; }
-    }
-    let authoritativeDisplayAt = -Infinity;
-    function applyStandings(s, pos) {
-        if (!online?.authoritative || !s || state === "countdown") return;
-        const gateChanged = next !== s.next || lap !== s.lap;
-        ({ lap, next, progress, attempt, started, invalid, lastLap, clock } = s);
-        best = s.best ?? Infinity;
-        wrong = s.wrong ? 2 : 0;
-        if (s.finished) { state = "finished"; group.visible = false; }
-        if (gateChanged) showGate();
-        const at = now();
-        if (gateChanged || s.finished || at - authoritativeDisplayAt >= 100) {
-            authoritativeDisplayAt = at;
-            display(currentPosition.set(pos.x, pos.y, pos.z));
-        }
-    }
-    function endOnline() {
-        online = null;
-        stop();
-        mode = "free";
-    }
-
     // Spatial index for the smoothed centerline. No forced vehicle motion.
     const cells = new Map(),
         cell = 40;
@@ -512,7 +455,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         if (state === "idle" || state === "finished") return;
         const p = currentPosition.set(pos.x, pos.y, pos.z);
         if (state === "countdown") {
-            count = online ? (online.startAt - now()) / 1000 : count - dt;
+            count -= dt;
             previousPosition.copy(p);
             hasPrevious = true;
             const audioStep = Math.max(0, Math.ceil(count));
@@ -526,8 +469,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
             } else if (Math.ceil(count + dt) !== Math.ceil(count)) display(p);
             return;
         }
-        if (online?.authoritative) return;
-        clock = online ? Math.max(0, (now() - online.startAt) / 1000) : clock + dt;
+        clock += dt;
         const near = nearest(p);
         if (started) {
             off = near.distance > 28 ? off + dt : 0;
@@ -556,7 +498,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
                     if (!invalid) {
                         lastLap = clock - lapStart;
                         best = Math.min(best, clock - lapStart);
-                        if (lap === (online?.laps ?? 3)) {
+                        if (lap === (3)) {
                             state = "finished";
                             group.visible = false;
                         } else lap++;
@@ -621,16 +563,9 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         reset,
         stop,
         tick,
-        grid,
         recoveryToken,
         onRecovery,
-        prepare,
-        launch,
-        applyStandings,
-        endOnline,
-        get online() {
-            return !!online;
-        },
+
         get finished() {
             return state === "finished";
         },
