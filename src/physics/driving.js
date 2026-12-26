@@ -1109,7 +1109,7 @@ export function createDrivingSystem({
     #drive-touch .vx-metal b{height:3px;background:#ff525b;margin:2px 5px}
     #drive-touch [data-key=KeyW] b{background:#75e4ad}
     #drive-touch button.vx-held{background:#42657ddd;border-color:white;box-shadow:inset 0 0 0 3px #ffffff55}
-    body:not(.vx-hud-active) #drive-touch,body.vx-menu-open #drive-touch,body:has(#vx-multiplayer:not([hidden])) #drive-touch,body:has(#vx-loading:not([hidden])) #drive-touch{display:none!important}
+    body:not(.vx-hud-active) #drive-touch,body.vx-menu-open #drive-touch,body:has(#vx-garage:not([hidden])) #drive-touch,body:has(#vx-loading:not([hidden])) #drive-touch{display:none!important}
     @media(pointer:coarse){#vx-motorsport .vx-instrument{left:50%;right:auto;bottom:8px;transform:translateX(-50%);width:100px;height:64px;background:#10151bcc;border-radius:8px}#vx-motorsport .vx-instrument>svg{display:none}#vx-motorsport .vx-reading{inset:4px 0 0;gap:0}#vx-motorsport .vx-reading b{font-size:24px}#vx-motorsport .vx-reading strong{font-size:14px}#vx-motorsport .vx-reading small:last-child{display:none}#vx-motorsport .vx-minimap{bottom:125px;width:76px;height:76px}}
     @media(pointer:coarse) and (orientation:portrait){#drive-touch>div{gap:4px}#drive-touch button{width:46px;height:46px}#vx-motorsport .vx-instrument{bottom:130px}}
     `;
@@ -1170,7 +1170,7 @@ export function createDrivingSystem({
         if (!active) return;
         if (document.body.classList.contains("vx-menu-open")) return;
         if (!document.getElementById("vx-loading")?.hidden) return;
-        if (!document.getElementById("vx-multiplayer")?.hidden) return;
+        if (!document.getElementById("vx-garage")?.hidden) return;
 
         if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target?.tagName)) return;
 
