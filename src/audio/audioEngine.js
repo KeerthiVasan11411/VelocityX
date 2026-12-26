@@ -551,7 +551,7 @@ export function createAudioEngine() {
         previousBrake = 0;
     }
 
-    function update(dt, state, _remoteStates = [], _listener, paused = false) {
+    function update(dt, state, paused = false) {
         if (!ctx || !ready || failed || ctx.state !== "running") return;
 
         dt = clamp(dt, 0.001, 0.15);
