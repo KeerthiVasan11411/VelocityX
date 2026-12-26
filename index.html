@@ -91,7 +91,6 @@
                         max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
                         max(12px, env(safe-area-inset-left)) !important;
                 }
-                #vx-garage input {
                     font-size: 16px !important;
                 }
             }
@@ -120,7 +119,6 @@
                     font-size: clamp(14px, 3vw, 23px);
                     margin-right: 0;
                 }
-                #vx-garage[data-screen] #vx-connection {
                     margin-left: auto;
                     font-size: 9px;
                 }
@@ -181,46 +179,6 @@
                     min-width: 0;
                     padding: 6px 9px;
                     font-size: 11px !important;
-                }
-                #vx-garage[data-screen="multi"] #vx-free,
-                #vx-garage[data-screen="multi"]
-                    #vx-showroom
-                    :is([data-prev], [data-next], [data-name], [data-info], .vx-night-title) {
-                    display: none;
-                }
-                #vx-garage[data-screen="multi"] #vx-console {
-                    position: absolute;
-                    grid-area: auto;
-                    left: max(8px, env(safe-area-inset-left));
-                    right: auto;
-                    top: 52px;
-                    bottom: auto;
-                    width: min(300px, 45vw);
-                    max-height: calc(100% - 64px - env(safe-area-inset-bottom));
-                    margin: 0 !important;
-                    padding: 9px !important;
-                    overflow: auto;
-                }
-                #vx-entry,
-                #vx-room {
-                    gap: 4px !important;
-                }
-                #vx-console h2 {
-                    font-size: 16px !important;
-                    margin: 2px 0 !important;
-                }
-                #vx-console label {
-                    margin: 2px 0 !important;
-                }
-                #vx-console input,
-                #vx-console button {
-                    min-height: 30px !important;
-                    margin: 2px 0 !important;
-                    padding: 5px !important;
-                }
-                #vx-console::after,
-                #vx-footer {
-                    display: none !important;
                 }
             }
             @media (any-pointer: coarse) and (orientation: landscape) {
