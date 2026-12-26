@@ -51,7 +51,7 @@ export async function installMotorsportHUD({
     document.body.append(root);
     const style = document.createElement("style");
     style.textContent = `
- #vx-fps-indicator{position:absolute;top:22px;right:24px;padding:6px 9px;border:1px solid #ffffff30;border-radius:3px;background:#101820b8;color:#e9f2f7;font:700 10px Orbitron Variable,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums;pointer-events:none}
+ #vx-fps-indicator{position:absolute;top:82px;left:24px;right:auto;padding:6px 9px;border:1px solid #ffffff30;border-radius:3px;background:#101820b8;color:#e9f2f7;font:700 10px Orbitron Variable,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums;pointer-events:none}
 
  #vx-motorsport [data-action="lights"][aria-pressed="true"] {
      color: #86efac !important;
