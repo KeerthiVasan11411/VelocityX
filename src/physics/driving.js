@@ -1,8 +1,5 @@
-import { captureBody, restoreBody } from "./networkState.js";
 import { createVehicleChassis } from "./vehicleChassis.js";
-import { PeerContacts } from "./peerContacts.js";
 import { PHYSICS_DT } from "./vehicleDynamics.js";
-import { ONLINE_DT } from "../multiplayer/authoritativeProtocol.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
@@ -36,7 +33,6 @@ export function createDrivingSystem({
 }) {
     let physics = null;
     let physicsPromise = null;
-    let peerContacts = null, peerSampler = null;
     function preparePhysics() {
         if (physics) return Promise.resolve(physics);
         if (!physicsPromise) {
@@ -118,7 +114,6 @@ export function createDrivingSystem({
         audioCollider = null,
         audioImpact = null,
         audioSerial = 0;
-    let lastAuthoritativeImpact = -1;
     let vehicle = null;
     let effects = null;
     let cockpit = null;
@@ -667,14 +662,6 @@ export function createDrivingSystem({
 
     let accumulator = 0;
     let dynamics = null;
-    let networkPrediction = null;
-    let networkInputTimer = null;
-    let networkPaused = false;
-    const renderCorrection = new THREE.Vector3();
-    const rotationCorrection = new THREE.Quaternion();
-    const correctionQuat = new THREE.Quaternion();
-    const networkVisualPosition = new THREE.Vector3();
-    let presentationAt = null;
     let startGeneration = 0;
     let travelled = 0;
 
@@ -778,7 +765,6 @@ export function createDrivingSystem({
         };
     }
     function recoverTrack() {
-        if (race?.online) { networkPrediction?.requestRecovery(); return; }
         if (!active || !body || inspectionMode || inspectionAnimation || race?.locked || !recoveryPose) return;
         resetTransientDrivingState();
         recoverMobility(recoveryPose);
@@ -979,7 +965,6 @@ export function createDrivingSystem({
         if (body && controller) synchronizePhysicsState();
     }
     function toggleEngine() {
-        if (race?.locked || race?.online) return;
 
         if (!active || loading || !body || inspectionAnimation) return;
 
@@ -1282,7 +1267,6 @@ export function createDrivingSystem({
         keyboardHeld.clear();
         releaseTouch();
         keys.clear();
-        if (!networkPrediction) resetTransientDrivingState();
     }
 
     for (const button of touchButtons) {
@@ -1570,8 +1554,7 @@ export function createDrivingSystem({
         vehicle = null;
     }
 
-    function reset(initial = false) {
-        if (race?.online && initial !== true) return;
+    function reset() {
         if (!body || !vehicle || inspectionMode) return;
         clearMobility();
 
@@ -1612,8 +1595,7 @@ export function createDrivingSystem({
         updateCamera(0, true);
     }
 
-    async function start(network = false) {
-        if (race?.online && network !== true) return;
+    async function start() {
 
         if (inspectionAnimation) return;
 
@@ -1648,13 +1630,12 @@ export function createDrivingSystem({
             // Prepare first-person resources before the player's first C press.
             void warmCockpitPrograms();
 
-            step = network ? ONLINE_DT : PHYSICS_DT;
+            step = PHYSICS_DT;
             physics.world.timestep = step;
             const chassis = createVehicleChassis(physics, vehicle);
             ({ body, controller, collider: audioCollider, dynamics, wheelRestLength, wheelStaticEq } = chassis);
             audioQueue ??= new RAPIER.EventQueue(true);
             audioImpact = null;
-            lastAuthoritativeImpact = -1;
 
             scene.add(vehicle.root);
 
@@ -1669,7 +1650,7 @@ export function createDrivingSystem({
 
             onStart();
 
-            reset(true);
+            reset();
         } catch (error) {
             if (next) disposeVehicle(next);
 
@@ -1684,14 +1665,7 @@ export function createDrivingSystem({
     }
 
     function stop() {
-        peerContacts?.clear();
-        peerContacts = null;
-        peerSampler = null;
         startGeneration++;
-        setNetworkPrediction(null);
-        renderCorrection.set(0, 0, 0);
-        rotationCorrection.identity();
-        presentationAt = null;
         race?.stop();
 
         inspectionAnimation = null;
@@ -1835,24 +1809,7 @@ export function createDrivingSystem({
             headlights: !!effects?.headlightsEnabled,
         };
     }
-    function networkControls() {
-        if (!active || networkPaused || document.hidden || inspectionMode ||
-            document.body.classList.contains("vx-menu-open")) return { headlights: !!effects?.headlightsEnabled };
-        return readControls();
-    }
-    function setNetworkPrediction(prediction) {
-        if (networkInputTimer !== null) clearInterval(networkInputTimer);
-        networkInputTimer = null;
-        networkPrediction = prediction;
-        networkPaused = false;
-        if (prediction) {
-            prediction.pump(networkControls());
-            networkInputTimer = setInterval(() => {
-                if (networkPrediction === prediction) prediction.pump(networkControls());
-            }, 16);
-        }
-    }
-    function physicsStep(input = readControls(), locked = !!race?.locked, replay = false) {
+    function physicsStep(input = readControls(), locked = !!race?.locked) {
         capturePreviousPhysicsState();
         const force = dynamics.beforeStep(input, locked);
         physics.world.step(audioQueue);
@@ -1860,35 +1817,28 @@ export function createDrivingSystem({
         audioQueue.drainContactForceEvents((event) => {
             if (!audioCollider) return;
             const h = audioCollider.handle;
-            const a = event.collider1(),
-                b = event.collider2();
+            const a = event.collider1(), b = event.collider2();
             if (a !== h && b !== h) return;
             const n = event.maxForceDirection();
             if (Math.abs(n.y) > 0.85) return;
             const strength = (event.totalForceMagnitude() * step) / Math.max(1, spec.mass);
+            if (Math.abs(n.y) < 0.5 && strength >= 1.1) dynamics.wallHit();
+            if (strength < 0.35) return;
             const now = performance.now();
-            const peerContact = peerContacts?.isCollider(a === h ? b : a);
-            if (!peerContact && Math.abs(n.y) < 0.5 && strength >= 1.1) {
-                dynamics.wallHit();
-            }
-            // The authoritative impact event is the source for peer crash audio.
-            if (peerContact || replay || strength < 0.35) return;
-            if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength)
-                return;
-            audioImpact = { serial: ++audioSerial, strength, peer: false, time: now };
+            if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength) return;
+            audioImpact = { serial: ++audioSerial, strength, time: now };
         });
         dynamics.afterStep(locked);
-        if (!locked && !replay && !networkPrediction) {
+        if (!locked) {
             mobilityStep(force, input.handbrake);
             rememberRecovery();
         }
-        if (!replay) race?.tick(step, body.translation(), body.linvel());
+        race?.tick(step, body.translation(), body.linvel());
         captureCurrentPhysicsState();
     }
 
-    function update(dt, paused = false) {
+    function update(dt) {
         if (!active || !vehicle || !body) return;
-        networkPaused = paused;
         document.documentElement.classList.toggle("vx-driving-touch-active", canUseTouch());
         if (!canUseTouch() && vxFingers.size) vxReleaseAllFingers();
         vxApplyFingers();
@@ -1911,28 +1861,15 @@ export function createDrivingSystem({
             return;
         }
 
-        if (networkPrediction) {
-            const now = performance.now();
-            const presentationDt = presentationAt === null ? dt : Math.min(0.067, (now - presentationAt) / 1000);
-            presentationAt = now;
-            const decay = Math.exp(-presentationDt * 10);
-            // Decay the OLD debt before rollback. A correction added by this
-            // frame's reconciliation must be preserved on its first render.
-            renderCorrection.multiplyScalar(decay);
-            rotationCorrection.slerp(correctionQuat.identity(), 1 - decay);
-            networkPrediction.advance(networkControls());
-            accumulator = 0;
-        } else if (!race?.online) {
-            accumulator = Math.min(accumulator + dt, step * 8);
-            while (accumulator >= step) {
-                physicsStep();
-                accumulator -= step;
-            }
+        accumulator = Math.min(accumulator + dt, step * 8);
+        while (accumulator >= step) {
+            physicsStep();
+            accumulator -= step;
         }
 
         const position = body.translation();
 
-        const alpha = networkPrediction ? networkPrediction.renderAlpha : THREE.MathUtils.clamp(accumulator / step, 0, 1);
+        const alpha = THREE.MathUtils.clamp(accumulator / step, 0, 1);
 
         vehicle.root.position.lerpVectors(previousPhysicsPosition, currentPhysicsPosition, alpha);
 
@@ -1941,14 +1878,6 @@ export function createDrivingSystem({
             currentPhysicsRotation,
             alpha
         );
-
-        if (networkPrediction) {
-            networkVisualPosition.copy(vehicle.root.position);
-            // Nearby peers receive this same transform, keeping the displayed
-            // hull separation while corrections fade instead of snapping.
-            vehicle.root.position.add(renderCorrection);
-            vehicle.root.quaternion.premultiply(rotationCorrection).normalize();
-        }
 
         const visualSteering = THREE.MathUtils.lerp(
             previousPhysicsSteering,
@@ -1997,7 +1926,7 @@ export function createDrivingSystem({
 
         vehicle.steering.quaternion.copy(vehicle.steeringBase).multiply(roll);
 
-        if (!race?.online && position.y < track.minY - (track.recoveryDrop ?? 30)) {
+        if (position.y < track.minY - (track.recoveryDrop ?? 30)) {
             recoverTrack();
             return;
         }
@@ -2046,60 +1975,6 @@ export function createDrivingSystem({
         stop,
         update,
 
-        setNetworkPrediction,
-        configureNetworkPeers(sampler) {
-            peerContacts?.clear();
-            peerContacts = new PeerContacts(physics, audioCollider);
-            peerSampler = sampler;
-        },
-        addNetworkPeer(id, car) { peerContacts?.add(id, car); },
-        removeNetworkPeer(id) { peerContacts?.remove(id); },
-        networkPeerVisual(id, buffered) {
-            if (!networkPrediction || !body || !peerContacts) return buffered;
-            return peerContacts.visual(id, networkPrediction.renderAlpha, networkVisualPosition, buffered, renderCorrection, rotationCorrection);
-        },
-        get networkLocalState() {
-            if (!networkPrediction || !body || !dynamics) return null;
-            const state = captureBody({ body, dynamics }, respawnGeneration);
-            return { p: state.p, v: state.v, steering: state.dynamics.steering, nearContact: !!peerContacts?.nearContact };
-        },
-        get predictionAdapter() {
-            return {
-                capture: () => captureBody({ body, dynamics }, respawnGeneration),
-                restore(state) {
-                    respawnGeneration = state.generation;
-                    restoreBody({ body, dynamics, world: physics.world }, state);
-                    peerContacts?.rebase();
-                    synchronizePhysicsState(false);
-                },
-                step(input, locked, replay, tick) {
-                    if (peerSampler && peerContacts) peerContacts.step(tick, body.translation(), peerSampler);
-                    physicsStep(input, locked, replay);
-                    peerContacts?.afterStep();
-                },
-                progress: (progress) => race?.applyStandings(progress, body.translation()),
-                impact(impact) {
-                    if (!impact || impact.serial <= lastAuthoritativeImpact) return;
-                    lastAuthoritativeImpact = impact.serial;
-                    audioImpact = { serial: ++audioSerial, strength: impact.strength, peer: true, time: performance.now() };
-                },
-                correctVisual(before, after, hard) {
-                    const delta = new THREE.Vector3().fromArray(before.p).sub(new THREE.Vector3().fromArray(after.p));
-                    if (hard || delta.length() > 10) {
-                        renderCorrection.set(0, 0, 0);
-                        rotationCorrection.identity();
-                        effects?.reset();
-                        chase.ready = headReady = false;
-                        return;
-                    }
-                    renderCorrection.add(delta).clampLength(0, 4);
-                    rotationCorrection.multiply(new THREE.Quaternion().fromArray(before.q)
-                        .multiply(new THREE.Quaternion().fromArray(after.q).invert())).normalize();
-                    const angle = rotationCorrection.angleTo(correctionQuat.identity());
-                    if (angle > 0.4) rotationCorrection.slerp(correctionQuat.identity(), 1 - 0.4 / angle);
-                },
-            };
-        },
         get selectedCar() {
             return selectedCar;
         },
@@ -2125,9 +2000,9 @@ export function createDrivingSystem({
         actionDisabled(action) {
             return (
                 !active ||
-                (action === "engine-toggle" && (loading || !!inspectionAnimation || !!race?.online)) ||
+                (action === "engine-toggle" && (loading || !!inspectionAnimation)) ||
                 (["camera", "reset"].includes(action) && inspectionMode) ||
-                (action === "reset" && !!race?.online)
+                false
             );
         },
         performAction(action) {
