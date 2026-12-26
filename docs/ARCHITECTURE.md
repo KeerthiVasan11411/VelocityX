@@ -9,7 +9,6 @@ VelocityX is a browser-only, single-player driving game. The runtime has no room
 3. `src/garage/showroom.js` renders the selectable vehicle preview using the original vehicle assets.
 4. `src/game/worldRuntime.js` is loaded only when Free Drive is requested.
 5. `src/physics/driving.js` coordinates Rapier physics, vehicle controls, camera, recovery and fixed-step simulation.
-6. `src/racing/raceManager.js` owns local checkpoint, lap and timing progression.
 7. `src/ui/motorsportHUD.js` provides the driving HUD, minimap and pause/settings menus.
 
 ## Client responsibilities
@@ -25,9 +24,6 @@ Map-specific surface identification, routes, spawn logic and static batching. La
 
 ### physics
 Driving orchestration, Rapier integration and road safety. `driving.js` is a high-risk module because camera, controls, drift, recovery and fixed-step state are tightly coupled.
-
-### racing
-Local checkpoint gates, lap progression, timing, invalid-lap detection and recovery integration.
 
 ### vehicles
 Vehicle configuration, GLB loading, body collision extraction and visual effects.
