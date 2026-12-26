@@ -401,6 +401,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
         display();
     }
     function stop() {
+        soloRace = null;
         state = "idle";
         panel.hidden = true;
         group.visible = false;
@@ -535,7 +536,7 @@ export function createRace(scene, track, { headless = false, now = Date.now } = 
                     if (!invalid) {
                         lastLap = clock - lapStart;
                         best = Math.min(best, clock - lapStart);
-                        if (lap === (online?.laps ?? 3)) {
+                        if (lap === (soloRace?.laps ?? 3)) {
                             state = "finished";
                             group.visible = false;
                         } else lap++;
