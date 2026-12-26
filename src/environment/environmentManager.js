@@ -181,8 +181,5 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
         get mode() {
             return current;
         },
-        get diagnostics() {
-            return { mode: current, snowParticles: count, snowGpuAnimated: true };
-        },
     };
 }
