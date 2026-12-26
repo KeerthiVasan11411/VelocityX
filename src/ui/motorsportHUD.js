@@ -627,9 +627,8 @@ export async function installMotorsportHUD({
         const buttons = (items) => items.map(([action,label]) => `<button data-action="${action}">${label}</button>`).join("");
         if(name==="main") content.innerHTML=`<h1>GAME PAUSED</h1><small>${mapName}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit","RETURN TO GARAGE"]]);
         if(name==="settings"){
-            content.innerHTML=`<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(key=>`<label>${key[0].toUpperCase()+key.slice(1)} volume<input type="range" id="vx-audio-${key}" min="0" max="100" value="${Math.round(audio.volumes[key]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);
+            content.innerHTML=`<h1>SETTINGS</h1><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(key=>`<label>${key[0].toUpperCase()+key.slice(1)} volume<input type="range" id="vx-audio-${key}" min="0" max="100" value="${Math.round(audio.volumes[key]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);
             for(const key of ["master","engine","effects"]) $("vx-audio-"+key).oninput=e=>audio.setVolume(key,Number(e.target.value)/100);
-            $("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};
             $("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};
         }
         if(name==="controls") content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows — Drive<br>Space — Handbrake<br>C — Camera<br>T — Recover<br>R — Reset<br>ESC — Menu</p>"+buttons([["main","BACK"]]);
