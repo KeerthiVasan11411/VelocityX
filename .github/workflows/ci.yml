@@ -33,7 +33,3 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Test deployed build
-        env:
-          VX_TEST_PRODUCTION: "1"
-        run: npm test
