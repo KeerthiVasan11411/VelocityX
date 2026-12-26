@@ -1,4 +1,4 @@
-import { installShowroom } from "../multiplayer/showroom.js";
+import { installShowroom } from "./showroom.js";
 
 const MAPS = Object.freeze({
     chamonix: "CHAMONIX ALPS",
