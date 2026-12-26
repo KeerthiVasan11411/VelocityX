@@ -15,10 +15,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 import {
     PACIFIC_RUSH,
-    installMapPicker,
 } from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
-installMapPicker();
 
 
 
@@ -387,7 +385,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         setFpsLimit,
         getPerformanceText: () => frameTiming.text,
         getPerformanceReport: () => frameTiming.report,
-        getPing: () => null,
     });
     const audioRight = new T.Vector3();
 
