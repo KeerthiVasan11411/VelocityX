@@ -6,8 +6,6 @@ export async function installMotorsportHUD({
     renderer,
     audio,
     setFpsLimit,
-    getPerformanceText,
-    getPerformanceReport,
 }) {
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
@@ -18,7 +16,7 @@ export async function installMotorsportHUD({
     const root = document.createElement("section");
     root.id = "vx-motorsport";
     root.hidden = true;
-    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-performance-metrics"><small id="vx-fps"></small></div></div>
+    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -67,9 +65,6 @@ export async function installMotorsportHUD({
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
- .vx-performance-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
- #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
- @media (max-width:540px), (any-pointer:coarse){.vx-performance-metrics{column-gap:5px;row-gap:1px}}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
@@ -210,8 +205,6 @@ export async function installMotorsportHUD({
         shown = false,
         displaySpeed = 0,
         mapTime = 0,
-        // Show the performance counter by default during gameplay.
-        fps = true,
         mini = true,
         quality = "High",
         // Adaptive mode follows display-synchronised RAF, with a 120 Hz ceiling.
@@ -235,7 +228,6 @@ export async function installMotorsportHUD({
             // Invalid or obsolete values fall back to the adaptive 120 FPS ceiling.
             fpsLimit = 120;
         }
-        if (typeof saved.fps === "boolean") fps = saved.fps;
         if (typeof saved.mini === "boolean") mini = saved.mini;
     } catch {}
     setFpsLimit?.(fpsLimit);
@@ -244,7 +236,7 @@ export async function installMotorsportHUD({
         try {
             localStorage.setItem(
                 "vx-hud-settings",
-                JSON.stringify({ quality, fpsLimit, fps, mini, motionBlurQuality })
+                JSON.stringify({ quality, fpsLimit, mini, motionBlurQuality })
             );
         } catch {}
     }
@@ -630,10 +622,9 @@ export async function installMotorsportHUD({
         const buttons = (items) => items.map(([action,label]) => `<button data-action="${action}">${label}</button>`).join("");
         if(name==="main") content.innerHTML=`<h1>GAME PAUSED</h1><small>${mapName}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit","RETURN TO GARAGE"]]);
         if(name==="settings"){
-            content.innerHTML=`<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label><label>FPS display<input id="vx-fps-toggle" type="checkbox"></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(key=>`<label>${key[0].toUpperCase()+key.slice(1)} volume<input type="range" id="vx-audio-${key}" min="0" max="100" value="${Math.round(audio.volumes[key]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);
+            content.innerHTML=`<h1>SETTINGS</h1><label>FPS limit<select id="vx-fps-limit"><option value="120">Adaptive (up to 120 FPS)</option><option value="90">90 FPS</option><option value="60">60 FPS</option><option value="0">Uncapped</option></select></label><label>Minimap<input id="vx-map-toggle" type="checkbox"></label>${["master","engine","effects"].map(key=>`<label>${key[0].toUpperCase()+key.slice(1)} volume<input type="range" id="vx-audio-${key}" min="0" max="100" value="${Math.round(audio.volumes[key]*100)}"></label>`).join("")}`+buttons([["main","BACK"]]);
             for(const key of ["master","engine","effects"]) $("vx-audio-"+key).oninput=e=>audio.setVolume(key,Number(e.target.value)/100);
             $("vx-fps-limit").value=String(fpsLimit);$("vx-fps-limit").onchange=e=>{fpsLimit=Number(e.target.value)||0;setFpsLimit?.(fpsLimit);saveHudSettings();};
-            $("vx-fps-toggle").checked=fps;$("vx-fps-toggle").onchange=e=>{fps=e.target.checked;saveHudSettings();};
             $("vx-map-toggle").checked=mini;$("vx-map-toggle").onchange=e=>{mini=e.target.checked;saveHudSettings();};
         }
         if(name==="controls") content.innerHTML="<h1>CONTROLS</h1><p>WASD / arrows — Drive<br>Space — Handbrake<br>C — Camera<br>T — Recover<br>R — Reset<br>ESC — Menu</p>"+buttons([["main","BACK"]]);
@@ -747,15 +738,6 @@ export async function installMotorsportHUD({
             }
             const sessionLabel = localMode;
             if ($("vx-session").textContent !== sessionLabel) $("vx-session").textContent = sessionLabel;
-            const fpsElement = $("vx-fps");
-            const fpsText = fps ? getPerformanceText() : "";
-            if (fpsElement.textContent !== fpsText) fpsElement.textContent = fpsText;
-            fpsElement.hidden = !fps;
-            const perf = getPerformanceReport?.();
-            if (fps && perf) {
-                const title = `Average FPS; LOW = 1% low FPS (slowest frame times). P95 frame: ${perf.p95FrameMs.toFixed(1)} ms; worst: ${perf.worstFrameMs.toFixed(1)} ms`;
-                if (fpsElement.title !== title) fpsElement.title = title;
-            }
             root.querySelector(".vx-minimap").hidden = !mini;
             const speed = driving.telemetry.speed;
             displaySpeed += (speed - displaySpeed) * (1 - Math.exp(-12 * dt));
