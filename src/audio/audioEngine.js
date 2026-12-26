@@ -471,7 +471,7 @@ export function createAudioEngine() {
             }
         }
 
-        if (!voice.initialized && running && !voice.remote && !p.electric) {
+        if (!voice.initialized && running && !p.electric) {
             play("ignition", 0.8, p.pitch, 0, 3);
         }
 
