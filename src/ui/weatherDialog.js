@@ -50,7 +50,7 @@ export function createWeatherDialog(panel) {
     const weatherStyle = document.createElement("style");
     weatherStyle.textContent = `
         #vx-weather-dialog, #vx-weather-dialog * { box-sizing: border-box; font-weight: 400 !important; }
-        #vx-weather-dialog { width:min(650px,93vw); max-height:min(88dvh,760px); overflow:auto; padding:clamp(20px,3.5vw,32px); color:#f4f0f5; background:radial-gradient(ellipse at 92% 0%,#492037 0%,transparent 38%),linear-gradient(145deg,#1b1421 0%,#100e18 72%); border:1px solid #704052; border-top:2px solid #ff5275; border-radius:7px; font:400 14px/1.45 "Barlow Condensed",sans-serif; box-shadow:0 28px 90px #000c; }
+        #vx-weather-dialog { width:min(570px,92vw); max-height:min(84dvh,680px); overflow:auto; padding:clamp(20px,3.5vw,32px); color:#f4f0f5; background:radial-gradient(ellipse at 92% 0%,#492037 0%,transparent 38%),linear-gradient(145deg,#1b1421 0%,#100e18 72%); border:1px solid #704052; border-top:2px solid #ff5275; border-radius:7px; font:400 14px/1.45 "Barlow Condensed",sans-serif; box-shadow:0 28px 90px #000c; }
         #vx-weather-dialog::backdrop { background:#080610d9; backdrop-filter:blur(7px); }
         .vx-weather-topline { display:flex; justify-content:space-between; gap:12px; padding-bottom:13px; border-bottom:1px solid #ffffff18; color:#a9a0ad; font:500 9px/1 "Barlow Condensed",sans-serif; letter-spacing:.18em; }
         .vx-weather-topline span:first-child { color:#ff6b89; }
@@ -60,11 +60,11 @@ export function createWeatherDialog(panel) {
         .vx-weather-heading p,.vx-weather-footer p { margin:0; color:#aaa1af; font:400 13px/1.4 "Barlow Condensed",sans-serif; }
         .vx-weather-mark { flex:0 0 42px; width:42px; height:3px; background:#ff5275; transform:skewX(-25deg); box-shadow:0 0 16px #ff527566; }
         .vx-weather-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-        #vx-weather-dialog [data-weather] { position:relative; min-width:0; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) 24px; grid-template-rows:100px auto; align-items:center; gap:0 10px; padding:0 15px 14px; color:#f4f0f5; text-align:left; background:linear-gradient(145deg,#26202d,#1a1722); border:1px solid #ffffff20; border-radius:5px; cursor:pointer; transition:border-color .18s ease,background .18s ease,transform .18s ease; }
+        #vx-weather-dialog [data-weather] { position:relative; min-width:0; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) 24px; grid-template-rows:72px auto; align-items:center; gap:0 10px; padding:0 15px 14px; color:#f4f0f5; text-align:left; background:linear-gradient(145deg,#26202d,#1a1722); border:1px solid #ffffff20; border-radius:5px; cursor:pointer; transition:border-color .18s ease,background .18s ease,transform .18s ease; }
         #vx-weather-dialog [data-weather]:hover { transform:translateY(-2px); border-color:#a85a70; background:linear-gradient(145deg,#302331,#201923); }
         #vx-weather-dialog [data-weather].active { border-color:#ff5275; box-shadow:inset 0 0 0 1px #ff527544,0 7px 24px #ff31551a; background:linear-gradient(145deg,#35202f,#201923); }
-        .vx-weather-art { grid-column:1/-1; display:grid; place-items:center; width:calc(100% + 30px); height:100px; margin:0 -15px; overflow:hidden; border-bottom:1px solid #ffffff14; }
-        .vx-weather-art svg { width:100%; height:100%; max-width:190px; filter:drop-shadow(0 5px 12px #0006); }
+        .vx-weather-art { grid-column:1/-1; display:grid; place-items:center; width:calc(100% + 30px); height:72px; margin:0 -15px; overflow:hidden; border-bottom:1px solid #ffffff14; }
+        .vx-weather-art svg { width:124px; height:66px; max-width:80%; filter:drop-shadow(0 5px 12px #0006); }
         .vx-weather-day { background:linear-gradient(110deg,#4a342c,#27202b 75%); }
         .vx-weather-night { background:linear-gradient(110deg,#252c49,#201c31 75%); }
         .vx-weather-evening { background:linear-gradient(110deg,#58312f,#2c202f 75%); }
@@ -79,9 +79,9 @@ export function createWeatherDialog(panel) {
         #vx-weather-dialog [data-weather-close] { min-height:37px; padding:8px 15px; color:#f6edf1; background:#a51f42; border:1px solid #d84262; border-radius:3px; font:500 10px "Barlow Condensed",sans-serif; letter-spacing:.12em; cursor:pointer; }
         #vx-weather-dialog [data-weather-close]:hover { background:#c12a50; }
         #vx-garage #vx-weather { white-space:nowrap; }
-        @media(max-width:480px) { #vx-weather-dialog { width:94vw; padding:18px; } .vx-weather-grid { gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:82px auto; padding:0 10px 11px; } .vx-weather-art { height:82px; width:calc(100% + 20px); margin:0 -10px; } .vx-weather-footer { align-items:flex-start; flex-direction:column; } }
-        @media(max-width:340px) { .vx-weather-grid { grid-template-columns:1fr; } #vx-weather-dialog [data-weather] { grid-template-rows:76px auto; } }
-        @media(any-pointer:coarse) and (orientation:landscape) { #vx-weather-dialog { width:min(720px,94vw); padding:16px 22px; } .vx-weather-heading { margin:14px 0; } .vx-weather-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:80px auto; padding:0 10px 10px; } .vx-weather-art { height:80px; width:calc(100% + 20px); margin:0 -10px; } }
+        @media(max-width:480px) { #vx-weather-dialog { width:94vw; padding:18px; } .vx-weather-grid { gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:64px auto; padding:0 10px 11px; } .vx-weather-art { height:64px; width:calc(100% + 20px); margin:0 -10px; } .vx-weather-footer { align-items:flex-start; flex-direction:column; } }
+        @media(max-width:340px) { .vx-weather-grid { grid-template-columns:1fr; } #vx-weather-dialog [data-weather] { grid-template-rows:60px auto; } }
+        @media(any-pointer:coarse) and (orientation:landscape) { #vx-weather-dialog { width:min(720px,94vw); padding:16px 22px; } .vx-weather-heading { margin:14px 0; } .vx-weather-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:64px auto; padding:0 10px 10px; } .vx-weather-art { height:64px; width:calc(100% + 20px); margin:0 -10px; } }
         @media(prefers-reduced-motion:reduce) { #vx-weather-dialog * { transition:none!important; } }
     `;
 
