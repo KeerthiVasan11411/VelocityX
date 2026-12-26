@@ -4,7 +4,6 @@ import { optimizeStaticMap } from "../maps/staticBatching.js";
 import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
-import { installNetworkRace } from "../multiplayer/networkRace.js";
 
 import { installRoadSafety } from "../physics/roadSafety.js";
 import * as T from "three";
@@ -344,23 +343,10 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     });
 
     overview();
-    const net = installNetworkRace({
-        scene,
-        camera,
-        renderer,
-        driving,
-        race,
-        environment,
-    });
-    // Read-only diagnostics for multiplayer playtests (no extra HUD work).
-    window.vxNetcodeDiagnostics = () => net.diagnostics;
-    window.addEventListener("vx:lobby-open", () => {
-        if (!race.online) overview();
-    });
     window.addEventListener("vx:free-drive", async (e) => {
         const { car, weather, done } = e.detail;
         try {
-            if (race.online || driving.active) throw Error("Driving session active");
+            if (driving.active) throw Error("Driving session active");
 
             driving.selectCar(car);
 
@@ -388,15 +374,13 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         setFpsLimit,
         getPerformanceText: () => frameTiming.text,
         getPerformanceReport: () => frameTiming.report,
-        getPing: () => net.pingReading,
     });
-    const audioRight = new T.Vector3();
 
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
         detail: { text: "Building track collision data..." },
     }));
-    // The room cannot report ready until the static Rapier world is complete.
-    // Avoid constructing the entire track when Start Race is clicked.
+    // The Garage can start driving once the static Rapier world is complete.
+    // Keep static collision construction out of the initial Garage experience.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await driving.preparePhysics();
     const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
@@ -405,7 +389,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     window.vxPerformanceDiagnostics = () => ({
         map: activeMap, ...frameTiming.report, fpsLimit,
         drawCalls: ultraGraphics.sceneCalls, mapCulling, environment: environment.diagnostics,
-        prediction: net.diagnostics,
     });
     let last = null;
     let idle = true;
@@ -414,31 +397,23 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         const frameAt = Number.isFinite(timestamp) ? timestamp : now;
         const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
         last = frameAt;
-        if (document.hidden || (!document.getElementById("vx-multiplayer")?.hidden && !race.online) ||
-            (race.online && !net.running)) {
+        if (document.hidden || !document.getElementById("vx-garage")?.hidden) {
             if (!idle) { frameTiming.reset(); framePacer.reset(); }
             idle = true;
             last = null;
             audio.update(dt, null);
+            motorsportHUD.update(dt);
             return;
         }
         idle = false;
 
         if (driving.active) {
-            if (!motorsportHUD.paused || race.online) {
-                driving.update(dt, motorsportHUD.paused);
+            if (!motorsportHUD.paused) {
+                driving.update(dt);
             }
         } else controls.update();
-        net.update(dt);
-        audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
         const localAudioState = driving.audioState;
-        audio.update(
-            dt,
-            localAudioState,
-            net.audioStates,
-            { position: camera.position.toArray(), right: audioRight.toArray() },
-            motorsportHUD.paused
-        );
+        audio.update(dt, localAudioState, motorsportHUD.paused);
         motorsportHUD.update(dt);
         environment.update(dt);
         if (framePacer.shouldRender(frameAt)) {

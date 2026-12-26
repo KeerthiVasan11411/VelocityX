@@ -1,0 +1,171 @@
+#vx-garage[data-screen] {
+    background: #120d19;
+    border-top: 3px solid #ff5275;
+}
+#vx-garage[data-screen] header {
+    background: linear-gradient(#100b16ee, #100b1699);
+}
+#vx-garage[data-screen] .vx-brand span {
+    color: #ff5275;
+}
+#vx-garage[data-screen] .vx-brand small {
+    display: none;
+}
+#vx-garage[data-screen] #vx-showroom {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+    background: none;
+    border: 0;
+    pointer-events: none;
+}
+#vx-garage[data-screen] #vx-showroom [data-view] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: auto;
+}
+#vx-showroom .vx-night-title {
+    position: absolute;
+    left: 4%;
+    top: 12%;
+    color: #fff3f7;
+}
+.vx-night-title h1 {
+    margin: 2px 0;
+    font:
+        900 clamp(30px, 4.6vw, 72px) / 1.1 Orbitron Variable,
+        sans-serif;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+}
+.vx-night-title em {
+    color: #ff5275;
+    font-style: normal;
+}
+#vx-garage[data-screen] #vx-showroom [data-info] {
+    position: absolute;
+    left: 4%;
+    top: 28%;
+    width: min(250px, 23vw);
+}
+#vx-garage[data-screen] #vx-showroom [data-spec] {
+    display: block;
+    padding: 0;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] {
+    border-bottom: 1px solid #eec7de44;
+    padding: 8px 0;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] i {
+    display: none;
+}
+#vx-garage[data-screen] #vx-showroom [data-name] {
+    position: absolute;
+    left: 59%;
+    bottom: 10%;
+    width: max-content;
+    max-width: 70%;
+    transform: translateX(-50%);
+    margin: 0;
+    text-align: center;
+    font:
+        900 clamp(20px, 3vw, 43px) / 1.1 Orbitron Variable,
+        sans-serif;
+    color: #fff2f7;
+    text-shadow: 0 3px 18px #150b19;
+}
+#vx-showroom [data-name]:after {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 3px;
+    margin: 12px auto 0;
+    background: #ff5275;
+    transform: skewX(-25deg);
+}
+#vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) {
+    position: absolute;
+    top: 45%;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    height: 58px;
+    border: 0;
+    background: none;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    isolation: isolate;
+}
+#vx-showroom [data-prev] {
+    left: 28%;
+}
+#vx-showroom [data-next] {
+    left: 93%;
+}
+#vx-showroom :is([data-prev], [data-next])::before,
+#vx-showroom :is([data-prev], [data-next])::after {
+    content: "";
+    position: absolute;
+    inset: 5px 3px;
+    clip-path: polygon(21% 0, 100% 0, 79% 100%, 0 100%);
+    z-index: -1;
+    background: #ff5275;
+}
+#vx-showroom :is([data-prev], [data-next])::after {
+    inset: 7px 5px;
+    background: linear-gradient(120deg, #37192e, #160e20 73%);
+}
+#vx-showroom :is([data-prev], [data-next]):is(:hover, :focus-visible)::after {
+    background: #852a4b;
+}
+#vx-showroom :is([data-prev], [data-next]) span {
+    width: 29px;
+    height: 22px;
+    background: linear-gradient(90deg, #fff1f7 0 63%, #ff5275 63%);
+    clip-path: polygon(
+        evenodd,
+        0 0,
+        22% 0,
+        57% 50%,
+        22% 100%,
+        0 100%,
+        35% 50%,
+        0 0,
+        42% 0,
+        64% 0,
+        100% 50%,
+        64% 100%,
+        42% 100%,
+        77% 50%,
+        42% 0
+    );
+}
+#vx-showroom [data-prev] span {
+    transform: scaleX(-1);
+}
+#vx-garage[data-screen] #vx-free {
+    position: absolute;
+    z-index: 5;
+    top: auto;
+    right: 4%;
+    bottom: 4%;
+    width: auto;
+    min-width: 135px;
+}
+@media (max-width:850px) {
+    #vx-garage[data-screen] #vx-showroom [data-view] { height:62%; }
+    #vx-garage[data-screen] #vx-showroom [data-info] { top:auto; bottom:8%; width:min(250px,42vw); }
+    #vx-garage[data-screen] #vx-showroom [data-name] { left:50%; bottom:8%; max-width:48%; font-size:clamp(16px,3vw,28px); }
+    #vx-garage[data-screen] #vx-showroom :is([data-prev],[data-next]) { top:45%; width:46px; height:48px; }
+    #vx-showroom [data-prev] { left:12%; }
+    #vx-showroom [data-next] { left:88%; }
+}
+@media (max-width:540px) {
+    #vx-garage[data-screen] #vx-showroom [data-info] { width:32%; bottom:7%; }
+    #vx-garage[data-screen] #vx-showroom [data-name] { left:58%; bottom:9%; max-width:40%; font-size:16px; }
+    #vx-showroom .vx-night-title { top:14%; }
+    .vx-night-title h1 { font-size:clamp(24px,8vw,40px); }
+}

@@ -1,6 +1,6 @@
 export function createWeatherDialog(panel) {
     if (!panel) {
-        throw new Error("VelocityX weather dialog requires a lobby panel.");
+        throw new Error("VelocityX weather dialog requires a Garage panel.");
     }
 
     const weatherDialog = document.createElement("dialog");
@@ -142,7 +142,7 @@ export function createWeatherDialog(panel) {
             min-height:36px;
         }
 
-        #vx-multiplayer #vx-weather {
+        #vx-garage #vx-weather {
             white-space:nowrap;
             font-size:11px;
         }
@@ -177,7 +177,7 @@ export function createWeatherDialog(panel) {
                 font-size:11px;
             }
 
-            #vx-multiplayer #vx-weather {
+            #vx-garage #vx-weather {
                 font-size:9px;
                 padding:5px 6px;
             }

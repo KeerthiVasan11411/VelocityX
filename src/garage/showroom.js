@@ -218,10 +218,9 @@ export function installShowroom(host, onSelect) {
     }
 
     const canPreloadInGarage = () => visible && !locked && !document.hidden &&
-        document.getElementById("vx-multiplayer")?.hidden === false;
+        document.getElementById("vx-garage")?.hidden === false;
     async function preloadRemainingVehicles(activeId) {
         if (preloadStarted || !canPreloadInGarage()) return;
-        if (sessionStorage.getItem("vx-gameplay-transition-v4")) return;
 
         preloadStarted = true;
 
@@ -253,8 +252,7 @@ export function installShowroom(host, onSelect) {
 
         for (const id of queue) {
             await waitForShowroomIdle();
-            // Do not begin an unrelated GLB transfer/decode during a race.
-            // An already-started shared load may be needed by matchmaking.
+            // Defer background asset work while the Garage is not active.
             if (!canPreloadInGarage()) {
                 preloadStarted = false;
                 return;

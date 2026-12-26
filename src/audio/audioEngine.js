@@ -124,7 +124,6 @@ export function createAudioEngine() {
     const sampleOnsets = new Map();
 
 
-    const peers = new Map();
     const oneShots = new Set();
 
     // Prefetch audio bytes early so unlock() only decodes from memory.
@@ -543,12 +542,6 @@ export function createAudioEngine() {
         disposeVoice(local);
         local = null;
 
-        for (const voice of peers.values()) {
-            disposeVoice(voice);
-        }
-
-        peers.clear();
-
         for (const layer of [road, gravel, wind, skid, burnout]) {
             setLoop(layer, 0);
         }
@@ -558,7 +551,7 @@ export function createAudioEngine() {
         previousBrake = 0;
     }
 
-    function update(dt, state, remoteStates = [], listener, paused = false) {
+    function update(dt, state, paused = false) {
         if (!ctx || !ready || failed || ctx.state !== "running") return;
 
         dt = clamp(dt, 0.001, 0.15);
@@ -657,45 +650,7 @@ export function createAudioEngine() {
             }
         }
 
-        const seen = new Set();
 
-        for (const remote of remoteStates) {
-            if (!listener || !remote.position) continue;
-
-            const delta = remote.position.map((x, i) => x - listener.position[i]);
-
-            const distance = Math.hypot(...delta);
-
-            if (distance > 110) continue;
-
-            seen.add(remote.key);
-
-            let voice = peers.get(remote.key);
-
-            if (!voice || voice.id !== remote.id) {
-                disposeVoice(voice);
-
-                voice = makeVoice(remote.id, true);
-
-                peers.set(remote.key, voice);
-            }
-
-            const attenuation = 1 / (1 + Math.pow(distance / 9, 2));
-
-            const pan =
-                distance > 0
-                    ? delta.reduce((sum, x, i) => sum + x * listener.right[i], 0) / distance
-                    : 0;
-
-            driveVoice(voice, remote, dt, attenuation, pan);
-        }
-
-        for (const [key, voice] of peers) {
-            if (!seen.has(key)) {
-                disposeVoice(voice);
-                peers.delete(key);
-            }
-        }
     }
 
     function setVolume(key, value) {
