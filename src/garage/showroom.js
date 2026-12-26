@@ -254,7 +254,7 @@ export function installShowroom(host, onSelect) {
         for (const id of queue) {
             await waitForShowroomIdle();
             // Do not begin an unrelated GLB transfer/decode during a race.
-            // An already-started shared load may be needed by matchmaking.
+            // An already-started shared load may be needed when the player returns to the garage.
             if (!canPreloadInGarage()) {
                 preloadStarted = false;
                 return;
