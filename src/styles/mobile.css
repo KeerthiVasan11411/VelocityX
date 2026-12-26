@@ -1,5 +1,4 @@
-/* VelocityX Mobile UX V1 — landscape-first, desktop untouched.
-   Existing lobby, HUD, renderer and pointer handlers are preserved. */
+/* VelocityX mobile UX — landscape-first, desktop untouched. */
 @media (pointer: coarse) and (orientation: landscape) {
     :root {
         --vxm-w: var(--vx-w, 100vw);
@@ -35,256 +34,6 @@
         outline-offset: 2px;
     }
 
-    /* Garage — full-bleed scene, one header row, unobstructed centre car. */
-    #vx-multiplayer[data-screen]:not([hidden]) {
-        position: fixed !important;
-        inset: 0 auto auto 0 !important;
-        display: block !important;
-        width: var(--vxm-w) !important;
-        height: var(--vxm-h) !important;
-        padding: 0 !important;
-        overflow: hidden !important;
-        box-sizing: border-box !important;
-    }
-    #vx-multiplayer[data-screen] > header {
-        position: absolute !important;
-        inset: 0 0 auto !important;
-        display: flex !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        height: var(--vxm-header) !important;
-        min-height: 0 !important;
-        padding: 3px var(--vxm-right) 3px var(--vxm-left) !important;
-        gap: clamp(4px, 1vw, 9px) !important;
-        z-index: 40 !important;
-        background: linear-gradient(180deg, #100c19f5, #1a1026c9) !important;
-    }
-    #vx-multiplayer[data-screen] > header .vx-brand {
-        flex: 0 0 auto !important;
-        margin: 0 clamp(4px, 1vw, 12px) 0 0 !important;
-        font-size: clamp(15px, 2.7vw, 26px) !important;
-        line-height: 1 !important;
-        white-space: nowrap !important;
-    }
-    #vx-multiplayer[data-screen] > header .vx-brand small {
-        display: none !important;
-    }
-    #vx-multiplayer[data-screen] > header button,
-    #vx-multiplayer[data-screen] #vx-lobby-audio summary {
-        flex: 0 0 auto !important;
-        min-width: 0 !important;
-        min-height: 34px !important;
-        max-height: calc(var(--vxm-header) - 5px) !important;
-        margin: 0 !important;
-        padding: 5px clamp(6px, 1.1vw, 12px) !important;
-        font-size: clamp(9px, 1.35vw, 12px) !important;
-        line-height: 1.1 !important;
-        white-space: nowrap !important;
-        touch-action: manipulation;
-    }
-    #vx-multiplayer[data-screen] #vx-connection {
-        flex: 1 1 45px !important;
-        min-width: 0 !important;
-        max-width: 110px !important;
-        margin-left: auto !important;
-        font-size: clamp(8px, 1.1vw, 11px) !important;
-        text-align: right !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
-    }
-    #vx-multiplayer[data-screen] #vx-showroom {
-        position: absolute !important;
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        min-height: 0 !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        overflow: hidden !important;
-    }
-    #vx-multiplayer[data-screen] #vx-showroom [data-view] {
-        position: absolute !important;
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        min-height: 0 !important;
-        touch-action: none !important;
-    }
-    #vx-multiplayer[data-screen="garage"] .vx-night-title {
-        position: absolute !important;
-        left: var(--vxm-left) !important;
-        top: calc(var(--vxm-header) + clamp(7px, 2vh, 14px)) !important;
-        max-width: 42% !important;
-        pointer-events: none !important;
-    }
-    #vx-multiplayer[data-screen="garage"] .vx-night-title h1 {
-        font-size: clamp(19px, 4vw, 40px) !important;
-        line-height: 1.02 !important;
-        white-space: normal !important;
-        margin: 0 !important;
-        text-wrap: balance;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-info] {
-        position: absolute !important;
-        left: var(--vxm-left) !important;
-        top: auto !important;
-        bottom: calc(var(--vxm-bottom) + 2px) !important;
-        width: clamp(100px, 22vw, 190px) !important;
-        max-height: min(33dvh, 118px) !important;
-        margin: 0 !important;
-        overflow: hidden !important;
-        pointer-events: none !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-stat] {
-        margin: 0 !important;
-        padding: clamp(2px, 0.75dvh, 5px) 0 !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-stat] span {
-        font-size: clamp(8px, 1.15vw, 12px) !important;
-        gap: 4px !important;
-        flex-wrap: nowrap !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name] {
-        position: absolute !important;
-        top: auto !important;
-        bottom: calc(var(--vxm-bottom) + 6px) !important;
-        left: 52% !important;
-        transform: translateX(-50%) !important;
-        max-width: 40% !important;
-        width: max-content !important;
-        margin: 0 !important;
-        text-align: center !important;
-        font-size: clamp(12px, 2.25vw, 24px) !important;
-        line-height: 1.15 !important;
-        overflow-wrap: anywhere;
-        white-space: normal !important;
-        pointer-events: none !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name]::after {
-        margin-top: 5px !important;
-        height: 2px !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom :is([data-prev], [data-next]) {
-        position: absolute !important;
-        top: 50% !important;
-        width: clamp(42px, 6.7vw, 60px) !important;
-        height: clamp(42px, 11dvh, 52px) !important;
-        min-width: 42px !important;
-        min-height: 42px !important;
-        padding: 0 !important;
-        touch-action: manipulation;
-        transform: translate(-50%, -50%) !important;
-        z-index: 12 !important;
-        pointer-events: auto !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-prev] {
-        left: clamp(48px, 15%, 140px) !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-next] {
-        left: calc(100% - clamp(48px, 15%, 140px)) !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-free {
-        position: absolute !important;
-        top: auto !important;
-        left: auto !important;
-        right: var(--vxm-right) !important;
-        bottom: var(--vxm-bottom) !important;
-        width: clamp(106px, 21vw, 200px) !important;
-        min-width: 0 !important;
-        height: clamp(40px, 12dvh, 56px) !important;
-        padding: 5px 8px !important;
-        margin: 0 !important;
-        font-size: clamp(12px, 2.2vw, 20px) !important;
-        line-height: 1.1 !important;
-        white-space: nowrap !important;
-        border-radius: 4px !important;
-    }
-
-    /* Multiplayer — readable, scrollable left panel; stays away from cutouts. */
-    #vx-multiplayer[data-screen="multi"] #vx-console:not([hidden]) {
-        position: absolute !important;
-        left: var(--vxm-left) !important;
-        right: auto !important;
-        top: calc(var(--vxm-header) + 8px) !important;
-        bottom: var(--vxm-bottom) !important;
-        width: clamp(226px, 40vw, 350px) !important;
-        max-width: calc(100% - var(--vxm-left) - var(--vxm-right)) !important;
-        max-height: none !important;
-        min-height: 0 !important;
-        margin: 0 !important;
-        padding: 10px !important;
-        display: block !important;
-        overflow-x: hidden !important;
-        overflow-y: auto !important;
-        overscroll-behavior: contain !important;
-        background: linear-gradient(145deg, #22152bed, #100d1aed) !important;
-        border: 1px solid #ff91ab66 !important;
-        border-radius: 6px !important;
-        z-index: 20 !important;
-        touch-action: pan-y;
-        scrollbar-width: thin;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console::after {
-        display: none !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-entry,
-    #vx-multiplayer[data-screen="multi"] #vx-room {
-        gap: 5px !important;
-        padding: 0 !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console h2 {
-        font-size: clamp(17px, 2.2vw, 24px) !important;
-        line-height: 1.1 !important;
-        margin: 2px 0 5px !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console small,
-    #vx-multiplayer[data-screen="multi"] #vx-console label,
-    #vx-multiplayer[data-screen="multi"] #vx-console p {
-        font-size: clamp(10px, 1.25vw, 13px) !important;
-        line-height: 1.3 !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console input,
-    #vx-multiplayer[data-screen="multi"] #vx-console select,
-    #vx-multiplayer[data-screen="multi"] #vx-console button {
-        box-sizing: border-box !important;
-        width: 100% !important;
-        min-height: 40px !important;
-        margin: 3px 0 !important;
-        padding: 7px 9px !important;
-        line-height: 1.2 !important;
-        font-size: 14px !important;
-        touch-action: manipulation;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console input {
-        font-size: 16px !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-players {
-        max-height: 24dvh !important;
-        overflow-y: auto !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-free,
-    #vx-multiplayer[data-screen="multi"]
-        #vx-showroom
-        :is([data-prev], [data-next], [data-name], [data-info], .vx-night-title) {
-        display: none !important;
-    }
-    #vx-multiplayer[data-screen] #vx-footer {
-        display: none !important;
-    }
-    #vx-multiplayer #vx-weather-dialog {
-        position: fixed !important;
-        inset: 0 !important;
-        margin: auto !important;
-        width: min(600px, calc(var(--vxm-w) - 32px)) !important;
-        max-width: calc(var(--vxm-w) - 32px) !important;
-        max-height: calc(var(--vxm-h) - 20px) !important;
-        overflow-y: auto !important;
-        padding: clamp(10px, 2.5dvh, 18px) !important;
-        box-sizing: border-box !important;
-        z-index: 100 !important;
-    }
     #vx-weather-dialog .vx-weather-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
         gap: clamp(5px, 1vw, 10px) !important;
@@ -363,7 +112,6 @@
         filter: brightness(1.22);
     }
     body.vx-menu-open #drive-touch,
-    body:has(#vx-multiplayer:not([hidden])) #drive-touch,
     body:has(#vx-loading:not([hidden])) #drive-touch {
         display: none !important;
     }
@@ -454,11 +202,6 @@
         width: clamp(66px, 18dvh, 100px) !important;
         height: clamp(66px, 18dvh, 100px) !important;
     }
-    body.vx-hud-active .vx-old-race {
-        top: calc(max(7px, env(safe-area-inset-top)) + 53px) !important;
-        right: var(--vxm-right) !important;
-        max-width: 35% !important;
-    }
     #vx-motorsport #vx-pause-overlay {
         padding: 8px !important;
         overflow-y: auto !important;
@@ -496,33 +239,6 @@
 
 /* Very narrow landscape phones need extra room for the header and pedals. */
 @media (pointer: coarse) and (orientation: landscape) and (max-width: 690px) {
-    #vx-multiplayer[data-screen] > header {
-        gap: 3px !important;
-    }
-    #vx-multiplayer[data-screen] > header .vx-brand {
-        font-size: 14px !important;
-        margin-right: 0 !important;
-    }
-    #vx-multiplayer[data-screen] > header button {
-        padding-inline: 5px !important;
-        font-size: 9px !important;
-    }
-    #vx-multiplayer[data-screen] #vx-connection {
-        font-size: 8px !important;
-        max-width: 64px !important;
-    }
-    #vx-multiplayer[data-screen="garage"] .vx-night-title h1 {
-        font-size: 19px !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-info] {
-        width: 20vw !important;
-    }
-    #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name] {
-        font-size: 12px !important;
-    }
-    #vx-multiplayer[data-screen="multi"] #vx-console:not([hidden]) {
-        width: min(270px, 48vw) !important;
-    }
     #vx-motorsport .vx-quick button {
         flex-basis: 32px !important;
         width: 32px !important;
