@@ -402,6 +402,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             idle = true;
             last = null;
             audio.update(dt, null);
+            motorsportHUD.update(dt);
             return;
         }
         idle = false;
