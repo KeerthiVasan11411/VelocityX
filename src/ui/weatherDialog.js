@@ -41,6 +41,10 @@ export function createWeatherDialog(panel) {
 
     const weatherStyle = document.createElement("style");
     weatherStyle.textContent = `
+        /* Override the garage-wide bold typography only inside this dialog. */
+        #vx-weather-dialog, #vx-weather-dialog * { font-weight: 400 !important; }
+        #vx-weather-dialog h2, #vx-weather-dialog [data-weather] strong { font-weight: 500 !important; }
+        #vx-weather-dialog .vx-weather-eyebrow { font-weight: 500 !important; }
         #vx-weather-dialog {
             width: min(520px, 92vw);
             max-height: min(86dvh, 640px);
