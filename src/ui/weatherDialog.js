@@ -7,84 +7,154 @@ export function createWeatherDialog(panel) {
     weatherDialog.id = "vx-weather-dialog";
     weatherDialog.setAttribute("aria-labelledby", "vx-weather-title");
 
-    const icons = {
-        day: `<svg viewBox="0 0 96 64" aria-hidden="true"><circle cx="48" cy="29" r="12" fill="#ffc66d"/><g stroke="#ffc66d" stroke-width="2.5" stroke-linecap="round"><path d="M48 5v7M48 46v7M24 29h7M65 29h7M31 12l5 5M60 41l5 5M65 12l-5 5M36 41l-5 5"/></g><path d="M12 57h72" stroke="#ff8d7c" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>`,
-        night: `<svg viewBox="0 0 96 64" aria-hidden="true"><path d="M57 8a22 22 0 1 0 23 31A24 24 0 0 1 57 8Z" fill="#aebeff"/><g fill="#e2e6ff"><path d="m23 13 2 5 5 2-5 2-2 5-2-5-5-2 5-2zM76 8l1.5 3.5L81 13l-3.5 1.5L76 18l-1.5-3.5L71 13l3.5-1.5zM20 40l1.5 3.5L25 45l-3.5 1.5L20 50l-1.5-3.5L15 45l3.5-1.5z"/></g><path d="M10 57h76" stroke="#899bd8" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>`,
-        evening: `<svg viewBox="0 0 96 64" aria-hidden="true"><path d="M18 49a30 30 0 0 1 60 0" fill="#ff9c69" opacity=".22"/><path d="M28 49a20 20 0 0 1 40 0" fill="#ff9c69"/><path d="M8 51h80" stroke="#ff9c69" stroke-width="2.5" stroke-linecap="round"/><path d="M18 58h60" stroke="#d86b83" stroke-width="2" stroke-linecap="round" opacity=".7"/><path d="M48 5v7M19 19l5 5M77 19l-5 5" stroke="#ffbf83" stroke-width="2.5" stroke-linecap="round"/></svg>`,
-        snow: `<svg viewBox="0 0 96 64" aria-hidden="true"><g stroke="#a9dfff" stroke-width="2.4" stroke-linecap="round"><path d="M48 8v42M30 18l36 22M66 18 30 40"/><path d="m48 8-4 5m4-5 4 5m-4 37-4-5m4 5 4-5M30 18l1 6m-1-6 6 1m29 21-1-6m1 6-6-1M66 18l-6 1m6-1-1 6M30 40l6-1m-6 1 1-6"/></g><path d="M10 57h76" stroke="#a9dfff" stroke-width="2" stroke-linecap="round" opacity=".65"/></svg>`
+    const scenes = {
+        day: `<svg viewBox="0 0 240 112" role="img" aria-label="Clear daytime sky">
+            <defs>
+                <linearGradient id="vx-day-sky" x2="0" y2="1"><stop stop-color="#547b9a"/><stop offset="1" stop-color="#c58e75"/></linearGradient>
+                <linearGradient id="vx-day-sun" x2=".8" y2="1"><stop stop-color="#fff1bd"/><stop offset="1" stop-color="#f3a65e"/></linearGradient>
+            </defs>
+            <circle cx="174" cy="37" r="34" fill="#ffd69b" opacity=".12"/>
+            <circle cx="174" cy="37" r="21" fill="url(#vx-day-sun)"/>
+            <path d="M0 85 40 66l27 14 35-30 30 30 28-19 45 23v28H0Z" fill="#263344" opacity=".62"/>
+            <path d="M0 94 48 78l34 13 42-20 39 17 38-14 39 15v23H0Z" fill="#182432" opacity=".78"/>
+            <path d="M0 103h240" stroke="#f3b17d" stroke-opacity=".45"/>
+        </svg>`,
+        night: `<svg viewBox="0 0 240 112" role="img" aria-label="Moonlit night sky">
+            <defs><linearGradient id="vx-night-sky" x2="0" y2="1"><stop stop-color="#1c294b"/><stop offset="1" stop-color="#59466b"/></linearGradient></defs>
+            <circle cx="172" cy="35" r="31" fill="#aebde9" opacity=".12"/>
+            <path d="M177 14a24 24 0 1 0 25 38 25 25 0 0 1-25-38Z" fill="#e5e9f6"/>
+            <g fill="#f1e9d8"><circle cx="43" cy="26" r="1.7"/><circle cx="91" cy="16" r="1.2"/><circle cx="124" cy="44" r="1.4"/><circle cx="214" cy="17" r="1.3"/><circle cx="71" cy="52" r="1.1"/></g>
+            <path d="M0 88 37 71l34 14 34-27 30 26 33-17 36 20 36-12v37H0Z" fill="#1a2135"/>
+            <path d="M0 101 49 86l34 12 39-16 40 15 38-12 40 14v13H0Z" fill="#111827"/>
+        </svg>`,
+        evening: `<svg viewBox="0 0 240 112" role="img" aria-label="Warm sunset">
+            <defs><linearGradient id="vx-evening-sky" x2="0" y2="1"><stop stop-color="#67445e"/><stop offset=".58" stop-color="#dc806c"/><stop offset="1" stop-color="#f2b47b"/></linearGradient></defs>
+            <circle cx="123" cy="67" r="39" fill="#ffb27b" opacity=".16"/>
+            <circle cx="123" cy="67" r="25" fill="#ffc17e"/>
+            <path d="M0 75h240" stroke="#ffd2a0" stroke-opacity=".55"/>
+            <path d="M0 87 34 72l34 12 36-23 29 23 35-18 36 18 36-10v38H0Z" fill="#38283e"/>
+            <path d="M0 100 48 86l36 12 40-16 37 16 38-13 41 13v14H0Z" fill="#201d2b"/>
+        </svg>`,
+        snow: `<svg viewBox="0 0 240 112" role="img" aria-label="Snowy mountain landscape">
+            <defs><linearGradient id="vx-snow-sky" x2="0" y2="1"><stop stop-color="#466579"/><stop offset="1" stop-color="#9dbbc7"/></linearGradient></defs>
+            <g fill="#e5f2f3" opacity=".9"><circle cx="42" cy="25" r="1.7"/><circle cx="91" cy="17" r="1.3"/><circle cx="151" cy="30" r="1.5"/><circle cx="207" cy="19" r="1.8"/><circle cx="187" cy="51" r="1.2"/></g>
+            <path d="m0 88 49-57 34 40 39-53 48 64 29-34 41 43v21H0Z" fill="#d9e9eb"/>
+            <path d="m49 31 13 22-14-7-11 13-8-3Zm73-13 17 28-18-9-15 13-8-2Zm77 30 12 14-13-4-8 9-7-4Z" fill="#f7fbfa"/>
+            <path d="M0 91 55 75l39 15 43-18 43 19 30-12 30 14v19H0Z" fill="#526f7d"/>
+        </svg>`
     };
 
     weatherDialog.innerHTML = `
-        <div class="vx-weather-topline"><span>VELOCITYX</span><span>ENVIRONMENT SETTINGS</span></div>
-        <div class="vx-weather-heading">
-            <div><span class="vx-weather-eyebrow">DRIVE CUSTOMIZATION</span><h2 id="vx-weather-title">Select Weather</h2><p>Set the conditions for your next drive.</p></div>
-            <span class="vx-weather-mark" aria-hidden="true"></span>
+        <div class="vx-weather-shell">
+            <header class="vx-weather-header">
+                <div class="vx-weather-brand"><span class="vx-weather-brand-mark">V</span><span>VELOCITY<span>X</span></span></div>
+                <span class="vx-weather-section">WORLD SETTINGS <i></i> 01 / 01</span>
+            </header>
+            <main class="vx-weather-main">
+                <div class="vx-weather-intro">
+                    <span class="vx-weather-kicker">ENVIRONMENT</span>
+                    <h2 id="vx-weather-title">Choose your atmosphere</h2>
+                    <p>Set the conditions for your next drive.</p>
+                </div>
+                <div class="vx-weather-options" role="group" aria-label="Weather conditions">
+                    <button class="vx-weather-option" type="button" data-weather="day" aria-label="Day, clear skies">
+                        <span class="vx-weather-scene vx-scene-day">${scenes.day}</span>
+                        <span class="vx-weather-option-info"><strong>DAY</strong><small>Clear skies</small></span>
+                        <span class="vx-weather-check" aria-hidden="true">✓</span>
+                    </button>
+                    <button class="vx-weather-option" type="button" data-weather="evening" aria-label="Evening, golden hour">
+                        <span class="vx-weather-scene vx-scene-evening">${scenes.evening}</span>
+                        <span class="vx-weather-option-info"><strong>EVENING</strong><small>Golden hour</small></span>
+                        <span class="vx-weather-check" aria-hidden="true">✓</span>
+                    </button>
+                    <button class="vx-weather-option" type="button" data-weather="night" aria-label="Night, moonlit sky">
+                        <span class="vx-weather-scene vx-scene-night">${scenes.night}</span>
+                        <span class="vx-weather-option-info"><strong>NIGHT</strong><small>After dark</small></span>
+                        <span class="vx-weather-check" aria-hidden="true">✓</span>
+                    </button>
+                    <button class="vx-weather-option" type="button" data-weather="snow" aria-label="Snow, winter conditions">
+                        <span class="vx-weather-scene vx-scene-snow">${scenes.snow}</span>
+                        <span class="vx-weather-option-info"><strong>SNOW</strong><small>Winter conditions</small></span>
+                        <span class="vx-weather-check" aria-hidden="true">✓</span>
+                    </button>
+                </div>
+            </main>
+            <footer class="vx-weather-footer">
+                <span class="vx-weather-note"><i></i> WEATHER PRESET</span>
+                <button class="vx-weather-back" type="button" data-weather-close><span>←</span> BACK TO LOBBY</button>
+            </footer>
         </div>
-        <div class="vx-weather-grid">
-            <button type="button" data-weather="day">
-                <span class="vx-weather-art vx-weather-day">${icons.day}</span>
-                <span class="vx-weather-copy"><strong>DAY</strong><small>Clear skies</small></span>
-                <span class="vx-weather-selected" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" data-weather="night">
-                <span class="vx-weather-art vx-weather-night">${icons.night}</span>
-                <span class="vx-weather-copy"><strong>NIGHT</strong><small>After dark</small></span>
-                <span class="vx-weather-selected" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" data-weather="evening">
-                <span class="vx-weather-art vx-weather-evening">${icons.evening}</span>
-                <span class="vx-weather-copy"><strong>EVENING</strong><small>Golden hour</small></span>
-                <span class="vx-weather-selected" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" data-weather="snow">
-                <span class="vx-weather-art vx-weather-snow">${icons.snow}</span>
-                <span class="vx-weather-copy"><strong>SNOW</strong><small>Snowfall</small></span>
-                <span class="vx-weather-selected" aria-hidden="true">✓</span>
-            </button>
-        </div>
-        <div class="vx-weather-footer"><p>Your selection will be applied when Free Drive starts.</p><button type="button" data-weather-close>BACK TO LOBBY</button></div>
     `;
 
     panel.appendChild(weatherDialog);
 
     const weatherStyle = document.createElement("style");
     weatherStyle.textContent = `
-        #vx-weather-dialog, #vx-weather-dialog * { box-sizing: border-box; font-weight: 400 !important; }
-        #vx-weather-dialog { width:min(570px,92vw); max-height:min(84dvh,680px); overflow:auto; padding:clamp(20px,3.5vw,32px); color:#f4f0f5; background:radial-gradient(ellipse at 92% 0%,#492037 0%,transparent 38%),linear-gradient(145deg,#1b1421 0%,#100e18 72%); border:1px solid #704052; border-top:2px solid #ff5275; border-radius:7px; font:400 14px/1.45 "Barlow Condensed",sans-serif; box-shadow:0 28px 90px #000c; }
-        #vx-weather-dialog::backdrop { background:#080610d9; backdrop-filter:blur(7px); }
-        .vx-weather-topline { display:flex; justify-content:space-between; gap:12px; padding-bottom:13px; border-bottom:1px solid #ffffff18; color:#a9a0ad; font:500 9px/1 "Barlow Condensed",sans-serif; letter-spacing:.18em; }
-        .vx-weather-topline span:first-child { color:#ff6b89; }
-        .vx-weather-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:23px 0 20px; }
-        .vx-weather-eyebrow { color:#ff7894; font:500 10px/1.2 "Barlow Condensed",sans-serif; letter-spacing:.18em; }
-        #vx-weather-dialog h2 { margin:6px 0 3px; color:#fff; font:500 clamp(25px,4vw,34px)/1.1 "Barlow Condensed",sans-serif; letter-spacing:.015em; }
-        .vx-weather-heading p,.vx-weather-footer p { margin:0; color:#aaa1af; font:400 13px/1.4 "Barlow Condensed",sans-serif; }
-        .vx-weather-mark { flex:0 0 42px; width:42px; height:3px; background:#ff5275; transform:skewX(-25deg); box-shadow:0 0 16px #ff527566; }
-        .vx-weather-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-        #vx-weather-dialog [data-weather] { position:relative; min-width:0; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) 24px; grid-template-rows:72px auto; align-items:center; gap:0 10px; padding:0 15px 14px; color:#f4f0f5; text-align:left; background:linear-gradient(145deg,#26202d,#1a1722); border:1px solid #ffffff20; border-radius:5px; cursor:pointer; transition:border-color .18s ease,background .18s ease,transform .18s ease; }
-        #vx-weather-dialog [data-weather]:hover { transform:translateY(-2px); border-color:#a85a70; background:linear-gradient(145deg,#302331,#201923); }
-        #vx-weather-dialog [data-weather].active { border-color:#ff5275; box-shadow:inset 0 0 0 1px #ff527544,0 7px 24px #ff31551a; background:linear-gradient(145deg,#35202f,#201923); }
-        .vx-weather-art { grid-column:1/-1; display:grid; place-items:center; width:calc(100% + 30px); height:72px; margin:0 -15px; overflow:hidden; border-bottom:1px solid #ffffff14; }
-        .vx-weather-art svg { width:124px; height:66px; max-width:80%; filter:drop-shadow(0 5px 12px #0006); }
-        .vx-weather-day { background:linear-gradient(110deg,#4a342c,#27202b 75%); }
-        .vx-weather-night { background:linear-gradient(110deg,#252c49,#201c31 75%); }
-        .vx-weather-evening { background:linear-gradient(110deg,#58312f,#2c202f 75%); }
-        .vx-weather-snow { background:linear-gradient(110deg,#29404c,#202431 75%); }
-        .vx-weather-copy { display:grid; gap:3px; padding-top:11px; }
-        #vx-weather-dialog [data-weather] strong { color:#fff; font:500 14px/1.2 "Barlow Condensed",sans-serif; letter-spacing:.13em; }
-        #vx-weather-dialog [data-weather] small { color:#aaa1af; font:400 12px/1.3 "Barlow Condensed",sans-serif; }
-        .vx-weather-selected { display:none; place-items:center; align-self:center; width:21px; height:21px; margin-top:10px; border:1px solid #ff7894; border-radius:50%; color:#ff8da5; font:500 12px Arial,sans-serif; }
-        #vx-weather-dialog [data-weather].active .vx-weather-selected { display:grid; }
-        #vx-weather-dialog [data-weather]:focus-visible,#vx-weather-dialog [data-weather-close]:focus-visible { outline:2px solid #ff7894; outline-offset:3px; }
-        .vx-weather-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-top:19px; padding-top:15px; border-top:1px solid #ffffff18; }
-        #vx-weather-dialog [data-weather-close] { min-height:37px; padding:8px 15px; color:#f6edf1; background:#a51f42; border:1px solid #d84262; border-radius:3px; font:500 10px "Barlow Condensed",sans-serif; letter-spacing:.12em; cursor:pointer; }
-        #vx-weather-dialog [data-weather-close]:hover { background:#c12a50; }
+        #vx-weather-dialog {
+            position: fixed; inset: 0; margin: auto; padding: 0; width: min(680px, calc(100vw - 36px));
+            max-width: 680px; max-height: min(620px, calc(100dvh - 36px)); overflow: auto;
+            color: #f5f1f5; background: #15121c; border: 1px solid #493342; border-top: 2px solid #f04c70;
+            border-radius: 8px; box-shadow: 0 30px 100px #000b; font-family: "Barlow Condensed", Arial, sans-serif;
+        }
+        #vx-weather-dialog:not([open]) { display: none; }
+        #vx-weather-dialog::backdrop { background: rgb(5 5 10 / 82%); backdrop-filter: blur(8px); }
+        #vx-weather-dialog *, #vx-weather-dialog *::before, #vx-weather-dialog *::after { box-sizing: border-box; }
+        #vx-weather-dialog .vx-weather-shell { padding: 25px 28px 20px; }
+        #vx-weather-dialog .vx-weather-header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding-bottom:17px; border-bottom:1px solid #ffffff17; }
+        #vx-weather-dialog .vx-weather-brand { display:flex; align-items:center; gap:9px; color:#f7f2f6; font-size:12px; font-weight:600; letter-spacing:.17em; }
+        #vx-weather-dialog .vx-weather-brand > span:last-child > span { color:#f15a78; }
+        #vx-weather-dialog .vx-weather-brand-mark { display:grid; place-items:center; width:23px; height:23px; color:#fff; background:#e84669; clip-path:polygon(18% 0,100% 0,82% 100%,0 100%); font-size:13px; font-weight:700; }
+        #vx-weather-dialog .vx-weather-section { color:#8d8492; font-size:9px; letter-spacing:.16em; white-space:nowrap; }
+        #vx-weather-dialog .vx-weather-section i { display:inline-block; width:16px; height:1px; margin:0 7px 3px; background:#f15a78; }
+        #vx-weather-dialog .vx-weather-main { padding:27px 0 25px; }
+        #vx-weather-dialog .vx-weather-kicker { color:#f36a86; font-size:10px; font-weight:600; letter-spacing:.22em; }
+        #vx-weather-dialog h2 { margin:7px 0 5px; color:#fff; font-size:clamp(25px,4vw,33px); line-height:1.08; font-weight:600; letter-spacing:.01em; }
+        #vx-weather-dialog .vx-weather-intro p { margin:0; color:#a69daa; font-size:13px; line-height:1.4; }
+        #vx-weather-dialog .vx-weather-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:22px; }
+        #vx-weather-dialog .vx-weather-option {
+            position:relative; display:grid; grid-template-columns:minmax(0,1fr) 24px; grid-template-rows:96px auto;
+            min-width:0; padding:0 14px 13px; overflow:hidden; text-align:left; color:#f7f2f6;
+            background:#211d28; border:1px solid #ffffff1c; border-radius:5px; cursor:pointer;
+            appearance:none; -webkit-appearance:none; font:inherit; transition:border-color .16s ease,background .16s ease;
+        }
+        #vx-weather-dialog .vx-weather-option:hover { border-color:#986071; background:#29212d; }
+        #vx-weather-dialog .vx-weather-option:focus-visible { outline:2px solid #ff7894; outline-offset:3px; }
+        #vx-weather-dialog .vx-weather-option.active { border-color:#f05273; background:#2a202c; box-shadow:inset 0 0 0 1px #f0527333; }
+        #vx-weather-dialog .vx-weather-scene { grid-column:1/-1; display:block; width:calc(100% + 28px); height:96px; margin:0 -14px; overflow:hidden; border-bottom:1px solid #ffffff15; }
+        #vx-weather-dialog .vx-weather-scene svg { display:block; width:100%; height:100%; }
+        #vx-weather-dialog .vx-scene-day { background:linear-gradient(120deg,#34485a,#4b3842); }
+        #vx-weather-dialog .vx-scene-evening { background:linear-gradient(120deg,#463044,#70424b); }
+        #vx-weather-dialog .vx-scene-night { background:linear-gradient(120deg,#202b48,#3b304d); }
+        #vx-weather-dialog .vx-scene-snow { background:linear-gradient(120deg,#304957,#465966); }
+        #vx-weather-dialog .vx-weather-option-info { display:grid; gap:4px; align-content:center; padding-top:12px; }
+        #vx-weather-dialog .vx-weather-option-info strong { color:#fff; font-size:13px; font-weight:600; letter-spacing:.15em; }
+        #vx-weather-dialog .vx-weather-option-info small { color:#a79eaa; font-size:11px; font-weight:400; letter-spacing:.02em; }
+        #vx-weather-dialog .vx-weather-check { display:none; place-items:center; align-self:center; width:20px; height:20px; margin-top:12px; color:#fff; background:#e94c70; border-radius:50%; font:600 11px Arial,sans-serif; }
+        #vx-weather-dialog .vx-weather-option.active .vx-weather-check { display:grid; }
+        #vx-weather-dialog .vx-weather-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:16px; border-top:1px solid #ffffff17; }
+        #vx-weather-dialog .vx-weather-note { color:#827987; font-size:9px; font-weight:600; letter-spacing:.16em; }
+        #vx-weather-dialog .vx-weather-note i { display:inline-block; width:6px; height:6px; margin:0 7px 1px 0; background:#f05273; border-radius:50%; }
+        #vx-weather-dialog .vx-weather-back { display:inline-flex; align-items:center; gap:9px; min-height:36px; padding:0 13px; color:#f6edf1; background:#a92e4d; border:1px solid #d64b6a; border-radius:3px; cursor:pointer; font:600 10px "Barlow Condensed",Arial,sans-serif; letter-spacing:.12em; }
+        #vx-weather-dialog .vx-weather-back:hover { background:#c23a5b; }
+        #vx-weather-dialog .vx-weather-back span { font-size:15px; line-height:1; }
         #vx-garage #vx-weather { white-space:nowrap; }
-        @media(max-width:480px) { #vx-weather-dialog { width:94vw; padding:18px; } .vx-weather-grid { gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:64px auto; padding:0 10px 11px; } .vx-weather-art { height:64px; width:calc(100% + 20px); margin:0 -10px; } .vx-weather-footer { align-items:flex-start; flex-direction:column; } }
-        @media(max-width:340px) { .vx-weather-grid { grid-template-columns:1fr; } #vx-weather-dialog [data-weather] { grid-template-rows:60px auto; } }
-        @media(any-pointer:coarse) and (orientation:landscape) { #vx-weather-dialog { width:min(720px,94vw); padding:16px 22px; } .vx-weather-heading { margin:14px 0; } .vx-weather-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; } #vx-weather-dialog [data-weather] { grid-template-rows:64px auto; padding:0 10px 10px; } .vx-weather-art { height:64px; width:calc(100% + 20px); margin:0 -10px; } }
+        @media(max-width:520px) {
+            #vx-weather-dialog { width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
+            #vx-weather-dialog .vx-weather-shell { padding:19px 17px 16px; }
+            #vx-weather-dialog .vx-weather-header { padding-bottom:13px; }
+            #vx-weather-dialog .vx-weather-main { padding:21px 0; }
+            #vx-weather-dialog .vx-weather-options { gap:9px; margin-top:17px; }
+            #vx-weather-dialog .vx-weather-option { grid-template-rows:76px auto; padding:0 10px 10px; }
+            #vx-weather-dialog .vx-weather-scene { width:calc(100% + 20px); height:76px; margin:0 -10px; }
+        }
+        @media(max-width:360px) {
+            #vx-weather-dialog .vx-weather-section { font-size:8px; letter-spacing:.08em; }
+            #vx-weather-dialog .vx-weather-options { grid-template-columns:1fr; }
+            #vx-weather-dialog .vx-weather-option { grid-template-rows:66px auto; }
+            #vx-weather-dialog .vx-weather-scene { height:66px; }
+        }
         @media(prefers-reduced-motion:reduce) { #vx-weather-dialog * { transition:none!important; } }
     `;
-
     document.head.appendChild(weatherStyle);
     return weatherDialog;
 }
