@@ -115,25 +115,3 @@ export function identifyPacificSurfaces(root, roads, terrain, bounds, T) {
     if (!roads.length || !solidCount || bounds.isEmpty())
         throw Error("Pacific Rush V2: No road geometry was found.");
 }
-
-export function installMapPicker() {
-    const panel = document.getElementById("vx-multiplayer");
-
-    if (!panel) return;
-
-    const name = PACIFIC_RUSH ? "PACIFIC RUSH" : "CHAMONIX ALPS";
-
-    const small = panel.querySelector(".vx-brand small");
-
-    if (small) {
-        small.textContent = name;
-    }
-
-    const select = panel.querySelector("#vx-map-select");
-
-    if (select) {
-        select.value = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
-    }
-
-    // Match-loading title is controlled only by the gameplay loader.
-}
