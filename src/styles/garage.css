@@ -35,9 +35,7 @@
 }
 .vx-night-title h1 {
     margin: 2px 0;
-    font:
-        900 clamp(30px, 4.6vw, 72px) / 1.1 Orbitron Variable,
-        sans-serif;
+    font: 900 clamp(30px, 4.6vw, 72px) / 1.1 Orbitron Variable, sans-serif;
     letter-spacing: -0.035em;
     white-space: nowrap;
 }
@@ -71,9 +69,7 @@
     transform: translateX(-50%);
     margin: 0;
     text-align: center;
-    font:
-        900 clamp(20px, 3vw, 43px) / 1.1 Orbitron Variable,
-        sans-serif;
+    font: 900 clamp(20px, 3vw, 43px) / 1.1 Orbitron Variable, sans-serif;
     color: #fff2f7;
     text-shadow: 0 3px 18px #150b19;
 }
@@ -99,12 +95,8 @@
     pointer-events: auto;
     isolation: isolate;
 }
-#vx-showroom [data-prev] {
-    left: 28%;
-}
-#vx-showroom [data-next] {
-    left: 93%;
-}
+#vx-showroom [data-prev] { left: 28%; }
+#vx-showroom [data-next] { left: 93%; }
 #vx-showroom :is([data-prev], [data-next])::before,
 #vx-showroom :is([data-prev], [data-next])::after {
     content: "";
@@ -125,35 +117,22 @@
     width: 29px;
     height: 22px;
     background: linear-gradient(90deg, #fff1f7 0 63%, #ff5275 63%);
-    clip-path: polygon(
-        evenodd,
-        0 0,
-        22% 0,
-        57% 50%,
-        22% 100%,
-        0 100%,
-        35% 50%,
-        0 0,
-        42% 0,
-        64% 0,
-        100% 50%,
-        64% 100%,
-        42% 100%,
-        77% 50%,
-        42% 0
-    );
+    clip-path: polygon(evenodd, 0 0, 22% 0, 57% 50%, 22% 100%, 0 100%, 35% 50%, 0 0, 42% 0, 64% 0, 100% 50%, 64% 100%, 42% 100%, 77% 50%, 42% 0);
 }
-#vx-showroom [data-prev] span {
-    transform: scaleX(-1);
-}
+#vx-showroom [data-prev] span { transform: scaleX(-1); }
+
+/* FREE DRIVE is a viewport-level action, not a header control.
+   The header is positioned, so absolute positioning placed this button
+   against the short header and caused it to overlap the top-right controls. */
 #vx-garage[data-screen] #vx-free {
-    position: absolute;
-    z-index: 5;
+    position: fixed;
+    z-index: 35;
     top: auto;
     right: 4%;
     bottom: 4%;
     width: auto;
-    min-width: 135px;
+    min-width: 160px;
+    min-height: 52px;
 }
 @media (max-width:850px) {
     #vx-garage[data-screen] #vx-showroom [data-view] { height:62%; }
@@ -162,6 +141,15 @@
     #vx-garage[data-screen] #vx-showroom :is([data-prev],[data-next]) { top:45%; width:46px; height:48px; }
     #vx-showroom [data-prev] { left:12%; }
     #vx-showroom [data-next] { left:88%; }
+}
+@media (max-width:760px), (max-height:480px) {
+    #vx-garage[data-screen] #vx-free {
+        right: 10px;
+        bottom: 10px;
+        min-width: 120px;
+        min-height: 42px;
+        font-size: 12px !important;
+    }
 }
 @media (max-width:540px) {
     #vx-garage[data-screen] #vx-showroom [data-info] { width:32%; bottom:7%; }
