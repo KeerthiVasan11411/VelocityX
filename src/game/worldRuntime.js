@@ -37,6 +37,13 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
     let renderQuality = "High";
     let motionBlurQuality = "Off";
+    // Runtime resolution governor: lower GPU pixel load only after sustained
+    // slow frames, then recover gradually after the scene has stayed smooth.
+    let adaptiveRenderScale = 1;
+    let frameTimeAverage = 1 / 60;
+    let slowFrameDuration = 0;
+    let smoothFrameDuration = 0;
+    let renderScaleCooldown = 0;
 
     // Graphics are pre-match settings. Read them before renderer setup so the
     // match starts directly at the selected resolution and blur quality.
@@ -77,7 +84,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
             ultra && !PACIFIC_RUSH ? 4100000 : GRAPHICS_CONFIG.maximumRenderPixels;
 
         const ratio = Math.min(
-            (window.devicePixelRatio || 1) * GRAPHICS_CONFIG.qualityScales[renderQuality],
+            (window.devicePixelRatio || 1) * GRAPHICS_CONFIG.qualityScales[renderQuality] * adaptiveRenderScale,
 
             GRAPHICS_CONFIG.maximumPixelRatio,
 
@@ -378,6 +385,37 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         const frameAt = Number.isFinite(timestamp) ? timestamp : now;
         const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
         last = frameAt;
+        if (driving?.active && !motorsportHUD?.paused && !document.hidden) {
+            frameTimeAverage += (dt - frameTimeAverage) * (1 - Math.exp(-dt * 2.5));
+            renderScaleCooldown = Math.max(0, renderScaleCooldown - dt);
+            if (frameTimeAverage > 0.022) {
+                slowFrameDuration += dt;
+                smoothFrameDuration = 0;
+            } else if (frameTimeAverage < 0.0165) {
+                smoothFrameDuration += dt;
+                slowFrameDuration = Math.max(0, slowFrameDuration - dt * 0.5);
+            } else {
+                slowFrameDuration = Math.max(0, slowFrameDuration - dt * 0.5);
+                smoothFrameDuration = 0;
+            }
+            if (renderScaleCooldown <= 0 && slowFrameDuration >= 0.9 && adaptiveRenderScale > 0.64) {
+                adaptiveRenderScale = Math.max(0.64, adaptiveRenderScale - 0.12);
+                slowFrameDuration = 0;
+                smoothFrameDuration = 0;
+                renderScaleCooldown = 2;
+                applyRenderQuality();
+            } else if (renderScaleCooldown <= 0 && smoothFrameDuration >= 4 && adaptiveRenderScale < 1) {
+                adaptiveRenderScale = Math.min(1, adaptiveRenderScale + 0.04);
+                slowFrameDuration = 0;
+                smoothFrameDuration = 0;
+                renderScaleCooldown = 4;
+                applyRenderQuality();
+            }
+        } else {
+            frameTimeAverage = 1 / 60;
+            slowFrameDuration = 0;
+            smoothFrameDuration = 0;
+        }
         if (document.hidden || !document.getElementById("vx-garage")?.hidden) {
             if (!idle) framePacer.reset();
             idle = true;
