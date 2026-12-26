@@ -375,13 +375,12 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         getPerformanceText: () => frameTiming.text,
         getPerformanceReport: () => frameTiming.report,
     });
-    const audioRight = new T.Vector3();
 
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
         detail: { text: "Building track collision data..." },
     }));
-    // The room cannot report ready until the static Rapier world is complete.
-    // Avoid constructing the entire track when Start Race is clicked.
+    // The Garage can start driving once the static Rapier world is complete.
+    // Keep static collision construction out of the initial Garage experience.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await driving.preparePhysics();
     const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
@@ -409,12 +408,11 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
         if (driving.active) {
             if (!motorsportHUD.paused) {
-                driving.update(dt, motorsportHUD.paused);
+                driving.update(dt);
             }
         } else controls.update();
-        audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
         const localAudioState = driving.audioState;
-        audio.update(dt, localAudioState, null, null, motorsportHUD.paused);
+        audio.update(dt, localAudioState, motorsportHUD.paused);
         motorsportHUD.update(dt);
         environment.update(dt);
         if (framePacer.shouldRender(frameAt)) {
