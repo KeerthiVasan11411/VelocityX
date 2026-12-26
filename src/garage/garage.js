@@ -237,6 +237,7 @@ export function installGarage() {
             location.replace(mapUrl(selectedMap));
             return;
         }
+        if (worldLoaded) { startPendingFreeDrive(); return; }
         window.dispatchEvent(new CustomEvent("vx:load-world", { detail: { map: selectedMap } }));
     };
 
