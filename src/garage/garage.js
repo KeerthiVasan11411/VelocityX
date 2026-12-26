@@ -266,7 +266,7 @@ export function installGarage() {
         hideLoading();
         $("vx-message").textContent = "";
         render();
-        window.dispatchEvent(new Event("vx:lobby-open"));
+        window.dispatchEvent(new Event("vx:garage-open"));
     });
 
     render();
