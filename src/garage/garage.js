@@ -110,7 +110,6 @@ export function installGarage() {
         if (map === "pacific-rush") target.searchParams.set("vxMap", map);
         else target.searchParams.delete("vxMap");
         if (target.href !== location.href) {
-            sessionStorage.setItem("vx-map-switch-reload", "1");
             location.assign(target.href);
         }
     });
