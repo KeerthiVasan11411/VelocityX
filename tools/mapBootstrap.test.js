@@ -5,7 +5,7 @@ const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const main = readFileSync(new URL("../src/game/main.js", import.meta.url), "utf8");
 const garage = readFileSync(new URL("../src/garage/garage.js", import.meta.url), "utf8");
 
-assert.match(index, /vx-map-switch-reload/);
+assert.match(garage, /value="pacific-rush"/);
 assert.match(main, /installGarage/);
 assert.match(garage, /vx:free-drive/);
 assert.match(garage, /vx:load-world/);
