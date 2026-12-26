@@ -344,13 +344,18 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
     overview();
     window.addEventListener("vx:free-drive", async (e) => {
-        const { car, weather, done } = e.detail;
+        const { car, weather, mode = "free", done } = e.detail;
         try {
             if (driving.active) throw Error("Driving session active");
 
             driving.selectCar(car);
 
-            race.setFreeMode();
+            if (mode === "race") {
+                race.startSolo(0, 3);
+                race.launch(Date.now() + 3000);
+            } else {
+                race.setFreeMode();
+            }
             environment.setMode(weather ?? "day");
 
             await driving.start();
@@ -359,9 +364,17 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
             done(driving.active);
 
         } catch (err) {
-            
+            race.stop();
+            race.setFreeMode();
             done(false);
         }
+    });
+
+    window.addEventListener("vx:return-garage", () => {
+        driving.stop();
+        race.setFreeMode();
+        overview();
+        window.dispatchEvent(new Event("vx:garage-open"));
     });
 
     const audio = createAudioEngine();
