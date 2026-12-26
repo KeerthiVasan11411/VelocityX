@@ -639,9 +639,8 @@ export function createUltraGraphics(renderer) {
             scene.background = null;
 
             // Hide environment renderables temporarily.
-            // Keep scene lighting and vehicle hierarchy. This traversal remains
-            // live because multiplayer vehicles/effects can join or leave at
-            // any time during the same driving generation.
+            // Keep scene lighting and vehicle hierarchy. Dynamic vehicle effects may
+            // update while the same driving generation remains active.
             scene.traverseVisible((object) => {
                 if (!object.isMesh && !object.isPoints && !object.isLine && !object.isSprite) {
                     return;
