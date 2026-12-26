@@ -33,7 +33,6 @@ export function createDrivingSystem({
 }) {
     let physics = null;
     let physicsPromise = null;
-    let peerContacts = null, peerSampler = null;
     function preparePhysics() {
         if (physics) return Promise.resolve(physics);
         if (!physicsPromise) {
@@ -115,7 +114,6 @@ export function createDrivingSystem({
         audioCollider = null,
         audioImpact = null,
         audioSerial = 0;
-    let lastAuthoritativeImpact = -1;
     let vehicle = null;
     let effects = null;
     let cockpit = null;
@@ -2007,7 +2005,7 @@ export function createDrivingSystem({
             return (
                 !active ||
                 (action === "engine-toggle" && (loading || !!inspectionAnimation)) ||
-                (["camera", "reset"].includes(action) && inspectionMode) ||
+                (["camera", "reset"].includes(action) && inspectionMode)
             );
         },
         performAction(action) {
