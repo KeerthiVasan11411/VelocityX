@@ -66,7 +66,7 @@
                 touch-action: none;
             }
             @media (any-pointer: coarse) {
-                #vx-multiplayer,
+                #vx-garage,
                 #vx-loading,
                 #vx-final-results,
                 #vx-motorsport,
@@ -91,17 +91,17 @@
                         max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
                         max(12px, env(safe-area-inset-left)) !important;
                 }
-                #vx-multiplayer input {
+                #vx-garage input {
                     font-size: 16px !important;
                 }
             }
             @media (any-pointer: coarse) and (orientation: landscape) {
-                #vx-multiplayer[data-screen]:not([hidden]) {
+                #vx-garage[data-screen]:not([hidden]) {
                     display: block !important;
                     padding: 0 !important;
                     overflow: hidden !important;
                 }
-                #vx-multiplayer[data-screen] header {
+                #vx-garage[data-screen] header {
                     position: absolute;
                     inset: 0 0 auto;
                     height: auto;
@@ -111,25 +111,25 @@
                     padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
                         4px max(8px, env(safe-area-inset-left)) !important;
                 }
-                #vx-multiplayer[data-screen] header button {
+                #vx-garage[data-screen] header button {
                     padding: 5px 8px;
                     font-size: 11px;
                     white-space: nowrap;
                 }
-                #vx-multiplayer[data-screen] .vx-brand {
+                #vx-garage[data-screen] .vx-brand {
                     font-size: clamp(14px, 3vw, 23px);
                     margin-right: 0;
                 }
-                #vx-multiplayer[data-screen] #vx-connection {
+                #vx-garage[data-screen] #vx-connection {
                     margin-left: auto;
                     font-size: 9px;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom {
+                #vx-garage[data-screen] #vx-showroom {
                     padding: 0 !important;
                     overflow: hidden !important;
                     min-height: 0 !important;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-view] {
+                #vx-garage[data-screen] #vx-showroom [data-view] {
                     inset: 44px 0 0;
                     height: calc(100% - 44px) !important;
                     min-height: 0 !important;
@@ -141,54 +141,54 @@
                 #vx-showroom .vx-night-title h1 {
                     font-size: clamp(24px, 5.2vw, 48px);
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-info] {
+                #vx-garage[data-screen] #vx-showroom [data-info] {
                     left: max(4%, env(safe-area-inset-left));
                     top: 43%;
                     width: 21%;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-stat] {
+                #vx-garage[data-screen] #vx-showroom [data-stat] {
                     margin: 0;
                     padding: 5px 0;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-stat] span {
+                #vx-garage[data-screen] #vx-showroom [data-stat] span {
                     font-size: clamp(8px, 1.35vw, 12px);
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-name] {
+                #vx-garage[data-screen] #vx-showroom [data-name] {
                     left: 52%;
                     bottom: max(7px, env(safe-area-inset-bottom));
                     max-width: 48%;
                     font-size: clamp(12px, 2.25vw, 19px);
                     text-transform: none;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-name]::after {
+                #vx-garage[data-screen] #vx-showroom [data-name]::after {
                     margin-top: 4px;
                     height: 2px;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom :is([data-prev], [data-next]) {
+                #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) {
                     top: 52%;
                     width: 44px;
                     height: 44px;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-prev] {
+                #vx-garage[data-screen] #vx-showroom [data-prev] {
                     left: 28%;
                 }
-                #vx-multiplayer[data-screen] #vx-showroom [data-next] {
+                #vx-garage[data-screen] #vx-showroom [data-next] {
                     left: 91%;
                 }
-                #vx-multiplayer[data-screen] #vx-free {
+                #vx-garage[data-screen] #vx-free {
                     right: max(8px, env(safe-area-inset-right));
                     bottom: max(8px, env(safe-area-inset-bottom));
                     min-width: 0;
                     padding: 6px 9px;
                     font-size: 11px !important;
                 }
-                #vx-multiplayer[data-screen="multi"] #vx-free,
-                #vx-multiplayer[data-screen="multi"]
+                #vx-garage[data-screen="multi"] #vx-free,
+                #vx-garage[data-screen="multi"]
                     #vx-showroom
                     :is([data-prev], [data-next], [data-name], [data-info], .vx-night-title) {
                     display: none;
                 }
-                #vx-multiplayer[data-screen="multi"] #vx-console {
+                #vx-garage[data-screen="multi"] #vx-garage-console {
                     position: absolute;
                     grid-area: auto;
                     left: max(8px, env(safe-area-inset-left));
@@ -205,20 +205,20 @@
                 #vx-room {
                     gap: 4px !important;
                 }
-                #vx-console h2 {
+                #vx-garage-console h2 {
                     font-size: 16px !important;
                     margin: 2px 0 !important;
                 }
-                #vx-console label {
+                #vx-garage-console label {
                     margin: 2px 0 !important;
                 }
-                #vx-console input,
-                #vx-console button {
+                #vx-garage-console input,
+                #vx-garage-console button {
                     min-height: 30px !important;
                     margin: 2px 0 !important;
                     padding: 5px !important;
                 }
-                #vx-console::after,
+                #vx-garage-console::after,
                 #vx-footer {
                     display: none !important;
                 }
@@ -240,7 +240,7 @@
                     width: 100vw !important;
                     height: 100dvh !important;
                 }
-                #vx-multiplayer:not([hidden]),
+                #vx-garage:not([hidden]),
                 #vx-loading,
                 #vx-final-results,
                 #vx-motorsport {
@@ -249,41 +249,41 @@
                     height: 100dvh !important;
                     min-height: 100dvh !important;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom {
+                #vx-garage[data-screen="garage"] #vx-showroom {
                     height: 100dvh !important;
                     min-height: 100dvh !important;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom [data-view] {
+                #vx-garage[data-screen="garage"] #vx-showroom [data-view] {
                     inset: 0 !important;
                     height: 100dvh !important;
                     min-height: 100dvh !important;
                 }
             }
             @media (any-pointer: coarse) and (orientation: landscape) {
-                #vx-multiplayer[data-screen="garage"] #vx-showroom .vx-night-title {
+                #vx-garage[data-screen="garage"] #vx-showroom .vx-night-title {
                     top: clamp(49px, 16%, 78px);
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom [data-info] {
+                #vx-garage[data-screen="garage"] #vx-showroom [data-info] {
                     top: auto;
                     bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px));
                     width: 26%;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom [data-name] {
+                #vx-garage[data-screen="garage"] #vx-showroom [data-name] {
                     left: 51%;
                     bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
                     max-width: 39%;
                     font-size: clamp(14px, 3vw, 29px);
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom :is([data-prev], [data-next]) {
+                #vx-garage[data-screen="garage"] #vx-showroom :is([data-prev], [data-next]) {
                     top: 48%;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom [data-prev] {
+                #vx-garage[data-screen="garage"] #vx-showroom [data-prev] {
                     left: 17%;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-showroom [data-next] {
+                #vx-garage[data-screen="garage"] #vx-showroom [data-next] {
                     left: 83%;
                 }
-                #vx-multiplayer[data-screen="garage"] #vx-free {
+                #vx-garage[data-screen="garage"] #vx-free {
                     width: 23%;
                     height: clamp(36px, 15dvh, 72px);
                     font-size: clamp(13px, 2.4vw, 23px) !important;
