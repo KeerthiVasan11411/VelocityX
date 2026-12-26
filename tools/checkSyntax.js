@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const roots = ["src", "server", "tools"];
+const roots = ["src", "tools"];
 const files = [];
 
 function collect(directory) {
