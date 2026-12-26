@@ -21,4 +21,4 @@ VelocityX is a client-only, single-player browser game.
 
 ## Build
 
-Vite produces a static site. No Node.js application server or multiplayer simulation service is required.
+Vite produces a static site. The complete gameplay loop runs in the browser.
