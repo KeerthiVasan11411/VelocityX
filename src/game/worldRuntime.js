@@ -13,12 +13,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-import {
-    PACIFIC_RUSH,
-    installMapPicker,
-} from "../maps/pacificRush/pacificRush.js";
+import { PACIFIC_RUSH } from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
-installMapPicker();
 
 
 
