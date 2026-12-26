@@ -391,7 +391,7 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
         detail: { text: "Building track collision data..." },
     }));
-    // The room cannot report ready until the static Rapier world is complete.
+    // The world is not marked ready until the static Rapier physics world is complete.
     // Avoid constructing the entire track when Start Race is clicked.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await driving.preparePhysics();
