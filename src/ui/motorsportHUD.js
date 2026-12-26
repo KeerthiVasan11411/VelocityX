@@ -1,4 +1,3 @@
-import { pingIndicator } from "./pingIndicator.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 export async function installMotorsportHUD({
@@ -10,7 +9,6 @@ export async function installMotorsportHUD({
     setFpsLimit,
     getPerformanceText,
     getPerformanceReport,
-    getPing,
 }) {
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
@@ -21,7 +19,7 @@ export async function installMotorsportHUD({
     const root = document.createElement("section");
     root.id = "vx-motorsport";
     root.hidden = true;
-    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-network-metrics"><small id="vx-fps"></small><small id="vx-ping" hidden> PING --</small></div></div>
+    root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong><div class="vx-performance-metrics"><small id="vx-fps"></small></div></div>
 
  <div class="vx-minimap"><canvas id="vx-mini" width="240" height="240"></canvas><span>N</span></div>
  <div class="vx-instrument"><svg viewBox="0 0 200 200"><path d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ffffff30" stroke-width="9"/><path id="vx-speed-arc" d="M38 159 A80 80 0 1 1 162 159" fill="none" stroke="#ff713a" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>${Array.from(
@@ -71,13 +69,9 @@ export async function installMotorsportHUD({
  #vx-motorsport button:hover{background:#ff713a;color:#111}
  .vx-location{position:absolute;top:22px;left:24px;display:grid;gap:4px}
  .vx-location small{letter-spacing:3px;font-size:10px}.vx-location strong{font:900 22px Orbitron Variable, sans-serif}
- .vx-network-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
+ .vx-performance-metrics{display:flex;gap:10px;align-items:center;flex-wrap:wrap;white-space:nowrap}
  #vx-motorsport #vx-fps{letter-spacing:.5px;font-variant-numeric:tabular-nums}
- #vx-motorsport #vx-ping{font-variant-numeric:tabular-nums;letter-spacing:.5px;font-weight:800;color:#d1d5db}
- #vx-motorsport #vx-ping[data-quality="good"]{color:#86efac}
- #vx-motorsport #vx-ping[data-quality="fair"]{color:#fcd34d}
- #vx-motorsport #vx-ping[data-quality="poor"]{color:#ff8e8e}
- @media (max-width:540px), (any-pointer:coarse){.vx-network-metrics{column-gap:5px;row-gap:1px}}
+ @media (max-width:540px), (any-pointer:coarse){.vx-performance-metrics{column-gap:5px;row-gap:1px}}
  .vx-minimap{position:absolute;bottom:24px;left:24px;width:150px;height:150px;border-radius:50%;overflow:hidden;background:#101820b8;border:1px solid #ffffff40}
  .vx-minimap canvas{width:100%;height:100%}.vx-minimap span{position:absolute;top:5px;left:48%;font-size:10px}
  .vx-instrument{position:absolute;right:22px;bottom:18px;width:200px;height:200px;background:radial-gradient(ellipse,#101820aa,transparent 72%)}
@@ -714,18 +708,17 @@ export async function installMotorsportHUD({
         document.body.classList.remove("vx-menu-open");
     }
     function page(name = "main") {
-        const online = !!race.online;
         const buttons = (items) =>
             items.map(([a, t]) => `<button data-action="${a}">${t}</button>`).join("");
         if (name === "main")
             content.innerHTML =
-                `<h1>${online ? "RACE MENU" : "GAME PAUSED"}</h1><small>${online ? "Race continues while this menu is open." : mapName}</small>` +
+                `<h1>GAME PAUSED</h1><small>${mapName}</small>` +
                 buttons([
                     ["resume", "RESUME GAME"],
                     
                     ["settings", "SETTINGS"],
                     ["controls", "CONTROLS"],
-                    ["exit", online ? "LEAVE RACE" : "RETURN TO LOBBY"],
+                    ["exit", "RETURN TO GARAGE"],
                 ]);
         if (name === "settings") {
             content.innerHTML =
@@ -770,7 +763,7 @@ export async function installMotorsportHUD({
                 ]);
         if (name === "exit")
             content.innerHTML =
-                `<h1>${online ? "LEAVE RACE?" : "RETURN TO LOBBY?"}</h1><p>${online ? "You will forfeit your current multiplayer race." : "Your current Free Ride session will end."}</p>` +
+                `<h1>RETURN TO GARAGE?</h1><p>Your current single-player session will end.</p>` +
                 buttons([
                     ["confirm-exit", "CONFIRM"],
                     ["main", "CANCEL"],
@@ -781,7 +774,7 @@ export async function installMotorsportHUD({
         opened = true;
         overlay.hidden = false;
         document.body.classList.add("vx-menu-open");
-        $("vx-pause-mode").textContent = race.online ? "MULTIPLAYER" : localMode;
+        $("vx-pause-mode").textContent = localMode;
         window.dispatchEvent(new Event("blur"));
         page();
     }
@@ -791,7 +784,7 @@ export async function installMotorsportHUD({
         if (a === "resume") close();
         else if (a === "confirm-exit") {
             close();
-            window.dispatchEvent(new Event(race.online ? "vx:leave-race" : "vx:return-lobby"));
+            window.dispatchEvent(new Event("vx:return-garage"));
         } else if (["camera", "recover", "reset", "engine-toggle", "lights"].includes(a)) {
             if (opened) close();
             driving.performAction(a);
@@ -838,18 +831,18 @@ export async function installMotorsportHUD({
     );
     return {
         get paused() {
-            return opened && !race.online;
+            return opened;
         },
         update(dt) {
             const active =
-                driving.active && !!$("vx-multiplayer")?.hidden && !!$("vx-loading")?.hidden;
+                driving.active && !!$("vx-garage")?.hidden && !!$("vx-loading")?.hidden;
             if (active !== shown) {
                 shown = active;
                 root.hidden = !active;
                 document.body.classList.toggle("vx-hud-active", active);
                 if (!active) close();
             }
-            document.body.classList.toggle("vx-hud-free", active && !race.online);
+            document.body.classList.toggle("vx-hud-free", active);
             if (!active) {
                 return;
             }
@@ -879,7 +872,7 @@ export async function installMotorsportHUD({
                     }
                 }
             }
-            const sessionLabel = race.online ? "MULTIPLAYER" : race.mode === "race" ? "GRAND CIRCUIT" : localMode;
+            const sessionLabel = race.mode === "race" ? "GRAND CIRCUIT" : localMode;
             if ($("vx-session").textContent !== sessionLabel) $("vx-session").textContent = sessionLabel;
             const fpsElement = $("vx-fps");
             const fpsText = fps ? getPerformanceText() : "";
@@ -889,16 +882,6 @@ export async function installMotorsportHUD({
             if (fps && perf) {
                 const title = `Average FPS; LOW = 1% low FPS (slowest frame times). P95 frame: ${perf.p95FrameMs.toFixed(1)} ms; worst: ${perf.worstFrameMs.toFixed(1)} ms`;
                 if (fpsElement.title !== title) fpsElement.title = title;
-            }
-            const indicator = $("vx-ping");
-            indicator.hidden = !race.online;
-            if (race.online) {
-                const info = pingIndicator(getPing?.());
-                if (indicator.textContent !== info.text) indicator.textContent = info.text;
-                if (indicator.dataset.quality !== info.quality) {
-                    indicator.dataset.quality = info.quality;
-                }
-                if (indicator.title !== info.title) indicator.title = info.title;
             }
             root.querySelector(".vx-minimap").hidden = !mini;
             const speed = driving.telemetry.speed;

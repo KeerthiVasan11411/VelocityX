@@ -1,0 +1,111 @@
+#vx-garage {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    overflow: hidden;
+    color: #f4f5f7;
+    background: #120d19 url("/assets/branding/studio.svg") center / cover no-repeat;
+    font: 14px Orbitron Variable, sans-serif;
+    isolation: isolate;
+}
+#vx-garage[hidden] { display: none !important; }
+#vx-garage * { box-sizing: border-box; }
+#vx-garage > header {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 9%;
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    gap: 1.2vw;
+    padding: 0 3%;
+    background: linear-gradient(110deg, #22272f, #0e1218);
+    border-bottom: 1px solid #ffffff26;
+    z-index: 5;
+}
+#vx-garage .vx-brand {
+    font: 900 clamp(20px, 2.8vw, 46px)/.9 Orbitron Variable, sans-serif;
+    letter-spacing: -.06em;
+}
+#vx-garage .vx-brand span { color: #ff5275; }
+#vx-garage-status { margin-left: auto; color: #cbd5e1; font-size: 10px; letter-spacing: .16em; }
+#vx-fullscreen { position: relative; flex: 0 0 auto; width: 42px; height: 38px; min-width: 42px; padding: 0; display: flex; align-items: center; justify-content: center; color: white; background: #202630; border: 1px solid #ffffff26; border-radius: 4px; cursor: pointer; }
+.vx-fullscreen-icon { position: relative; display: block; width: 17px; height: 17px; background: linear-gradient(white,white) left top/6px 2px no-repeat,linear-gradient(white,white) left top/2px 6px no-repeat,linear-gradient(white,white) right top/6px 2px no-repeat,linear-gradient(white,white) right top/2px 6px no-repeat,linear-gradient(white,white) left bottom/6px 2px no-repeat,linear-gradient(white,white) left bottom/2px 6px no-repeat,linear-gradient(white,white) right bottom/6px 2px no-repeat,linear-gradient(white,white) right bottom/2px 6px no-repeat; }
+#vx-fullscreen.is-fullscreen .vx-fullscreen-icon { transform: scale(.85); }
+#vx-showroom { position: absolute; inset: 0; display: block; padding: 0; pointer-events: none; }
+#vx-showroom [data-view] { position: absolute; inset: 9% 0 0; width: 100%; height: 91%; pointer-events: auto; }
+#vx-showroom .vx-night-title { position: absolute; left: 4%; top: 12%; color: #fff3f7; }
+#vx-showroom .vx-night-title h1 {
+    margin: 2px 0;
+    font: 900 clamp(30px, 4.6vw, 72px)/1.1 Orbitron Variable, sans-serif;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+}
+#vx-showroom .vx-night-title em { color: #ff5275; font-style: normal; }
+#vx-showroom [data-info] { position: absolute; left: 4%; top: 28%; width: min(250px, 23vw); }
+#vx-showroom [data-spec] { display: block; padding: 0; }
+#vx-showroom [data-stat] { border-bottom: 1px solid #eec7de44; padding: 8px 0; }
+#vx-showroom [data-stat] i { display: none; }
+#vx-showroom [data-name] {
+    position: absolute; left: 59%; bottom: 10%; width: max-content; max-width: 70%;
+    transform: translateX(-50%); margin: 0; text-align: center;
+    font: 900 clamp(20px, 3vw, 43px)/1.1 Orbitron Variable, sans-serif;
+    color: #fff2f7; text-shadow: 0 3px 18px #150b19;
+}
+#vx-showroom [data-name]::after {
+    content: ""; display: block; width: 44px; height: 3px; margin: 12px auto 0;
+    background: #ff5275; transform: skewX(-25deg);
+}
+#vx-showroom :is([data-prev], [data-next]) {
+    position: absolute; top: 45%; transform: translate(-50%, -50%);
+    width: 64px; height: 58px; border: 0; background: none; display: grid;
+    place-items: center; pointer-events: auto; isolation: isolate;
+}
+#vx-showroom [data-prev] { left: 28%; }
+#vx-showroom [data-next] { left: 93%; }
+#vx-showroom :is([data-prev], [data-next])::before,
+#vx-showroom :is([data-prev], [data-next])::after {
+    content: ""; position: absolute; inset: 5px 3px;
+    clip-path: polygon(21% 0, 100% 0, 79% 100%, 0 100%); z-index: -1; background: #ff5275;
+}
+#vx-showroom :is([data-prev], [data-next])::after { inset: 7px 5px; background: linear-gradient(120deg, #37192e, #160e20 73%); }
+#vx-showroom :is([data-prev], [data-next]) span {
+    width: 29px; height: 22px; background: linear-gradient(90deg, #fff1f7 0 63%, #ff5275 63%);
+    clip-path: polygon(evenodd, 0 0, 22% 0, 57% 50%, 22% 100%, 0 100%, 35% 50%, 0 0, 42% 0, 64% 0, 100% 50%, 64% 100%, 42% 100%, 77% 50%, 42% 0);
+}
+#vx-showroom [data-prev] span { transform: scaleX(-1); }
+#vx-garage-console {
+    position: absolute; z-index: 8; right: 4%; bottom: 4%;
+    display: flex; align-items: end; gap: 10px; padding: 12px;
+    background: #171020e8; border: 1px solid #ffffff25;
+}
+#vx-garage-console [hidden] { display: none !important; }
+#vx-garage-console label {
+    display: grid; gap: 6px; color: #cbd5e1; font-size: 9px; letter-spacing: .12em;
+}
+#vx-garage-console select, #vx-garage-console button {
+    min-height: 42px; padding: 0 12px; color: white; background: #202630;
+    border: 1px solid #ffffff35; border-radius: 3px; font: 700 10px Orbitron Variable, sans-serif;
+}
+#vx-garage-console button { background: #8a1724; border-color: #ff5275; cursor: pointer; }
+#vx-garage-console button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 850px) {
+    #vx-showroom [data-view] { height: 62%; }
+    #vx-showroom [data-info] { top: 65%; width: min(270px, 87vw); }
+    #vx-showroom [data-name] { left: 50%; bottom: 38%; }
+    #vx-showroom :is([data-prev], [data-next]) { width: 46px; height: 48px; top: 36%; }
+    #vx-showroom [data-prev] { left: 8%; }
+    #vx-garage-console { left: 4%; right: 4%; bottom: max(12px, env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; }
+}
+@media (any-pointer: coarse) and (orientation: landscape) {
+    #vx-garage > header { height: 44px; min-height: 44px; }
+    #vx-showroom [data-view] { inset: 44px 0 0; height: calc(100% - 44px); }
+    #vx-showroom .vx-night-title { top: 18%; }
+    #vx-showroom [data-info] { left: 4%; top: auto; bottom: 18%; width: 21%; }
+    #vx-showroom [data-name] { left: 51%; bottom: 8%; max-width: 39%; font-size: clamp(14px, 3vw, 29px); }
+    #vx-showroom :is([data-prev], [data-next]) { top: 48%; }
+    #vx-showroom [data-prev] { left: 17%; }
+    #vx-showroom [data-next] { left: 83%; }
+    #vx-garage-console { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); gap: 5px; padding: 6px; }
+    #vx-garage-console select, #vx-garage-console button { min-height: 32px; padding: 0 8px; font-size: 9px; }
+}

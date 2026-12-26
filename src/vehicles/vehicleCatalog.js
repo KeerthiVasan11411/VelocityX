@@ -1,4 +1,4 @@
-// Shared lightweight catalog; server manifest checks need no rendering modules.
+// Shared lightweight catalog used by the garage and vehicle loader.
 export const VEHICLES = [
     ["executive-sedan", "Executive Sedan"],
     ["sport-sedan", "Sport Sedan"],
