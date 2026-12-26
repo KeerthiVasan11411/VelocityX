@@ -758,7 +758,6 @@ export function createDrivingSystem({
         recoveryPose = {
             position: new THREE.Vector3(p.x, p.y + 0.15, p.z),
             rotation: attitude,
-            token,
         };
     }
     function recoverTrack() {
@@ -1820,7 +1819,7 @@ export function createDrivingSystem({
             if (audioImpact && now - audioImpact.time < 120 && strength <= audioImpact.strength) return;
             audioImpact = { serial: ++audioSerial, strength, time: now };
         });
-        dynamics.afterStep(locked);
+        dynamics.afterStep(false);
         mobilityStep(force, input.handbrake);
         rememberRecovery();
         captureCurrentPhysicsState();
