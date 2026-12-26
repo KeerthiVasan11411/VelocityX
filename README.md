@@ -48,4 +48,4 @@ npm test
 npm run lint
 ```
 
-There is no game server, account system, room system, or network dependency. The game runs locally in the browser after its static assets load.
+Gameplay, vehicle simulation, and race timing run locally in the browser. Static hosting is sufficient.
