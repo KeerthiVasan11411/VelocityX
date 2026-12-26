@@ -22,6 +22,9 @@ export function installGarage() {
                     <option value="pacific-rush">PACIFIC RUSH</option>
                 </select>
             </label>
+            <label>MODE
+                <select id="vx-mode-select"><option value="free">FREE DRIVE</option><option value="race">GRAND CIRCUIT</option></select>
+            </label>
             <label>ENVIRONMENT
                 <select id="vx-weather-select">
                     <option value="day">DAY</option>
@@ -47,7 +50,7 @@ export function installGarage() {
     let weather = localStorage.getItem("vx-weather") || "day";
 
     $("vx-map-select").value = selectedMap();
-    $("vx-weather-select").value = MAPS[weather] ? weather : "day";
+    $("vx-weather-select").value = ["day", "evening", "night", "snow"].includes(weather) ? weather : "day";
     weather = $("vx-weather-select").value;
 
     const showroom = installShowroom($("vx-showroom"), (car) => {
@@ -89,7 +92,7 @@ export function installGarage() {
             if (ok) setVisible(false);
         };
         window.dispatchEvent(new CustomEvent("vx:free-drive", {
-            detail: { car: selectedCar, weather, done },
+            detail: { car: selectedCar, weather, mode: $("vx-mode-select").value, done },
         }));
     }
 
@@ -122,7 +125,7 @@ export function installGarage() {
         $("vx-free").textContent = "START FREE DRIVE";
         $("vx-garage-status").textContent = "WORLD LOAD FAILED";
     });
-    window.addEventListener("vx:return-lobby", () => {
+    window.addEventListener("vx:return-garage", () => {
         setVisible(true);
     });
     window.addEventListener("vx:garage-open", () => setVisible(true));
