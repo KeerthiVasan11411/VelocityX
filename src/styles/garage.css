@@ -29,6 +29,9 @@
 }
 #vx-garage .vx-brand span { color: #ff5275; }
 #vx-garage-status { margin-left: auto; color: #cbd5e1; font-size: 10px; letter-spacing: .16em; }
+#vx-fullscreen { position: relative; flex: 0 0 auto; width: 42px; height: 38px; min-width: 42px; padding: 0; display: flex; align-items: center; justify-content: center; color: white; background: #202630; border: 1px solid #ffffff26; border-radius: 4px; cursor: pointer; }
+.vx-fullscreen-icon { position: relative; display: block; width: 17px; height: 17px; background: linear-gradient(white,white) left top/6px 2px no-repeat,linear-gradient(white,white) left top/2px 6px no-repeat,linear-gradient(white,white) right top/6px 2px no-repeat,linear-gradient(white,white) right top/2px 6px no-repeat,linear-gradient(white,white) left bottom/6px 2px no-repeat,linear-gradient(white,white) left bottom/2px 6px no-repeat,linear-gradient(white,white) right bottom/6px 2px no-repeat,linear-gradient(white,white) right bottom/2px 6px no-repeat; }
+#vx-fullscreen.is-fullscreen .vx-fullscreen-icon { transform: scale(.85); }
 #vx-showroom { position: absolute; inset: 0; display: block; padding: 0; pointer-events: none; }
 #vx-showroom [data-view] { position: absolute; inset: 9% 0 0; width: 100%; height: 91%; pointer-events: auto; }
 #vx-showroom .vx-night-title { position: absolute; left: 4%; top: 12%; color: #fff3f7; }
