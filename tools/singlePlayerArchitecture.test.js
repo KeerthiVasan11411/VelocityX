@@ -22,6 +22,8 @@ const driving = read("src/physics/driving.js");
 const hud = read("src/ui/motorsportHUD.js");
 const index = read("index.html");
 const pacificMap = read("src/maps/pacificRush/pacificRush.js");
+const mobile = read("src/styles/mobile.css");
+const spatialCulling = read("src/maps/spatialMeshCulling.js");
 
 assert.match(main, /installGarage/);
 assert.match(garage, /vx:free-drive/);
@@ -32,8 +34,10 @@ assert.match(world, /vx:world-ready/);
 assert.match(driving, /PHYSICS_DT/);
 assert.match(hud, /RETURN TO GARAGE/);
 assert.doesNotMatch(pacificMap, /vx-multiplayer|installMapPicker/);
+assert.match(spatialCulling, /pacificRush\/roadPathUV\.js/);
+assert.equal(existsSync(new URL("../src/maps/pacificRush/roadPathUV.js", import.meta.url)), true);
 
-for (const [name, source] of Object.entries({ main, garage, world, driving, hud, index, pacificMap })) {
+for (const [name, source] of Object.entries({ main, garage, world, driving, hud, index, pacificMap, mobile })) {
     assert.doesNotMatch(source, /multiplayer|socket\.io|vx-multiplayer|vx-gameplay-transition|raceManager|raceRoute|race\.online|networkPrediction|PeerContacts|vx-old-race|vx-race-/i, name + " must remain single-player free-drive-only");
 }
 console.log("Single-player free-drive architecture checks passed.");
