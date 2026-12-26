@@ -737,6 +737,7 @@ export async function installMotorsportHUD({
         if (a === "resume") close();
         else if (a === "confirm-exit") {
             close();
+            driving.stop();
             window.dispatchEvent(new Event("vx:return-garage"));
         } else if (["camera", "recover", "reset", "engine-toggle", "lights"].includes(a)) {
             if (opened) close();
