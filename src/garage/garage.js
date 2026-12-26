@@ -1,3 +1,4 @@
+import "../styles/garage.css";
 import { installShowroom } from "./showroom.js";
 
 const MAPS = Object.freeze({
