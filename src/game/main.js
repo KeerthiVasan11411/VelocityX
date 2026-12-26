@@ -60,9 +60,7 @@ function scheduleSelectedMapTransferPreload() {
     setTimeout(start, 700);
 }
 
-if (true) {
-    scheduleSelectedMapTransferPreload();
-}
+scheduleSelectedMapTransferPreload();
 
 //
 // Prepare the selected map's GLTF during Garage idle.
