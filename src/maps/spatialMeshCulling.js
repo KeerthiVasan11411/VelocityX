@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PACIFIC_ROUTE_UV } from "./pacificRush/raceRoute.js";
+import { PACIFIC_ROUTE_UV } from "./pacificRush/roadPathUV.js";
 
 const CELL = 240;
 const MIN_FACES = 2500;
