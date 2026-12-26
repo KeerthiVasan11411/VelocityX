@@ -120,11 +120,7 @@
                     font-size: clamp(14px, 3vw, 23px);
                     margin-right: 0;
                 }
-                #vx-garage[data-screen] #vx-connection {
-                    margin-left: auto;
-                    font-size: 9px;
-                }
-                #vx-garage[data-screen] #vx-showroom {
+                    #vx-garage[data-screen] #vx-showroom {
                     padding: 0 !important;
                     overflow: hidden !important;
                     min-height: 0 !important;
@@ -181,29 +177,6 @@
                     min-width: 0;
                     padding: 6px 9px;
                     font-size: 11px !important;
-                }
-                #vx-garage[data-screen="multi"] #vx-free,
-                #vx-garage[data-screen="multi"]
-                    #vx-showroom
-                    :is([data-prev], [data-next], [data-name], [data-info], .vx-night-title) {
-                    display: none;
-                }
-                #vx-garage[data-screen="multi"] #vx-garage-console {
-                    position: absolute;
-                    grid-area: auto;
-                    left: max(8px, env(safe-area-inset-left));
-                    right: auto;
-                    top: 52px;
-                    bottom: auto;
-                    width: min(300px, 45vw);
-                    max-height: calc(100% - 64px - env(safe-area-inset-bottom));
-                    margin: 0 !important;
-                    padding: 9px !important;
-                    overflow: auto;
-                }
-                #vx-entry,
-                #vx-room {
-                    gap: 4px !important;
                 }
                 #vx-garage-console h2 {
                     font-size: 16px !important;
@@ -621,42 +594,6 @@
             }
         </style>
 
-        <script id="vx-real-match-loader-bootstrap">
-            (() => {
-                const raw = sessionStorage.getItem("vx-gameplay-transition-v4");
-
-                if (!raw) return;
-
-                try {
-                    const transition = JSON.parse(raw);
-
-                    if (!transition || !["chamonix", "pacific-rush"].includes(transition.map)) {
-                        throw new Error("Invalid gameplay transition");
-                    }
-
-                    window.vxGameplayTransitionV4 = transition;
-
-                    document.documentElement.classList.add("vx-internal-game-load");
-
-                    /*
-                     * Bypass VASS for this internal world load.
-                     */
-                    window.vxSkipVassForMapSwitch = true;
-                    window.vxEntranceReady = true;
-
-                    const kill = document.createElement("style");
-
-                    kill.id = "vx-internal-vass-kill";
-
-                    kill.textContent = "#vass-startup{display:none!important}";
-
-                    document.head.appendChild(kill);
-                } catch {
-                    sessionStorage.removeItem("vx-gameplay-transition-v4");
-                }
-            })();
-        </script>
-
         <style id="vx-match-loading-font-fix-v1">
             /*
  * Keep the approved VelocityX match-loading typography
@@ -721,20 +658,7 @@
                 font-size: clamp(11px, 0.85vw, 14px) !important;
             }
         </style>
-    <style id="vx-online-loading-feedback">
-    #vass-startup #vass-status {
-        display: block !important;
-        color: #ffffff !important;
-        font-size: 13px !important;
-        letter-spacing: 1.5px;
-        text-align: center;
-        margin-bottom: 12px;
-    }
 
-    #vass-startup .vass-track {
-        display: block !important;
-    }
-</style>
 </head>
     <body>
         <section id="vx-loading" hidden>
@@ -1911,7 +1835,6 @@
                     const loading = document.getElementById("vx-loading");
                     loading.hidden = false;
                     loading.querySelector("[data-loading-text]").textContent = "Unable to load VelocityX. Reload to retry.";
-                    sessionStorage.removeItem("vx-gameplay-transition-v4");
                     const cancel = loading.querySelector("[data-cancel-loading]");
                     cancel.hidden = false;
                     cancel.textContent = "RETRY";
