@@ -2,7 +2,6 @@ import * as THREE from "three";
 
 export function createUltraGraphics(renderer) {
     let target = null;
-    let lastSceneCalls = 0;
 
 
     const protectionBox = new THREE.Box3();
@@ -557,7 +556,6 @@ export function createUltraGraphics(renderer) {
             material.uniforms.uMotionBlur.value <= 0.005
         ) {
             renderer.render(scene, camera);
-            lastSceneCalls = renderer.info.render.calls;
             return;
         }
 
@@ -669,7 +667,6 @@ export function createUltraGraphics(renderer) {
 
             renderer.render(scene, camera);
 
-            lastSceneCalls = environmentCalls + renderer.info.render.calls;
 
             completed = true;
         } catch (error) {
@@ -697,7 +694,6 @@ export function createUltraGraphics(renderer) {
         if (!completed) {
             renderer.render(scene, camera);
 
-            lastSceneCalls = renderer.info.render.calls;
         }
     }
 
@@ -731,7 +727,6 @@ export function createUltraGraphics(renderer) {
         renderer.setRenderTarget(null);
         renderer.render(scene, camera);
 
-        lastSceneCalls = renderer.info.render.calls;
 
         if (framebufferCopyFailed) {
             return;
@@ -837,8 +832,5 @@ export function createUltraGraphics(renderer) {
         handleResolutionChange,
         warmMotionBlurResources,
         warmCockpitResources,
-        get sceneCalls() {
-            return lastSceneCalls;
-        },
     };
 }
