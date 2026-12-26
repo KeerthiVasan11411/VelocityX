@@ -6,9 +6,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "lint": "eslint src tools",
-    "test:race-endurance": "node tools/raceEndurance.js",
-    "test:browser-race": "node tools/browserRace.test.js"
+    "lint": "eslint src tools"
   },
   "license": "ISC",
   "type": "module",
