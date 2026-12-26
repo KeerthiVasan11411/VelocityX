@@ -386,7 +386,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         getPerformanceText: () => frameTiming.text,
         getPerformanceReport: () => frameTiming.report,
     });
-    const audioRight = new T.Vector3();
 
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
         detail: { text: "Building track collision data..." },
@@ -423,7 +422,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
                 driving.update(dt, motorsportHUD.paused);
             }
         } else controls.update();
-        audioRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
         const localAudioState = driving.audioState;
         audio.update(dt, localAudioState, motorsportHUD.paused);
         motorsportHUD.update(dt);
