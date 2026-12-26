@@ -564,7 +564,6 @@ export function createUltraGraphics(renderer) {
         const previousRootVisibility = root.visible;
 
         let completed = false;
-        let environmentCalls;
 
         cockpitVisibility.length = 0;
 
@@ -596,7 +595,6 @@ export function createUltraGraphics(renderer) {
 
             renderer.render(scene, camera);
 
-            environmentCalls = renderer.info.render.calls;
 
             // -----------------------------------------
             // PASS 2: Capture original display pixels
