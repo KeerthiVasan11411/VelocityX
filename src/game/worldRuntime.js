@@ -322,9 +322,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         controls.update();
     }
     if (!PACIFIC_RUSH) installRoadSafety(scene);
-    const { createRace } = await import("../racing/raceManager.js");
-    const race = createRace(scene, track);
-
     const { createDrivingSystem } = await drivingModulePromise;
 
     // Rapier preload is intentionally not awaited here.
@@ -338,7 +335,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         ultraGraphics,
         track,
         controls,
-        race,
         onStart: () => {},
     });
 
@@ -350,7 +346,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
 
             driving.selectCar(car);
 
-            race.setFreeMode();
             environment.setMode(weather ?? "day");
 
             await driving.start();
@@ -367,7 +362,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     const audio = createAudioEngine();
     const motorsportHUD = await installMotorsportHUD({
         driving,
-        race,
         track,
         renderer,
         audio,
