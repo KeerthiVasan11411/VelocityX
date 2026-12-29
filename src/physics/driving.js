@@ -3,23 +3,13 @@ import { PHYSICS_DT } from "./vehicleDynamics.js";
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
+import { waitForIdle } from "../utils/waitForIdle.js";
 
 import { VEHICLES, loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
 
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 
 import { createPhysicsWorld } from "./vehiclePhysics.js";
-
-function waitForIdle(timeout, fallbackDelay) {
-    return new Promise((resolve) => {
-        if ("requestIdleCallback" in window) {
-            window.requestIdleCallback(resolve, { timeout });
-            return;
-        }
-
-        setTimeout(resolve, fallbackDelay);
-    });
-}
 
 export function createDrivingSystem({
     scene,
