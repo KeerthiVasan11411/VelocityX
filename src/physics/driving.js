@@ -4,6 +4,7 @@ import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
 import { waitForIdle } from "../utils/waitForIdle.js";
+import { CHASE_CONFIG } from "../camera/chaseConfig.js";
 
 import { VEHICLES, loadVehicle, disposeVehicle } from "../vehicles/vehicleLoader.js";
 
@@ -126,27 +127,6 @@ export function createDrivingSystem({
 
     // Road-relative adaptive chase camera.
 
-    const CHASE_CONFIG = {
-        roofOffset: 0.80,
-
-        rearDistance: 4.4,
-
-        targetHeight: 0.85,
-
-        lookAhead: 5.0,
-
-        pitchResponse: 3.0,
-
-        maximumPitch: THREE.MathUtils.degToRad(30),
-
-        slopeInfluence: 0.85,
-
-        minimumRoadClearance: 1.5,
-
-        obstacleMargin: 0.35,
-
-        obstacleRecovery: 3.0,
-    };
     const chase = {
         ready: false,
 
