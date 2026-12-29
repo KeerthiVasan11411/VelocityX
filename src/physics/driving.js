@@ -1554,7 +1554,6 @@ export function createDrivingSystem({
 
             touch.hidden = !matchMedia("(any-pointer: coarse)").matches;
 
-            onStart?.();
 
             reset();
         } catch (error) {
