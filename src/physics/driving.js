@@ -20,7 +20,6 @@ export function createDrivingSystem({
     ultraGraphics,
     track,
     controls,
-    onStart,
 }) {
     let physics = null;
     let physicsPromise = null;
@@ -1555,7 +1554,7 @@ export function createDrivingSystem({
 
             touch.hidden = !matchMedia("(any-pointer: coarse)").matches;
 
-            onStart();
+            onStart?.();
 
             reset();
         } catch (error) {
