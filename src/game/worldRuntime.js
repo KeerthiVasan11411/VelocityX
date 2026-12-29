@@ -186,7 +186,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
     const root = mapGLTF.scene;
 
-root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
     scene.add(root);
     scene.updateMatrixWorld(true);
 
