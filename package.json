@@ -7,8 +7,7 @@
     "start": "vite preview --host 0.0.0.0 --port $PORT",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "eslint src",
-    "itchio:build": "vite build --base=./",
-    "itchio:check": "node tools/check-itchio-build.mjs"
+    "itchio:build": "vite build --base=./"
   },
   "license": "ISC",
   "type": "module",
