@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+    copyFileSync,
     existsSync,
     mkdtempSync,
     renameSync,
@@ -71,12 +72,12 @@ try {
         if (!item.smaller) continue;
 
         const backup = join(tempRoot, `original-${i}-${basename(item.source)}`);
-        renameSync(item.source, backup);
+        copyFileSync(item.source, backup);
         try {
-            renameSync(item.output, item.source);
+            copyFileSync(item.output, item.source);
             rmSync(backup, { force: true });
         } catch (error) {
-            renameSync(backup, item.source);
+            copyFileSync(backup, item.source);
             throw error;
         }
     }
