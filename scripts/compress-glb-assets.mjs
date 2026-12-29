@@ -3,7 +3,6 @@ import {
     copyFileSync,
     existsSync,
     mkdtempSync,
-    renameSync,
     rmSync,
     statSync,
 } from "node:fs";
