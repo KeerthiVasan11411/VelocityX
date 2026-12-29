@@ -1,3 +1,5 @@
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
 const REQUEST_TIMEOUT = 90000;
 
 const activeDownloads = new Map();
@@ -89,6 +91,9 @@ async function downloadAsset(url) {
 }
 
 export async function loadSmartGLB(loader, url) {
+    // Enable lossless Meshopt-compressed GLBs for both direct and buffered loads.
+    loader.setMeshoptDecoder(MeshoptDecoder);
+
     if (
         import.meta.env.DEV ||
         ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
