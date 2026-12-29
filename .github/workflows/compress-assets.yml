@@ -1,0 +1,50 @@
+name: Compress 3D assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/compress-assets.yml"
+      - "scripts/compress-glb-assets.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: velocityx-asset-compression
+  cancel-in-progress: false
+
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Compress and validate map and vehicle GLBs
+        run: npm run assets:compress
+
+      - name: Commit optimized assets when smaller
+        run: |
+          if git diff --quiet -- public/assets/maps public/assets/vehicles; then
+            echo "No validated size reductions; original assets retained."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/maps public/assets/vehicles
+          git commit -m "Compress map and vehicle GLB assets"
+          git push origin main
