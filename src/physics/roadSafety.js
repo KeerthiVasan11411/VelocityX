@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 export function installRoadSafety(scene) {
     const pairs = [
         [
