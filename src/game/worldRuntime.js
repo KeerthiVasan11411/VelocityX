@@ -15,8 +15,6 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { PACIFIC_RUSH } from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
 
-
-
 {
     const scene = new T.Scene();
     scene.background = new T.Color(0x91b9d6);
@@ -144,7 +142,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
     const rapierPreloadPromise = import("../physics/vehiclePhysics.js")
         .then(({ preloadRapier }) => preloadRapier())
         .catch((error) => {
-            
+
             return null;
         });
 
@@ -158,7 +156,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
     let mapGLTF;
 
     if (preparedMapTask) {
-        
 
         try {
             mapGLTF = await preparedMapTask;
@@ -168,15 +165,12 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
         } catch (error) {
             preparedMapCache.delete(mapAssetUrl);
 
-            
-
             mapGLTF = await loadSmartGLB(
                 new GLTFLoader(),
                 mapAssetUrl
             );
         }
     } else {
-        
 
         mapGLTF = await loadSmartGLB(
             new GLTFLoader(),
@@ -240,16 +234,13 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
     });
 
-
     if (PACIFIC_RUSH) {
         const convertedMaterials = new Map();
-
 
         function makeRoadLightResponsive(material) {
             if (!material) {
                 return material;
             }
-
 
             if (!material.isMeshBasicMaterial) {
                 return material;
@@ -288,7 +279,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
             convertedMaterials.set(material, replacement);
 
-
             return replacement;
         }
 
@@ -304,7 +294,6 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
             }
         }
 
-        
     }
 
     if (PACIFIC_RUSH) optimizeStaticMap(root, scene, track);
@@ -347,11 +336,10 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
             await driving.start();
 
-
             done(driving.active);
 
         } catch (err) {
-            
+
             done(false);
         }
     });
