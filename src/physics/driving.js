@@ -69,7 +69,7 @@ export function createDrivingSystem({
             );
         } catch (error) {
             // Optimization only. Gameplay must remain unaffected.
-            
+
         }
     }
     // Compile the exact first-use headlight state during idle time,
@@ -97,7 +97,7 @@ export function createDrivingSystem({
             await activeEffects.warmHeadlights?.(renderer, scene, camera);
         } catch (error) {
             // Optimization only. Gameplay must remain unaffected.
-            
+
         }
     }
     let respawnGeneration = 0;
@@ -116,7 +116,6 @@ export function createDrivingSystem({
 
     let cameraMode = "chase";
     let inspectionMode = false;
-
 
     let inspectionAnimation = null;
 
@@ -167,9 +166,7 @@ export function createDrivingSystem({
 
         const frameTime = THREE.MathUtils.clamp(dt, 0, 0.1);
 
-        // ====================================================
         // VEHICLE HEADING
-        // ====================================================
 
         chaseRawForward.set(0, 0, 1).applyQuaternion(rotation);
 
@@ -180,9 +177,7 @@ export function createDrivingSystem({
         const heading =
             horizontal > 0.1 ? Math.atan2(chaseRawForward.x, chaseRawForward.z) : chase.heading;
 
-        // ====================================================
         // ROAD INCLINATION
-        // ====================================================
 
         let desiredPitch;
 
@@ -256,9 +251,7 @@ export function createDrivingSystem({
             CHASE_CONFIG.maximumPitch
         );
 
-        // ====================================================
         // SMOOTH CAMERA TRACKING
-        // ====================================================
 
         const reset = snap || !chase.ready || Math.abs(p.y - chase.y) > 8;
 
@@ -310,9 +303,7 @@ export function createDrivingSystem({
                 (1 - Math.exp(-CHASE_CONFIG.pitchResponse * frameTime));
         }
 
-        // ====================================================
         // ROAD-RELATIVE ADAPTIVE CAMERA
-        // ====================================================
 
         chaseForward.set(Math.sin(chase.heading), 0, Math.cos(chase.heading));
 
@@ -344,9 +335,7 @@ export function createDrivingSystem({
 
         chasePosition.addScaledVector(chaseForward, -rearOffset);
 
-        // ====================================================
         // REAR ROAD CLEARANCE
-        // ====================================================
 
         const rearRoadHeight = roadHeight(chasePosition.x, chasePosition.z, chasePosition.y);
 
@@ -367,9 +356,7 @@ export function createDrivingSystem({
         chaseTarget.set(p.x, stableHeight + targetVertical, p.z);
 
         chaseTarget.addScaledVector(chaseForward, targetForward);
-        // ====================================================
         // ENVIRONMENT CAMERA COLLISION
-        // ====================================================
 
         if (physics && body) {
             chaseAnchor.set(
@@ -443,9 +430,6 @@ export function createDrivingSystem({
                 );
             }
         }
-
-        // ====================================================
-        // ====================================================
 
         // Use a stable reference point on the vehicle.
 
@@ -923,7 +907,6 @@ export function createDrivingSystem({
         }
 
         if (!stationary()) {
-            
 
             return;
         }
@@ -1070,7 +1053,6 @@ export function createDrivingSystem({
             touch-action: none;
             user-select: none;
         }
-
 
     `;
 
@@ -1542,7 +1524,6 @@ export function createDrivingSystem({
 
             const { RAPIER } = physics;
 
-
             removeCurrentVehicle();
 
             vehicle = next;
@@ -1579,8 +1560,6 @@ export function createDrivingSystem({
             reset();
         } catch (error) {
             if (next) disposeVehicle(next);
-
-            
 
             if (generation !== startGeneration) return;
             stop();
