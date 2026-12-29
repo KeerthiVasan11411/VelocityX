@@ -334,7 +334,6 @@ root.scale.setScalar(PACIFIC_RUSH ? 1 : 0.01);
         ultraGraphics,
         track,
         controls,
-        onStart: () => {},
     });
 
     overview();
