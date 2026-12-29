@@ -17,6 +17,12 @@ function selectedMapAsset() {
 window.__vxPreparedMapGLBs ??= new Map();
 let worldRuntimePromise = null;
 let requestedMap = null;
+const worldRuntimeLoaders = [
+    () => import("./worldRuntime.js"),
+    () => import("./worldRuntime.js?retry=1"),
+    () => import("./worldRuntime.js?retry=2"),
+    () => import("./worldRuntime.js?retry=3"),
+];
 let worldRuntimeAttempt = 0;
 
 function preloadSelectedMapTransfer() {
@@ -85,7 +91,8 @@ function loadWorldRuntime(map) {
         return worldRuntimePromise;
     }
     requestedMap = map;
-    const attempt = import(`./worldRuntime.js?map=${map}&attempt=${++worldRuntimeAttempt}`).catch((error) => {
+    const loadRuntime = worldRuntimeLoaders[Math.min(worldRuntimeAttempt++, worldRuntimeLoaders.length - 1)];
+    const attempt = loadRuntime().catch((error) => {
         console.error("VelocityX world preparation failed", error);
 
         // Do not leave a rejected promise cached: the Garage can retry after
