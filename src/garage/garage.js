@@ -77,6 +77,254 @@ export function installGarage() {
         '#vx-garage #vx-message{position:absolute;z-index:60;right:4%;bottom:12%;color:#ffb7b7;font:12px Orbitron Variable,sans-serif;text-shadow:0 2px 8px #000}',
         '@media(max-width:760px),(max-height:480px){#vx-garage[data-screen] header{min-height:58px;padding:8px;gap:5px;flex-wrap:wrap}#vx-garage .vx-brand{font-size:14px}#vx-garage header button{min-height:32px;padding:5px 7px;font-size:9px}#vx-garage #vx-free{right:10px;bottom:10px;min-width:120px;min-height:42px;font-size:12px!important}#vx-garage #vx-current-map{left:10px;bottom:10px;font-size:10px}}'
     ].join("\n");
+
+    // Garage UI refinement: typography, alignment and controls only.
+    // The showroom scene, vehicle model and environment remain untouched.
+    style.textContent += `
+        #vx-garage[data-screen] {
+            border-top: 0;
+            background: transparent;
+        }
+        #vx-garage[data-screen] header {
+            min-height: 72px;
+            padding: 0 34px;
+            gap: 10px;
+            background: linear-gradient(180deg, rgba(8,12,18,.88), rgba(8,12,18,.48) 72%, transparent);
+            border-bottom: 1px solid rgba(255,255,255,.09);
+        }
+        #vx-garage[data-screen] .vx-brand {
+            color: #f7f9fc;
+            font: 800 22px/1 Orbitron Variable, sans-serif;
+            letter-spacing: -.045em;
+            text-shadow: 0 2px 14px rgba(0,0,0,.35);
+        }
+        #vx-garage[data-screen] .vx-brand span { color: #ff3048; }
+        #vx-garage[data-screen] header > button,
+        #vx-garage[data-screen] #vx-map-button,
+        #vx-garage[data-screen] #vx-graphics-button {
+            min-width: 46px;
+            min-height: 40px;
+            padding: 0 15px;
+            border: 1px solid rgba(255,255,255,.17);
+            border-radius: 7px;
+            background: rgba(15,22,31,.78) !important;
+            color: #f7f9fc;
+            font: 700 10px/1 Orbitron Variable, sans-serif;
+            letter-spacing: .045em;
+            box-shadow: 0 5px 18px rgba(0,0,0,.18);
+            transition: background .18s ease, border-color .18s ease, transform .18s ease;
+        }
+        #vx-garage[data-screen] header > button:hover,
+        #vx-garage[data-screen] #vx-map-button:hover,
+        #vx-garage[data-screen] #vx-graphics-button:hover {
+            border-color: rgba(255,48,72,.72);
+            background: rgba(35,25,31,.94) !important;
+            transform: translateY(-1px);
+        }
+        #vx-garage[data-screen] header button:focus-visible,
+        #vx-garage[data-screen] #vx-showroom button:focus-visible {
+            outline: 2px solid #ff5368;
+            outline-offset: 3px;
+        }
+        #vx-garage[data-screen] #vx-weather { min-width: 132px; }
+        #vx-garage[data-screen] #vx-fullscreen,
+        #vx-garage[data-screen] #vx-graphics-button {
+            width: 44px;
+            min-width: 44px;
+            padding: 0;
+        }
+        #vx-garage[data-screen] #vx-showroom .vx-night-title {
+            left: clamp(28px, 4.1vw, 68px);
+            top: clamp(112px, 16.5vh, 176px);
+            z-index: 12;
+        }
+        #vx-garage[data-screen] #vx-showroom .vx-night-title h1 {
+            margin: 0;
+            color: #f8fafc;
+            font: 800 clamp(30px, 3.15vw, 50px)/1.02 Orbitron Variable, sans-serif;
+            letter-spacing: -.055em;
+            text-shadow: 0 4px 22px rgba(0,0,0,.48);
+        }
+        #vx-garage[data-screen] #vx-showroom .vx-night-title em {
+            color: #ff3048;
+        }
+        #vx-garage[data-screen] #vx-showroom [data-info] {
+            left: clamp(28px, 4.1vw, 68px);
+            top: clamp(190px, 27vh, 270px);
+            width: min(270px, 22vw);
+            padding: 13px 17px;
+            box-sizing: border-box;
+            border: 1px solid rgba(255,255,255,.14);
+            border-left: 3px solid #ff3048;
+            border-radius: 8px;
+            background: linear-gradient(110deg, rgba(10,16,23,.82), rgba(10,16,23,.48));
+            box-shadow: 0 12px 30px rgba(0,0,0,.18);
+            backdrop-filter: blur(9px);
+        }
+        #vx-garage[data-screen] #vx-showroom [data-stat] {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,.12);
+        }
+        #vx-garage[data-screen] #vx-showroom [data-stat]:last-child { border-bottom: 0; }
+        #vx-garage[data-screen] #vx-showroom [data-stat] span {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            color: rgba(236,242,248,.65);
+            font: 700 9px/1.2 Orbitron Variable, sans-serif;
+            letter-spacing: .08em;
+        }
+        #vx-garage[data-screen] #vx-showroom [data-stat] strong {
+            color: #fff;
+            font: 700 14px/1.1 Orbitron Variable, sans-serif;
+            letter-spacing: -.02em;
+            white-space: nowrap;
+        }
+        #vx-garage[data-screen] #vx-showroom [data-name] {
+            left: 58%;
+            bottom: 8.2%;
+            max-width: 36%;
+            color: #f7f9fc;
+            font: 800 clamp(19px, 2.1vw, 32px)/1.08 Orbitron Variable, sans-serif;
+            letter-spacing: -.035em;
+            text-shadow: 0 4px 20px rgba(0,0,0,.7);
+        }
+        #vx-garage[data-screen] #vx-showroom [data-name]::after {
+            width: 52px;
+            height: 3px;
+            margin-top: 9px;
+            background: #ff3048;
+        }
+        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) {
+            top: 53%;
+            width: 50px;
+            height: 50px;
+            border: 1px solid rgba(255,255,255,.24);
+            border-radius: 50%;
+            background: rgba(12,18,26,.66);
+            box-shadow: 0 8px 24px rgba(0,0,0,.22);
+            backdrop-filter: blur(8px);
+            transition: transform .18s ease, background .18s ease, border-color .18s ease;
+        }
+        #vx-garage[data-screen] #vx-showroom [data-prev] { left: 23%; }
+        #vx-garage[data-screen] #vx-showroom [data-next] { left: 84%; }
+        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next])::before,
+        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next])::after {
+            display: none;
+        }
+        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) span {
+            width: 18px;
+            height: 18px;
+            background: none;
+            clip-path: none;
+            border-top: 2px solid #fff;
+            border-right: 2px solid #fff;
+            transform: rotate(45deg);
+        }
+        #vx-garage[data-screen] #vx-showroom [data-prev] span { transform: rotate(-135deg); }
+        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]):hover {
+            border-color: #ff3048;
+            background: rgba(255,48,72,.88);
+            transform: translate(-50%, -50%) scale(1.06);
+        }
+        #vx-garage[data-screen] #vx-current-map {
+            left: clamp(28px, 4.1vw, 68px);
+            bottom: clamp(24px, 4vh, 42px);
+            padding: 11px 15px 10px;
+            border: 1px solid rgba(255,255,255,.15);
+            border-radius: 7px;
+            background: rgba(10,16,23,.66);
+            color: #f8fafc;
+            font: 700 11px/1.2 Orbitron Variable, sans-serif;
+            letter-spacing: .12em;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 22px rgba(0,0,0,.16);
+        }
+        #vx-garage[data-screen] #vx-current-map::before {
+            margin-bottom: 5px;
+            color: #ff6576;
+            font-size: 8px;
+            letter-spacing: .2em;
+        }
+        #vx-garage[data-screen] #vx-free {
+            right: clamp(28px, 4.1vw, 68px);
+            bottom: clamp(24px, 4vh, 42px);
+            min-width: 190px;
+            min-height: 58px;
+            padding: 0 24px;
+            border: 1px solid rgba(255,255,255,.28);
+            border-radius: 7px;
+            background: linear-gradient(115deg, #ff3048, #c91631) !important;
+            color: #fff;
+            font: 800 16px/1 Orbitron Variable, sans-serif !important;
+            letter-spacing: .025em;
+            box-shadow: 0 10px 28px rgba(180,13,38,.32), inset 0 1px rgba(255,255,255,.2);
+            transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+        }
+        #vx-garage[data-screen] #vx-free:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+            box-shadow: 0 14px 34px rgba(180,13,38,.4), inset 0 1px rgba(255,255,255,.2);
+        }
+        #vx-garage[data-screen] #vx-free:disabled,
+        #vx-garage[data-screen] header button:disabled {
+            opacity: .55;
+            cursor: wait;
+        }
+        #vx-garage[data-screen] #vx-map-menu,
+        #vx-garage[data-screen] #vx-graphics-menu {
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 9px;
+            background: rgba(11,16,24,.96);
+            backdrop-filter: blur(14px);
+            box-shadow: 0 18px 42px rgba(0,0,0,.38);
+        }
+        #vx-garage[data-screen] #vx-map-menu button {
+            min-height: 40px;
+            justify-content: flex-start;
+            border-radius: 5px;
+        }
+        #vx-garage[data-screen] #vx-map-menu button.active {
+            border-color: rgba(255,48,72,.75);
+            background: rgba(255,48,72,.16) !important;
+        }
+        @media (max-width: 900px) {
+            #vx-garage[data-screen] header { padding: 0 18px; gap: 7px; }
+            #vx-garage[data-screen] #vx-showroom [data-info] { width: 230px; }
+            #vx-garage[data-screen] #vx-showroom [data-prev] { left: 18%; }
+            #vx-garage[data-screen] #vx-showroom [data-next] { left: 87%; }
+        }
+        @media (max-width: 650px) {
+            #vx-garage[data-screen] header { min-height: 58px; padding: 0 10px; gap: 5px; }
+            #vx-garage[data-screen] .vx-brand { font-size: 15px; }
+            #vx-garage[data-screen] #vx-weather { min-width: 0; max-width: 112px; font-size: 8px; }
+            #vx-garage[data-screen] #vx-showroom .vx-night-title { left: 18px; top: 76px; }
+            #vx-garage[data-screen] #vx-showroom .vx-night-title h1 { font-size: clamp(21px, 5vw, 32px); }
+            #vx-garage[data-screen] #vx-showroom [data-info] {
+                left: 18px; top: 126px; width: min(190px, 44vw); padding: 7px 10px;
+            }
+            #vx-garage[data-screen] #vx-showroom [data-stat] { padding: 6px 0; }
+            #vx-garage[data-screen] #vx-showroom [data-stat] span { font-size: 7px; }
+            #vx-garage[data-screen] #vx-showroom [data-stat] strong { font-size: 10px; }
+            #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) { width: 40px; height: 40px; }
+            #vx-garage[data-screen] #vx-showroom [data-prev] { left: 8%; }
+            #vx-garage[data-screen] #vx-showroom [data-next] { left: 92%; }
+            #vx-garage[data-screen] #vx-showroom [data-name] { left: 50%; bottom: 13%; max-width: 50%; font-size: 16px; }
+            #vx-garage[data-screen] #vx-current-map { left: 14px; bottom: 12px; padding: 8px 10px; font-size: 9px; }
+            #vx-garage[data-screen] #vx-free { right: 14px; bottom: 12px; min-width: 130px; min-height: 44px; padding: 0 13px; font-size: 11px !important; }
+            #vx-garage[data-screen] #vx-fullscreen { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #vx-garage[data-screen] header button,
+            #vx-garage[data-screen] #vx-free,
+            #vx-garage[data-screen] #vx-showroom [data-prev],
+            #vx-garage[data-screen] #vx-showroom [data-next] { transition: none; }
+        }
+    `;
     document.head.append(style);
 
     function readGraphicsSettings() {
