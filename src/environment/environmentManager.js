@@ -140,7 +140,6 @@ export function createEnvironmentManager({ scene, camera, ambient, sun }) {
 
         scene.fog = config.fog ? new THREE.Fog(...config.fog) : null;
 
-
         snowfall.visible = mode === "snow";
 
         if (snowfall.visible) {
