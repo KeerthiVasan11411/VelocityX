@@ -118,9 +118,9 @@ export function installGarage() {
         $("vx-weather").textContent = "WEATHER: " + WEATHER_NAMES[selectedWeather];
         for (const button of $("vx-map-menu").querySelectorAll("[data-map]")) {
             button.classList.toggle("active", button.dataset.map === selectedMap);
-            button.disabled = worldLoading || worldLoaded;
+            button.disabled = worldLoading;
         }
-        $("vx-map-button").disabled = worldLoading || worldLoaded;
+        $("vx-map-button").disabled = worldLoading;
         for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
             const active = button.dataset.weather === selectedWeather;
             button.classList.toggle("active", active);
