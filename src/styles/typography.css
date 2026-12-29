@@ -26,18 +26,8 @@ textarea {
     font-family: var(--vx-font);
 }
 
-button {
-    font-weight: 800;
-}
-
 h1 {
-    font-weight: 900;
     font-style: italic;
-}
-
-h2,
-h3 {
-    font-weight: 900;
 }
 
 /* VX Bold Typography */
@@ -62,8 +52,3 @@ h3 * {
     font-weight: 900 !important;
 }
 
-input,
-select,
-textarea {
-    font-weight: 800 !important;
-}
