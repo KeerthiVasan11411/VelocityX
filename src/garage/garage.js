@@ -140,7 +140,7 @@ export function installGarage() {
     $("vx-map-menu").onclick = (event) => {
         const option = event.target.closest("[data-map]");
         if (!option || !Object.hasOwn(MAPS, option.dataset.map)) return;
-        if (worldLoading || worldLoaded) return;
+        if (worldLoading) return;
         const nextMap = option.dataset.map;
         closeMapMenu();
         if (nextMap === selectedMap) return;
