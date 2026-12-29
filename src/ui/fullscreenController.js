@@ -23,7 +23,6 @@ export function installFullscreenController(fullscreenButton) {
             await document.documentElement.requestFullscreen();
             return true;
         } catch (error) {
-            
 
             return false;
         }
@@ -40,7 +39,7 @@ export function installFullscreenController(fullscreenButton) {
                 await enterFullscreen();
             }
         } catch (error) {
-            
+
         }
 
         updateFullscreenButton();
