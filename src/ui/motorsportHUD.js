@@ -623,6 +623,16 @@ export async function installMotorsportHUD({
         overlay.hidden = true;
         document.body.classList.remove("vx-menu-open");
     }
+
+    // The render loop stops as soon as the Garage is shown, so HUD.update()
+    // cannot be relied on to hide the driving controls after a session ends.
+    // Explicitly reset the HUD on the Garage transition instead.
+    window.addEventListener("vx:garage-open", () => {
+        shown = false;
+        close();
+        root.hidden = true;
+        document.body.classList.remove("vx-hud-active", "vx-hud-free", "vx-menu-open");
+    });
     function page(name = "main") {
         const buttons = (items) => items.map(([action,label]) => `<button data-action="${action}">${label}</button>`).join("");
         if(name==="main") content.innerHTML=`<h1>GAME PAUSED</h1><small>${mapName}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit","RETURN TO GARAGE"]]);
