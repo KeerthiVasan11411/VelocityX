@@ -25,6 +25,7 @@ export function installGarage() {
     if (!WEATHER.includes(selectedWeather)) selectedWeather = "day";
     let selectedCar = sessionStorage.getItem("vx-selected-car") || null;
     let worldLoaded = false;
+    let worldLoading = false;
     let startPending = false;
 
     const panel = document.createElement("section");
@@ -115,8 +116,11 @@ export function installGarage() {
         panel.querySelector(".vx-brand small").textContent = MAPS[selectedMap];
         $("vx-current-map").textContent = MAPS[selectedMap];
         $("vx-weather").textContent = "WEATHER: " + WEATHER_NAMES[selectedWeather];
-        for (const button of $("vx-map-menu").querySelectorAll("[data-map]"))
+        for (const button of $("vx-map-menu").querySelectorAll("[data-map]")) {
             button.classList.toggle("active", button.dataset.map === selectedMap);
+            button.disabled = worldLoading || worldLoaded;
+        }
+        $("vx-map-button").disabled = worldLoading || worldLoaded;
         for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
             const active = button.dataset.weather === selectedWeather;
             button.classList.toggle("active", active);
@@ -136,6 +140,7 @@ export function installGarage() {
     $("vx-map-menu").onclick = (event) => {
         const option = event.target.closest("[data-map]");
         if (!option || !Object.hasOwn(MAPS, option.dataset.map)) return;
+        if (worldLoading || worldLoaded) return;
         const nextMap = option.dataset.map;
         closeMapMenu();
         if (nextMap === selectedMap) return;
@@ -232,6 +237,9 @@ export function installGarage() {
         sessionStorage.setItem("vx-pending-free-drive", JSON.stringify({
             map: selectedMap, car: selectedCar, weather: selectedWeather
         }));
+        worldLoading = !worldLoaded;
+        closeMapMenu();
+        render();
         showLoading(selectedCar);
         if (readMap() !== selectedMap) {
             location.replace(mapUrl(selectedMap));
@@ -242,6 +250,7 @@ export function installGarage() {
     };
 
     window.addEventListener("vx:world-ready", (event) => {
+        worldLoading = false;
         worldLoaded = true;
         if (event.detail && event.detail.map) selectedMap = event.detail.map;
         render();
@@ -252,6 +261,7 @@ export function installGarage() {
             loadingText.textContent = event.detail && event.detail.text || "Preparing track...";
     });
     window.addEventListener("vx:world-load-error", (event) => {
+        worldLoading = false;
         sessionStorage.removeItem("vx-pending-free-drive");
         startPending = false;
         hideLoading();
