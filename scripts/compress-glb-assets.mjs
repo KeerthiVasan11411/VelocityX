@@ -32,7 +32,7 @@ const staged = [];
 function runGltfTransform(args) {
     const result = spawnSync(
         npx,
-        ["--yes", "@gltf-transform/cli", ...args],
+        ["--yes", "@gltf-transform/cli@4.5.1", ...args],
         {
             cwd: root,
             stdio: "inherit",
