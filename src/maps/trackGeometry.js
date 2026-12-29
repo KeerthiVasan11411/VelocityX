@@ -48,6 +48,11 @@ export async function prepareTrack(root, map) {
     function buildRacingTrack() {
         const ray = new T.Raycaster();
         const down = new T.Vector3(0, -1, 0);
+        const normalScratch = new T.Vector3();
+        const edgeScratch = new T.Vector3();
+        const tangentScratch = new T.Vector3();
+        const queryPoint = new T.Vector3();
+        const rayHeight = new T.Vector3(0, 2, 0);
         const samples = [];
         const roadTriangles = [];
         for (const m of roads) {
@@ -63,30 +68,43 @@ export async function prepareTrack(root, map) {
                 );
                 roadTriangles.push(tri);
                 const [a, b, c] = tri;
-                const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-                if (Math.abs(n.y) < (pacific ? 0.76 : 0.94)) continue;
-                const edges = [b.clone().sub(a), c.clone().sub(b), a.clone().sub(c)].sort(
-                    (a, b) => b.lengthSq() - a.lengthSq()
-                );
-                const tangent = edges[0].normalize();
-                tangent.y = 0;
-                tangent.normalize();
-                if (tangent.lengthSq() < 0.5) continue;
-                const point = a
-                    .clone()
+                normalScratch
+                    .subVectors(b, a)
+                    .cross(edgeScratch.subVectors(c, a))
+                    .normalize();
+                if (Math.abs(normalScratch.y) < (pacific ? 0.76 : 0.94)) continue;
+
+                // Select the longest edge without allocating and sorting three
+                // temporary vectors for every source triangle.
+                const ab = a.distanceToSquared(b);
+                const bc = b.distanceToSquared(c);
+                const ca = c.distanceToSquared(a);
+                if (ab >= bc && ab >= ca) tangentScratch.subVectors(b, a);
+                else if (bc >= ca) tangentScratch.subVectors(c, b);
+                else tangentScratch.subVectors(a, c);
+
+                tangentScratch.normalize();
+                tangentScratch.y = 0;
+                tangentScratch.normalize();
+                if (tangentScratch.lengthSq() < 0.5) continue;
+
+                const point = new T.Vector3()
+                    .copy(a)
                     .add(b)
                     .add(c)
                     .multiplyScalar(1 / 3);
+                const tangent = tangentScratch.clone();
                 const normal = new T.Vector3(-tangent.z, 0, tangent.x);
                 let safe = true;
                 if (!pacific)
                     for (const x of [-1.25, 0, 1.25])
                         for (const z of [-3, 0, 3]) {
-                            const q = point
-                                .clone()
+                            queryPoint
+                                .copy(point)
                                 .addScaledVector(normal, x)
-                                .addScaledVector(tangent, z);
-                            ray.set(q.clone().add(new T.Vector3(0, 2, 0)), down);
+                                .addScaledVector(tangent, z)
+                                .add(rayHeight);
+                            ray.set(queryPoint, down);
                             ray.far = 4;
                             const hit = ray.intersectObjects(roads, false)[0];
                             if (!hit || Math.abs(hit.point.y - point.y) > 0.6) safe = false;
