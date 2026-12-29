@@ -1,7 +1,6 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import { prepareTrack } from "../maps/trackGeometry.js";
 import { optimizeStaticMap } from "../maps/staticBatching.js";
-import "@fontsource-variable/orbitron";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 
