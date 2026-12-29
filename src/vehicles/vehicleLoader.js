@@ -17,6 +17,11 @@ const vehicleTemplateLoads = new Map();
 
 const WHEEL_NAMES = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"];
 
+// Cloned vehicles share immutable GLTF materials and textures.
+// Configure shared GPU resources once rather than on every vehicle spawn.
+const configuredMaterials = new WeakSet();
+const configuredTextures = new WeakSet();
+
 const MIRROR_OBJECT_BY_VEHICLE = {
     "electric-fastback": "Body_35",
     "retro-city-car": "Body_35",
@@ -209,7 +214,6 @@ export function instantiateVehicle(config, gltf) {
     let meshes = 0;
 
     const materials = new Set();
-    const optimizedTextures = new Set();
 
     model.traverse((object) => {
         if (!object.isMesh) return;
@@ -227,33 +231,30 @@ export function instantiateVehicle(config, gltf) {
         // COCKPIT_LIGHTING_V1
 
         list.forEach((material) => {
-            if (materials.has(material)) return;
+            if (!materials.has(material)) materials.add(material);
+            if (configuredMaterials.has(material)) return;
 
-            materials.add(material);
+            configuredMaterials.add(material);
 
             for (const texture of Object.values(material)) {
-                if (!texture?.isTexture) continue;
-                if (optimizedTextures.has(texture)) continue;
+                if (!texture?.isTexture || configuredTextures.has(texture)) continue;
 
-                texture.anisotropy = 16;
-                texture.needsUpdate = true;
+                configuredTextures.add(texture);
 
-                optimizedTextures.add(texture);
+                if (texture.anisotropy !== 16) {
+                    texture.anisotropy = 16;
+                    texture.needsUpdate = true;
+                }
             }
 
-            // Clear automotive window glass.
-
+            // Clear automotive window glass once for the shared material.
             if (material.name === "Glass") {
                 material.color.setHex(0xdceeff);
-
                 material.transparent = true;
                 material.opacity = 0.08;
-
                 material.metalness = 0;
                 material.roughness = 0.08;
-
                 material.depthWrite = false;
-
                 material.needsUpdate = true;
             }
         });
