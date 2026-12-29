@@ -84,11 +84,20 @@ function loadWorldRuntime(map) {
         return worldRuntimePromise;
     }
     requestedMap = map;
-    worldRuntimePromise = import("./worldRuntime.js").catch((error) => {
+    const attempt = import("./worldRuntime.js").catch((error) => {
         console.error("VelocityX world preparation failed", error);
+
+        // Do not leave a rejected promise cached: the Garage can retry after
+        // a transient chunk/network failure without requiring a page refresh.
+        if (worldRuntimePromise === attempt) {
+            worldRuntimePromise = null;
+            requestedMap = null;
+        }
+
         window.dispatchEvent(new CustomEvent("vx:world-load-error", { detail: { error } }));
     });
-    return worldRuntimePromise;
+    worldRuntimePromise = attempt;
+    return attempt;
 }
 window.addEventListener("vx:load-world", (event) => {
     void loadWorldRuntime(event.detail?.map || selectedMapAsset().map);
