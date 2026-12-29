@@ -337,6 +337,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
             await driving.start();
 
             done(driving.active);
+            if (driving.active && !document.hidden) renderer.setAnimationLoop(renderFrame);
 
         } catch (err) {
 
@@ -364,8 +365,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
     window.dispatchEvent(new CustomEvent("vx:world-ready", { detail: { map: activeMap } }));
 
     let last = null;
-    let idle = true;
-    renderer.setAnimationLoop((timestamp) => {
+    function renderFrame(timestamp) {
         const now = performance.now();
         const frameAt = Number.isFinite(timestamp) ? timestamp : now;
         const dt = last === null ? 1 / 60 : Math.min(Math.max(0, (frameAt - last) / 1000), 0.05);
@@ -402,14 +402,11 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
             smoothFrameDuration = 0;
         }
         if (document.hidden || !document.getElementById("vx-garage")?.hidden) {
-            if (!idle) framePacer.reset();
-            idle = true;
+            framePacer.reset();
             last = null;
-            audio.update(dt, null);
-            motorsportHUD.update(dt);
+            renderer.setAnimationLoop(null);
             return;
         }
-        idle = false;
 
         if (driving.active) {
             if (!motorsportHUD.paused) {
@@ -433,10 +430,13 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
                 fpsLimit,
             });
         }
-    });
+    }
     document.addEventListener("visibilitychange", () => {
         framePacer.reset();
         last = null;
+        if (!document.hidden && driving.active && document.getElementById("vx-garage")?.hidden) {
+            renderer.setAnimationLoop(renderFrame);
+        }
     });
     let resizeFrame = 0;
     function fitGame() {
