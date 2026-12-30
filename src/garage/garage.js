@@ -20,6 +20,217 @@ function mapUrl(map) {
 }
 
 export function installGarage() {
+    if (!document.getElementById("vx-garage-theme")) {
+        const s = document.createElement("style");
+        s.id = "vx-garage-theme";
+        s.textContent = `
+#vx-garage[data-screen] { border-top-color: #ff2b3d !important; }
+#vx-garage[data-screen] .vx-brand span { color: #ff2b3d !important; }
+.vx-night-title h1 { color: #f4f7fb !important; }
+.vx-night-title em { color: #ff5c6a !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat],
+#vx-garage[data-screen] #vx-showroom [data-stat] span,
+#vx-garage[data-screen] #vx-showroom [data-stat] strong { color: #e7eef6 !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] { border-bottom-color: rgba(170,196,220,.28) !important; }
+#vx-garage[data-screen] #vx-showroom [data-info] { left: 28px !important; top: 156px !important; bottom: auto !important; }
+#vx-current-map { color: #9fb0c3 !important; }
+#vx-current-map strong, #vx-current-map b { color: #f4f7fb !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  left: 50% !important; bottom: 4.2% !important;
+  transform: translateX(-50%) !important; color: #f4f7fb !important;
+}
+#vx-showroom [data-name]:after { background: #ff2b3d !important; }
+#vx-garage[data-screen] header > button,
+#vx-garage[data-screen] #vx-map-button,
+#vx-garage[data-screen] #vx-graphics-button { color: #f4f7fb !important; }
+#vx-garage[data-screen] header > button:hover,
+#vx-garage[data-screen] #vx-map-button:hover,
+#vx-garage[data-screen] #vx-graphics-button:hover { border-color: #ff2b3d !important; background: #7a1020 !important; }
+#vx-garage[data-screen] #vx-free {
+  right: 28px !important; bottom: 26px !important;
+  background: #9a1224 !important; color: #f4f7fb !important;
+  border: 1px solid #ff2b3d !important; border-radius: 4px !important;
+}
+#vx-garage[data-screen] #vx-showroom :is([data-prev],[data-next]) {
+  top: 46% !important; transform: translateY(-50%) !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: 17% !important; right: auto !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { left: auto !important; right: 18% !important; }
+#vx-showroom :is([data-prev],[data-next])::before { background: #ff2b3d !important; }
+#vx-showroom :is([data-prev],[data-next])::after { background: linear-gradient(120deg,#d4142c,#4a0812 73%) !important; }
+#vx-showroom :is([data-prev],[data-next]) span { background: linear-gradient(90deg,#f4f7fb 0 63%,#ff2b3d 63%) !important; }
+/* VX_HUD_ALIGN */
+.vx-night-title { left: 32px !important; top: 86px !important; }
+#vx-garage[data-screen] #vx-showroom [data-info] { left: 32px !important; top: 178px !important; width: 250px !important; }
+#vx-garage[data-screen] #vx-showroom [data-info] { left: 28px !important; top: 156px !important; bottom: auto !important; }
+#vx-current-map { left: 32px !important; bottom: 26px !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] { left: 50% !important; right: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
+#vx-garage[data-screen] header { display: flex !important; align-items: center !important; }
+#vx-garage[data-screen] #vx-map-button,
+#vx-garage[data-screen] #vx-weather { height: 40px !important; margin: 0 0 0 8px !important; align-self: center !important; }
+/* VX_NFS_HUD */
+#vx-garage[data-screen] { border-top-color: transparent !important; }
+.vx-night-title { display: none !important; }
+#vx-garage[data-screen] .vx-brand, #vx-garage[data-screen] .vx-brand span { color: #fff !important; font-style: italic !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] {
+  display: block !important; width: fit-content !important; margin: 8px 0 !important; padding: 7px 18px !important;
+  border: 0 !important; background: #ff1a2a !important; transform: skewX(-16deg) !important;
+  color: #fff !important; font: italic 800 15px/1 "Arial Narrow", "Segoe UI", sans-serif !important;
+  letter-spacing: 0.04em !important; text-transform: uppercase !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] span { display: block !important; transform: skewX(16deg) !important; color: #fff !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] i { display: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  color: #fff !important; background: rgba(0,0,0,.78) !important; padding: 10px 28px !important;
+  font: italic 800 clamp(26px, 3vw, 42px)/1 "Arial Narrow", "Segoe UI", sans-serif !important;
+  letter-spacing: 0.03em !important; text-transform: uppercase !important;
+  left: 28px !important; top: 78px !important; bottom: auto !important; right: auto !important; width: fit-content !important; transform: skewX(-14deg) !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-name]::after { display: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-info] { left: 28px !important; top: 156px !important; bottom: auto !important; }
+#vx-current-map {
+  background: rgba(0,0,0,.78) !important; color: #fff !important; padding: 10px 16px !important; border: 2px solid #fff !important;
+  transform: skewX(-14deg) !important; font: italic 800 12px/1.3 "Arial Narrow", "Segoe UI", sans-serif !important;
+}
+#vx-garage[data-screen] #vx-map-button, #vx-garage[data-screen] #vx-weather, #vx-garage[data-screen] #vx-free {
+  background: rgba(0,0,0,.82) !important; color: #fff !important; border: 0 !important; border-radius: 0 !important;
+  border-left: 4px solid #ff2a2a !important; transform: skewX(-12deg) !important;
+  font-style: italic !important; font-weight: 800 !important;
+}
+/* VX_GROUP_BOX */
+#vx-garage[data-screen] #vx-showroom::before {
+  content: "" !important; position: absolute !important; z-index: 4 !important; pointer-events: none !important;
+  left: 14px !important; top: 66px !important; width: 430px !important; height: 220px !important;
+  background: rgba(0,0,0,.5) !important; border: 2px solid rgba(255,255,255,.8) !important; box-sizing: border-box !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-name],
+#vx-garage[data-screen] #vx-showroom [data-info] { position: absolute !important; z-index: 5 !important; }
+/* VX_NIGHT_GARAGE */
+#vx-garage[data-screen] #vx-showroom::before {
+  content: "" !important; position: absolute !important; z-index: 4 !important; pointer-events: none !important;
+  left: 22px !important; top: 72px !important; width: 328px !important; height: 196px !important;
+  background: rgba(8,8,12,.92) !important; border: 1px solid rgba(255,26,42,.8) !important; border-left: 4px solid #ff1a2a !important;
+  border-radius: 4px !important; box-shadow: 0 12px 28px rgba(0,0,0,.35) !important; transform: none !important; box-sizing: border-box !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  left: 40px !important; top: 88px !important; right: auto !important; bottom: auto !important; width: auto !important;
+  margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important;
+  transform: none !important; color: #fff !important; text-align: left !important;
+  font: italic 800 24px/1.1 "Segoe UI", sans-serif !important; letter-spacing: .04em !important; text-transform: uppercase !important;
+  z-index: 5 !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-info] {
+  left: 40px !important; top: 132px !important; bottom: auto !important; width: 286px !important;
+  margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; z-index: 5 !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] {
+  display: flex !important; justify-content: space-between !important; align-items: center !important; gap: 18px !important;
+  width: 100% !important; margin: 0 !important; padding: 8px 0 !important; background: none !important; border: 0 !important;
+  border-bottom: 1px solid rgba(255,255,255,.1) !important; border-radius: 0 !important; transform: none !important;
+  color: #d7d7dc !important; font: 700 12px/1.2 "Segoe UI", sans-serif !important; letter-spacing: .08em !important;
+  text-transform: uppercase !important; box-shadow: none !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] span {
+  display: inline !important; transform: none !important; background: none !important; color: #d7d7dc !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-stat] :is(b, strong, em) {
+  margin-left: auto !important; color: #ff4458 !important; font-weight: 800 !important; transform: none !important;
+}
+#vx-garage[data-screen] #vx-map-button,
+#vx-garage[data-screen] #vx-free {
+  background: #ff1a2a !important; color: #fff !important; border: 0 !important; border-radius: 4px !important;
+  transform: none !important; box-shadow: 0 0 16px rgba(255,26,42,.4) !important;
+  font: italic 800 14px/1 "Segoe UI", sans-serif !important;
+}
+#vx-garage[data-screen] #vx-weather {
+  background: #14161c !important; color: #fff !important; border: 1px solid rgba(255,255,255,.1) !important;
+  border-radius: 4px !important; transform: none !important; box-shadow: none !important;
+  font: italic 800 14px/1 "Segoe UI", sans-serif !important;
+}
+
+#vx-current-map {
+  background: rgba(8,8,12,.92) !important; color: #fff !important; border: 1px solid rgba(255,26,42,.85) !important;
+  border-radius: 4px !important; transform: none !important; box-shadow: none !important; padding: 10px 14px !important;
+}
+/* VX_CARD_FIT */
+#vx-garage[data-screen] #vx-showroom::before {
+  width: 470px !important; height: 200px !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  max-width: 430px !important; width: 430px !important; box-sizing: border-box !important;
+  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-info] { width: 430px !important; box-sizing: border-box !important; }
+/* VX_CARD_OFF */
+#vx-garage[data-screen] #vx-showroom::before { display: none !important; content: none !important; }
+/* VX_CARD_SOFT */
+#vx-garage[data-screen] #vx-showroom::before {
+  display: block !important; content: "" !important; position: absolute !important; z-index: 4 !important;
+  pointer-events: none !important; left: 24px !important; top: 78px !important; width: 448px !important; height: 152px !important;
+  background: rgba(0,0,0,.4) !important; border: 1px solid rgba(255,255,255,.1) !important; border-left: 1px solid rgba(255,255,255,.1) !important;
+  border-radius: 4px !important; box-shadow: none !important; transform: none !important; box-sizing: border-box !important;
+}
+/* VX_HIDE_STATUS */
+#vx-garage[data-screen] #vx-showroom [data-status] { display: none !important; }
+/* VX_STAT_GAP */
+#vx-garage[data-screen] #vx-showroom [data-stat] :is(b, strong, em),
+#vx-garage[data-screen] #vx-showroom [data-stat] span + span {
+  margin-left: 0.45em !important;
+}
+/* VX_CARD_TIGHT */
+#vx-garage[data-screen] #vx-showroom::before { width: 336px !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  width: fit-content !important; max-width: 300px !important;
+}
+/* VX_CARD_NAME */
+#vx-garage[data-screen] #vx-showroom::before { width: 430px !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  width: auto !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important;
+}
+/* VX_CARD_DYNAMIC */
+#vx-garage[data-screen] #vx-showroom::before { width: var(--vx-card-w, 280px) !important; }
+#vx-garage[data-screen] #vx-showroom [data-name] {
+  width: max-content !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important; white-space: nowrap !important;
+}
+#vx-garage[data-screen] #vx-showroom [data-info],
+#vx-garage[data-screen] #vx-showroom [data-spec],
+#vx-garage[data-screen] #vx-showroom [data-stat] { width: max-content !important; max-width: none !important; }
+/* VX_LOGO_X */
+#vx-garage[data-screen] .vx-brand span {
+  color: #ff1a2a !important;
+  text-shadow: 0 0 8px rgba(255,26,42,.95), 0 0 18px rgba(255,26,42,.55) !important;
+}
+`;
+        document.head.append(s);
+    (function vxFitCard() {
+      const start = () => {
+        const root = document.querySelector("#vx-showroom");
+        if (!root) { requestAnimationFrame(start); return; }
+        if (root.dataset.fitCard) return;
+        root.dataset.fitCard = "1";
+        const fit = () => {
+          const base = root.getBoundingClientRect();
+          let right = 0;
+          root.querySelectorAll("[data-name], [data-info]").forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width > 2) right = Math.max(right, r.right);
+          });
+          if (!right) return;
+          const width = Math.ceil(right - base.left - 24 + 18);
+          root.style.setProperty("--vx-card-w", Math.max(160, width) + "px");
+        };
+        new MutationObserver(fit).observe(root, { subtree: true, childList: true, characterData: true });
+        fit();
+        setTimeout(fit, 80);
+        setTimeout(fit, 400);
+      };
+      start();
+    })();
+
+
+
+    }
+    
     let selectedMap = readMap();
     let selectedWeather = sessionStorage.getItem("vx-selected-weather") || "day";
     if (!WEATHER.includes(selectedWeather)) selectedWeather = "day";
@@ -77,254 +288,6 @@ export function installGarage() {
         '#vx-garage #vx-message{position:absolute;z-index:60;right:4%;bottom:12%;color:#ffb7b7;font:12px Orbitron Variable,sans-serif;text-shadow:0 2px 8px #000}',
         '@media(max-width:760px),(max-height:480px){#vx-garage[data-screen] header{min-height:58px;padding:8px;gap:5px;flex-wrap:wrap}#vx-garage .vx-brand{font-size:14px}#vx-garage header button{min-height:32px;padding:5px 7px;font-size:9px}#vx-garage #vx-free{right:10px;bottom:10px;min-width:120px;min-height:42px;font-size:12px!important}#vx-garage #vx-current-map{left:10px;bottom:10px;font-size:10px}}'
     ].join("\n");
-
-    // Garage UI refinement: typography, alignment and controls only.
-    // The showroom scene, vehicle model and environment remain untouched.
-    style.textContent += `
-        #vx-garage[data-screen] {
-            border-top: 0;
-            background: transparent;
-        }
-        #vx-garage[data-screen] header {
-            min-height: 72px;
-            padding: 0 34px;
-            gap: 10px;
-            background: linear-gradient(180deg, rgba(8,12,18,.88), rgba(8,12,18,.48) 72%, transparent);
-            border-bottom: 1px solid rgba(255,255,255,.09);
-        }
-        #vx-garage[data-screen] .vx-brand {
-            color: #f7f9fc;
-            font: 800 22px/1 Orbitron Variable, sans-serif;
-            letter-spacing: -.045em;
-            text-shadow: 0 2px 14px rgba(0,0,0,.35);
-        }
-        #vx-garage[data-screen] .vx-brand span { color: #ff3048; }
-        #vx-garage[data-screen] header > button,
-        #vx-garage[data-screen] #vx-map-button,
-        #vx-garage[data-screen] #vx-graphics-button {
-            min-width: 46px;
-            min-height: 40px;
-            padding: 0 15px;
-            border: 1px solid rgba(255,255,255,.17);
-            border-radius: 7px;
-            background: rgba(15,22,31,.78) !important;
-            color: #f7f9fc;
-            font: 700 10px/1 Orbitron Variable, sans-serif;
-            letter-spacing: .045em;
-            box-shadow: 0 5px 18px rgba(0,0,0,.18);
-            transition: background .18s ease, border-color .18s ease, transform .18s ease;
-        }
-        #vx-garage[data-screen] header > button:hover,
-        #vx-garage[data-screen] #vx-map-button:hover,
-        #vx-garage[data-screen] #vx-graphics-button:hover {
-            border-color: rgba(255,48,72,.72);
-            background: rgba(35,25,31,.94) !important;
-            transform: translateY(-1px);
-        }
-        #vx-garage[data-screen] header button:focus-visible,
-        #vx-garage[data-screen] #vx-showroom button:focus-visible {
-            outline: 2px solid #ff5368;
-            outline-offset: 3px;
-        }
-        #vx-garage[data-screen] #vx-weather { min-width: 132px; }
-        #vx-garage[data-screen] #vx-fullscreen,
-        #vx-garage[data-screen] #vx-graphics-button {
-            width: 44px;
-            min-width: 44px;
-            padding: 0;
-        }
-        #vx-garage[data-screen] #vx-showroom .vx-night-title {
-            left: clamp(28px, 4.1vw, 68px);
-            top: clamp(112px, 16.5vh, 176px);
-            z-index: 12;
-        }
-        #vx-garage[data-screen] #vx-showroom .vx-night-title h1 {
-            margin: 0;
-            color: #f8fafc;
-            font: 800 clamp(30px, 3.15vw, 50px)/1.02 Orbitron Variable, sans-serif;
-            letter-spacing: -.055em;
-            text-shadow: 0 4px 22px rgba(0,0,0,.48);
-        }
-        #vx-garage[data-screen] #vx-showroom .vx-night-title em {
-            color: #ff3048;
-        }
-        #vx-garage[data-screen] #vx-showroom [data-info] {
-            left: clamp(28px, 4.1vw, 68px);
-            top: clamp(190px, 27vh, 270px);
-            width: min(270px, 22vw);
-            padding: 13px 17px;
-            box-sizing: border-box;
-            border: 1px solid rgba(255,255,255,.14);
-            border-left: 3px solid #ff3048;
-            border-radius: 8px;
-            background: linear-gradient(110deg, rgba(10,16,23,.82), rgba(10,16,23,.48));
-            box-shadow: 0 12px 30px rgba(0,0,0,.18);
-            backdrop-filter: blur(9px);
-        }
-        #vx-garage[data-screen] #vx-showroom [data-stat] {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 10px 0;
-            border-bottom: 1px solid rgba(255,255,255,.12);
-        }
-        #vx-garage[data-screen] #vx-showroom [data-stat]:last-child { border-bottom: 0; }
-        #vx-garage[data-screen] #vx-showroom [data-stat] span {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            color: rgba(236,242,248,.65);
-            font: 700 9px/1.2 Orbitron Variable, sans-serif;
-            letter-spacing: .08em;
-        }
-        #vx-garage[data-screen] #vx-showroom [data-stat] strong {
-            color: #fff;
-            font: 700 14px/1.1 Orbitron Variable, sans-serif;
-            letter-spacing: -.02em;
-            white-space: nowrap;
-        }
-        #vx-garage[data-screen] #vx-showroom [data-name] {
-            left: 58%;
-            bottom: 8.2%;
-            max-width: 36%;
-            color: #f7f9fc;
-            font: 800 clamp(19px, 2.1vw, 32px)/1.08 Orbitron Variable, sans-serif;
-            letter-spacing: -.035em;
-            text-shadow: 0 4px 20px rgba(0,0,0,.7);
-        }
-        #vx-garage[data-screen] #vx-showroom [data-name]::after {
-            width: 52px;
-            height: 3px;
-            margin-top: 9px;
-            background: #ff3048;
-        }
-        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) {
-            top: 53%;
-            width: 50px;
-            height: 50px;
-            border: 1px solid rgba(255,255,255,.24);
-            border-radius: 50%;
-            background: rgba(12,18,26,.66);
-            box-shadow: 0 8px 24px rgba(0,0,0,.22);
-            backdrop-filter: blur(8px);
-            transition: transform .18s ease, background .18s ease, border-color .18s ease;
-        }
-        #vx-garage[data-screen] #vx-showroom [data-prev] { left: 23%; }
-        #vx-garage[data-screen] #vx-showroom [data-next] { left: 84%; }
-        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next])::before,
-        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next])::after {
-            display: none;
-        }
-        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) span {
-            width: 18px;
-            height: 18px;
-            background: none;
-            clip-path: none;
-            border-top: 2px solid #fff;
-            border-right: 2px solid #fff;
-            transform: rotate(45deg);
-        }
-        #vx-garage[data-screen] #vx-showroom [data-prev] span { transform: rotate(-135deg); }
-        #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]):hover {
-            border-color: #ff3048;
-            background: rgba(255,48,72,.88);
-            transform: translate(-50%, -50%) scale(1.06);
-        }
-        #vx-garage[data-screen] #vx-current-map {
-            left: clamp(28px, 4.1vw, 68px);
-            bottom: clamp(24px, 4vh, 42px);
-            padding: 11px 15px 10px;
-            border: 1px solid rgba(255,255,255,.15);
-            border-radius: 7px;
-            background: rgba(10,16,23,.66);
-            color: #f8fafc;
-            font: 700 11px/1.2 Orbitron Variable, sans-serif;
-            letter-spacing: .12em;
-            backdrop-filter: blur(8px);
-            box-shadow: 0 8px 22px rgba(0,0,0,.16);
-        }
-        #vx-garage[data-screen] #vx-current-map::before {
-            margin-bottom: 5px;
-            color: #ff6576;
-            font-size: 8px;
-            letter-spacing: .2em;
-        }
-        #vx-garage[data-screen] #vx-free {
-            right: clamp(28px, 4.1vw, 68px);
-            bottom: clamp(24px, 4vh, 42px);
-            min-width: 190px;
-            min-height: 58px;
-            padding: 0 24px;
-            border: 1px solid rgba(255,255,255,.28);
-            border-radius: 7px;
-            background: linear-gradient(115deg, #ff3048, #c91631) !important;
-            color: #fff;
-            font: 800 16px/1 Orbitron Variable, sans-serif !important;
-            letter-spacing: .025em;
-            box-shadow: 0 10px 28px rgba(180,13,38,.32), inset 0 1px rgba(255,255,255,.2);
-            transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
-        }
-        #vx-garage[data-screen] #vx-free:hover {
-            transform: translateY(-2px);
-            filter: brightness(1.08);
-            box-shadow: 0 14px 34px rgba(180,13,38,.4), inset 0 1px rgba(255,255,255,.2);
-        }
-        #vx-garage[data-screen] #vx-free:disabled,
-        #vx-garage[data-screen] header button:disabled {
-            opacity: .55;
-            cursor: wait;
-        }
-        #vx-garage[data-screen] #vx-map-menu,
-        #vx-garage[data-screen] #vx-graphics-menu {
-            border: 1px solid rgba(255,255,255,.16);
-            border-radius: 9px;
-            background: rgba(11,16,24,.96);
-            backdrop-filter: blur(14px);
-            box-shadow: 0 18px 42px rgba(0,0,0,.38);
-        }
-        #vx-garage[data-screen] #vx-map-menu button {
-            min-height: 40px;
-            justify-content: flex-start;
-            border-radius: 5px;
-        }
-        #vx-garage[data-screen] #vx-map-menu button.active {
-            border-color: rgba(255,48,72,.75);
-            background: rgba(255,48,72,.16) !important;
-        }
-        @media (max-width: 900px) {
-            #vx-garage[data-screen] header { padding: 0 18px; gap: 7px; }
-            #vx-garage[data-screen] #vx-showroom [data-info] { width: 230px; }
-            #vx-garage[data-screen] #vx-showroom [data-prev] { left: 18%; }
-            #vx-garage[data-screen] #vx-showroom [data-next] { left: 87%; }
-        }
-        @media (max-width: 650px) {
-            #vx-garage[data-screen] header { min-height: 58px; padding: 0 10px; gap: 5px; }
-            #vx-garage[data-screen] .vx-brand { font-size: 15px; }
-            #vx-garage[data-screen] #vx-weather { min-width: 0; max-width: 112px; font-size: 8px; }
-            #vx-garage[data-screen] #vx-showroom .vx-night-title { left: 18px; top: 76px; }
-            #vx-garage[data-screen] #vx-showroom .vx-night-title h1 { font-size: clamp(21px, 5vw, 32px); }
-            #vx-garage[data-screen] #vx-showroom [data-info] {
-                left: 18px; top: 126px; width: min(190px, 44vw); padding: 7px 10px;
-            }
-            #vx-garage[data-screen] #vx-showroom [data-stat] { padding: 6px 0; }
-            #vx-garage[data-screen] #vx-showroom [data-stat] span { font-size: 7px; }
-            #vx-garage[data-screen] #vx-showroom [data-stat] strong { font-size: 10px; }
-            #vx-garage[data-screen] #vx-showroom :is([data-prev], [data-next]) { width: 40px; height: 40px; }
-            #vx-garage[data-screen] #vx-showroom [data-prev] { left: 8%; }
-            #vx-garage[data-screen] #vx-showroom [data-next] { left: 92%; }
-            #vx-garage[data-screen] #vx-showroom [data-name] { left: 50%; bottom: 13%; max-width: 50%; font-size: 16px; }
-            #vx-garage[data-screen] #vx-current-map { left: 14px; bottom: 12px; padding: 8px 10px; font-size: 9px; }
-            #vx-garage[data-screen] #vx-free { right: 14px; bottom: 12px; min-width: 130px; min-height: 44px; padding: 0 13px; font-size: 11px !important; }
-            #vx-garage[data-screen] #vx-fullscreen { display: none; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            #vx-garage[data-screen] header button,
-            #vx-garage[data-screen] #vx-free,
-            #vx-garage[data-screen] #vx-showroom [data-prev],
-            #vx-garage[data-screen] #vx-showroom [data-next] { transition: none; }
-        }
-    `;
     document.head.append(style);
 
     function readGraphicsSettings() {
