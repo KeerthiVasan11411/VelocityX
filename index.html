@@ -652,9 +652,43 @@
         display: block !important;
     }
 </style>
+
+        <style id="vx-map-loader-style">
+            #vx-loading.vx-map-loader {
+                background: #050608 url("/assets/ui/loading.jpg?v=3") center/cover no-repeat !important;
+                padding: 0 !important;
+            }
+            #vx-loading.vx-map-loader :is(small, h1, [data-race-info], [data-loading-text], .vx-line) { display: none !important; }
+            #vx-loading.vx-map-loader .vx-load-copy { position: absolute; inset: 0; width: auto; transform: none; text-align: left; z-index: 2; }
+            #vx-loading.vx-map-loader .vx-load-copy strong {
+                position: absolute; top: 7vh; left: 3.5vw; display: block; color: #fff;
+                font: italic 900 clamp(26px, 3vw, 44px)/1 "Orbitron Variable", sans-serif;
+                letter-spacing: 0.12em; text-shadow: 0 2px 16px rgba(0,0,0,.7);
+            }
+            #vx-loading.vx-map-loader .vx-load-copy strong em { color: #ff2b3d; font-style: italic; }
+            #vx-loading.vx-map-loader .vx-load-copy span {
+                position: absolute; left: 3.5vw; bottom: 18vh; margin: 0; display: block; color: #ff2b3d;
+                font: italic 800 15px/1 "Orbitron Variable", sans-serif; letter-spacing: 0.34em;
+                text-shadow: 0 2px 12px rgba(0,0,0,.7);
+            }
+            #vx-loading.vx-map-loader .vx-load-track {
+                position: absolute; left: 3vw; right: 3vw; bottom: 12vh; width: auto; height: 8px;
+                background: rgba(255,255,255,0.28); overflow: hidden;
+            }
+            #vx-loading.vx-map-loader .vx-load-track i {
+                display: block; height: 100%; width: 28%; background: #ff2b3d;
+                animation: vxLoadSweep 1.6s ease-in-out infinite;
+            }
+            @keyframes vxLoadSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+        </style>
 </head>
     <body>
-        <section id="vx-loading" hidden>
+        <section id="vx-loading" class="vx-map-loader" hidden>
+            <div class="vx-load-copy">
+                <strong>VELOCITY<em>X</em></strong>
+                <span>FREE RIDE</span>
+                <div class="vx-load-track"><i></i></div>
+            </div>
             <small> VELOCITYX / GRAND CIRCUIT </small>
 
             <h1>CHAMONIX ALPS</h1>
