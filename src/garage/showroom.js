@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { VEHICLES, loadVehicle, preloadVehicle } from "../vehicles/vehicleLoader.js";
 import { VEHICLE_SPECS } from "../vehicles/vehicleConfig.js";
 import { FramePacer } from "../graphics/framePacer.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export function installShowroom(host, onSelect) {
     host.innerHTML = `<div data-view></div>
    <div class="vx-night-title"><h1>STREET <em>RACING</em></h1></div>
@@ -30,6 +31,9 @@ export function installShowroom(host, onSelect) {
         selected = null;
     let preloadStarted = false;
     const framePacer = new FramePacer();
+    let fixedOrbitDistance = 0;
+    let cameraPlaced = false;
+    const SHOWROOM_CAR_SCALE = 0.5;
 
     function readFpsLimit() {
         try {
@@ -55,14 +59,15 @@ export function installShowroom(host, onSelect) {
         $("prev").disabled = $("next").disabled = locked || pending;
     }
     function frameCar() {
+        if (frameCar.locked) return;
+        frameCar.locked = true;
+        const bounds = new T.Box3().setFromObject(car.root);
+        const mid = bounds.getCenter(new T.Vector3());
+        const focus = new T.Vector3(mid.x, bounds.min.y + 0.45, mid.z);
         const { size } = car;
-        const distance = Math.max(size.x, size.y, size.z) * Math.max(1, 1.12 / camera.aspect);
-        controls.target.set(0, size.y * 0.52, 0);
-        const offset = new T.Vector3(distance * 1.06, distance * 0.27, distance * 1.01);
-        controls.minPolarAngle = Math.acos(
-            Math.min(1, (5.15 - controls.target.y) / offset.length())
-        );
-        camera.position.copy(controls.target).add(offset);
+        const distance = Math.max(size.x, size.y, size.z) * Math.max(1, 1.12 / camera.aspect) * 0.62;
+        controls.target.copy(focus);
+        camera.position.set(focus.x, focus.y - 0.5 + distance * 0.04, focus.z + distance * 1.46);
         controls.update();
     }
     function init() {
@@ -86,7 +91,7 @@ export function installShowroom(host, onSelect) {
             "position:static;width:100%;height:100%;display:block;touch-action:none;filter:contrast(1.14) saturate(1.16)";
         scene = new T.Scene();
         scene.background = new T.Color(0x120d19);
-        camera = new T.PerspectiveCamera(36, 1, 0.05, 100);
+        camera = new T.PerspectiveCamera(36, 1, 0.05, 400);
         const pm = new T.PMREMGenerator(renderer),
             env = new RoomEnvironment();
         scene.environment = pm.fromScene(env).texture;
@@ -122,57 +127,54 @@ export function installShowroom(host, onSelect) {
         shadow.rotation.x = -Math.PI / 2;
         shadow.position.y = -0.02;
         scene.add(shadow);
-        const rim = new T.DirectionalLight(0xff1744, 1.35);
-        rim.position.set(-4, 3, -5);
-        scene.add(rim);
-        const floor = new T.MeshStandardMaterial({
-            color: 0x1c1922,
-            roughness: 0.58,
-            metalness: 0.24,
+        const gltfLoader = new GLTFLoader();
+        gltfLoader.load("/assets/garage/garage.glb", (gltf) => {
+            const garage = gltf.scene;
+            garage.name = "street-garage";
+            const drop = [];
+            garage.traverse((child) => {
+                if (!child.isMesh) return;
+                const mats = Array.isArray(child.material) ? child.material : [child.material];
+                const matName = mats[0] && mats[0].name ? mats[0].name : "";
+                if (/occluder|godray/i.test(matName)) drop.push(child);
+            });
+            drop.forEach((mesh) => mesh.removeFromParent());
+
+            // Fit the room around the car and sit the floor on y = 0.
+            const bounds = new T.Box3().setFromObject(garage);
+            const size = bounds.getSize(new T.Vector3());
+            garage.scale.setScalar(1);
+            garage.updateMatrixWorld(true);
+
+            const fitted = new T.Box3().setFromObject(garage);
+            const center = fitted.getCenter(new T.Vector3());
+            garage.position.x -= center.x;
+            garage.position.z -= center.z;
+            garage.position.y = 0;
+
+            garage.traverse((child) => {
+                if (!child.isMesh) return;
+                child.castShadow = false;
+                child.receiveShadow = true;
+                const mats = Array.isArray(child.material) ? child.material : [child.material];
+                for (const mat of mats) {
+                    if (!mat) continue;
+                    mat.side = T.DoubleSide;
+                    if (mat.transparent) mat.depthWrite = false;
+                }
+            });
+
+            scene.add(garage);
         });
-        const concrete = new T.MeshStandardMaterial({ color: 0x191b24, roughness: 0.83 });
-        const steel = new T.MeshStandardMaterial({ color: 0x1b1823, roughness: 0.62 });
-        const door = new T.MeshStandardMaterial({
-            color: 0x181b29,
-            roughness: 0.5,
-            metalness: 0.37,
-        });
-        const pink = new T.MeshBasicMaterial({ color: 0xff426c, toneMapped: false });
-        const blue = new T.MeshBasicMaterial({ color: 0x8e8bff, toneMapped: false });
-        const white = new T.MeshBasicMaterial({ color: 0xe1dfff, toneMapped: false });
-        function box(w, h, d, x, y, z, material) {
-            const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), material);
-            mesh.position.set(x, y, z);
-            scene.add(mesh);
-        }
-        box(42, 0.1, 52, 0, -0.09, 0, floor);
-        box(35, 0.4, 40, 0, 6.1, 0, concrete);
-        for (const side of [-1, 1]) {
-            box(0.48, 6, 38, side * 15, 3, 0, concrete);
-            box(30, 6, 0.48, 0, 3, side * 19, concrete);
-            for (let z = -14; z <= 14; z += 7) {
-                box(0.75, 6, 0.9, side * 13.4, 3, z, steel);
-                box(0.08, 3, 0.16, side * 12.97, 2.2, z, side < 0 ? pink : blue);
-            }
-            for (const x of [-8, 0, 8]) {
-                box(6.4, 4.3, 0.19, x, 2.15, side * 18.62, door);
-                box(6.5, 0.09, 0.18, x, 4.45, side * 18.48, side < 0 ? blue : pink);
-                for (let y = 0.45; y < 4.2; y += 0.5)
-                    box(6.23, 0.037, 0.08, x, y, side * 18.45, steel);
-            }
-        }
-        for (let z = -14; z <= 14; z += 7) {
-            box(28, 0.24, 0.32, 0, 5.65, z, steel);
-            box(10, 0.045, 0.085, 0, 5.48, z, white);
-        }
+
         controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.enablePan = false;
         controls.enableZoom = false;
         controls.autoRotate = true;
         controls.autoRotateSpeed = 1.2;
-        controls.maxPolarAngle = Math.PI * 0.49;
-        controls.minPolarAngle = 0.65;
+        controls.maxPolarAngle = Math.PI * 0.52;
+        controls.minPolarAngle = 0.05;
         controls.addEventListener("start", () => {
             controls.autoRotate = false;
             orbitResume = Infinity;
@@ -287,13 +289,18 @@ export function installShowroom(host, onSelect) {
         if (size.x !== w || size.y !== h) {
             renderer.setSize(w, h, false);
             camera.aspect = w / h;
-            camera.filmOffset = w > 850 ? -3.8 : 0;
+            camera.filmOffset = 0;
             camera.updateProjectionMatrix();
             if (car) frameCar();
         }
         const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000);
         lastFrame = now;
         if (now > orbitResume) controls.autoRotate = true;
+        if (car && car.root) {
+            const orbitBox = new T.Box3().setFromObject(car.root);
+            const orbitMid = orbitBox.getCenter(new T.Vector3());
+            controls.target.set(orbitMid.x, orbitBox.min.y + 0.45, orbitMid.z);
+        }
         controls.update(dt);
         renderer.render(scene, camera);
     }
@@ -331,7 +338,9 @@ export function installShowroom(host, onSelect) {
             }
 
             car = next;
+            car.root.scale.setScalar(SHOWROOM_CAR_SCALE);
             scene.add(car.root);
+            car.root.position.z -= 2.2; // VX_GARAGE_CAR_BACK
             frameCar();
             loaded = true;
             $("name").textContent = name(id);

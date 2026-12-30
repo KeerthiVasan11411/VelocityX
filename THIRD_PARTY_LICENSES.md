@@ -175,3 +175,36 @@ is provided, and modifications are indicated where applicable.
 VelocityX does not claim ownership of these third-party assets.
 
 All rights to the original assets remain with their respective creators.
+
+## Garage Showroom
+
+**VelocityX asset**
+
+`public/assets/garage/garage.glb`
+
+**Original title**
+
+nfs no limits garage
+
+**Creator**
+
+amogusstrikesback2
+
+**Original source**
+
+https://sketchfab.com/3d-models/nfs-no-limits-garage-ce33af5164ad426bb31db454377c118b
+
+**Creator profile**
+
+https://sketchfab.com/amogusstrikesback2
+
+**License**
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+https://creativecommons.org/licenses/by/4.0/
+
+**Notes**
+
+Originally exported from NFS Edge mobile. Optimized for web use in VelocityX as the vehicle showroom environment. Model size reduced from 6.14 MB to ~970 KB.
+
