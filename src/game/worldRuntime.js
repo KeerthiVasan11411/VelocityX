@@ -12,10 +12,18 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-import { PACIFIC_RUSH } from "../maps/pacificRush/pacificRush.js";
 import { createEnvironmentManager } from "../environment/environmentManager.js";
 
-{
+let vxLiveMap = null;
+
+export async function bootWorld() {
+    if (vxLiveMap) {
+        try { vxLiveMap(); } catch {}
+        vxLiveMap = null;
+    }
+    const abort = new AbortController();
+    const signal = abort.signal;
+    const PACIFIC_RUSH = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
     const scene = new T.Scene();
     scene.background = new T.Color(0x91b9d6);
     const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 70000);
@@ -343,7 +351,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
 
             done(false);
         }
-    });
+    }, { signal });
 
     const audio = createAudioEngine();
     const motorsportHUD = await installMotorsportHUD({
@@ -437,7 +445,7 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
         if (!document.hidden && driving.active && document.getElementById("vx-garage")?.hidden) {
             renderer.setAnimationLoop(renderFrame);
         }
-    });
+    }, { signal });
     let resizeFrame = 0;
     function fitGame() {
         cancelAnimationFrame(resizeFrame);
@@ -451,9 +459,43 @@ import { createEnvironmentManager } from "../environment/environmentManager.js";
             renderer.setSize(w, h, false);
         });
     }
-    addEventListener("resize", fitGame);
-    window.visualViewport?.addEventListener("resize", fitGame);
-    document.addEventListener("fullscreenchange", fitGame);
-    new ResizeObserver(fitGame).observe(renderer.domElement);
+    addEventListener("resize", fitGame, { signal });
+    window.visualViewport?.addEventListener("resize", fitGame, { signal });
+    document.addEventListener("fullscreenchange", fitGame, { signal });
+    const vxResizeObserver = new ResizeObserver(fitGame);
+    vxResizeObserver.observe(renderer.domElement);
     fitGame();
+    function killMap() {
+        if (vxLiveMap !== killMap) return;
+        vxLiveMap = null;
+        window.__vxKillMap = null;
+        abort.abort();
+        try { renderer.setAnimationLoop(null); } catch {}
+        try { vxResizeObserver.disconnect(); } catch {}
+        try { driving.stop(); } catch {}
+        try { motorsportHUD.destroy?.(); } catch {}
+        try { audio.stop?.(); } catch {}
+        try { driving.physicsWorld?.()?.world?.free?.(); } catch {}
+        try {
+            scene.traverse((obj) => {
+                obj.geometry?.dispose?.();
+                const mats = obj.material ? [].concat(obj.material) : [];
+                for (const mat of mats) {
+                    if (!mat) continue;
+                    for (const key of Object.keys(mat)) {
+                        const value = mat[key];
+                        if (value && value.isTexture) value.dispose();
+                    }
+                    mat.dispose?.();
+                }
+            });
+        } catch {}
+        try { scene.environment?.dispose?.(); } catch {}
+        try { controls.dispose(); } catch {}
+        try { renderer.dispose(); } catch {}
+        try { renderer.forceContextLoss?.(); } catch {}
+        try { renderer.domElement.remove(); } catch {}
+    }
+    vxLiveMap = killMap;
+    window.__vxKillMap = killMap;
 }

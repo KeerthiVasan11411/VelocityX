@@ -1,5 +1,6 @@
 import { createVehicleChassis } from "./vehicleChassis.js";
 import { PHYSICS_DT } from "./vehicleDynamics.js";
+
 import { createVehicleEffects } from "../vehicles/vehicleEffects.js";
 import { createCockpitSystem } from "../camera/cockpit.js";
 import * as THREE from "three";
@@ -1537,6 +1538,7 @@ export function createDrivingSystem({
             void warmCockpitPrograms();
 
             step = PHYSICS_DT;
+
             physics.world.timestep = step;
             const chassis = createVehicleChassis(physics, vehicle);
             ({ body, controller, collider: audioCollider, dynamics, wheelRestLength, wheelStaticEq } = chassis);
@@ -1761,6 +1763,7 @@ export function createDrivingSystem({
         }
 
         accumulator = Math.min(accumulator + dt, step * 8);
+
         while (accumulator >= step) {
             physicsStep();
             accumulator -= step;
@@ -1872,6 +1875,7 @@ export function createDrivingSystem({
         preparePhysics,
         start,
         stop,
+        physicsWorld() { return physics; },
         update,
 
         get selectedCar() {

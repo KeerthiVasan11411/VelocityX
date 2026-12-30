@@ -489,6 +489,11 @@ export function installGarage() {
         render();
         window.dispatchEvent(new Event("vx:garage-open"));
     });
+    window.addEventListener("vx:world-disposed", () => {
+        worldLoaded = false;
+        worldLoading = false;
+        window.__vxBootedMap = null;
+    });
 
     render();
     window.dispatchEvent(new Event("vx:garage-ready"));

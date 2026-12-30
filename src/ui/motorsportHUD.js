@@ -7,6 +7,11 @@ export async function installMotorsportHUD({
     audio,
     setFpsLimit,
 }) {
+    const hudAbort = new AbortController();
+    document.querySelectorAll("#vx-motorsport").forEach((node) => {
+        try { node.__vxDetach?.(); } catch {}
+        node.remove();
+    });
     const $ = (id) => document.getElementById(id);
     const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
 
@@ -14,6 +19,7 @@ export async function installMotorsportHUD({
     const localMode = "FREE RIDE";
     if (isPacific) document.title = "VelocityX - Pacific Rush";
     const root = document.createElement("section");
+    root.__vxDetach = () => hudAbort.abort();
     root.id = "vx-motorsport";
     root.hidden = true;
     root.innerHTML = `<div class="vx-location"><small>${mapName}</small><strong id="vx-session">${localMode}</strong></div>
@@ -632,7 +638,7 @@ export async function installMotorsportHUD({
         close();
         root.hidden = true;
         document.body.classList.remove("vx-hud-active", "vx-hud-free", "vx-menu-open");
-    });
+    }, { signal: hudAbort.signal });
     function page(name = "main") {
         const buttons = (items) => items.map(([action,label]) => `<button data-action="${action}">${label}</button>`).join("");
         if(name==="main") content.innerHTML=`<h1>GAME PAUSED</h1><small>${mapName}</small>`+buttons([["resume","RESUME GAME"],["settings","SETTINGS"],["controls","CONTROLS"],["exit","RETURN TO GARAGE"]]);
@@ -661,7 +667,11 @@ export async function installMotorsportHUD({
         if (a === "resume") close();
         else if (a === "confirm-exit") {
             close();
-            driving.stop();
+            try { driving.stop(); } catch {}
+            sessionStorage.removeItem("vx-pending-free-drive");
+            sessionStorage.removeItem("vx-map-switch-reload");
+            sessionStorage.removeItem("vx-return-garage");
+            window.dispatchEvent(new Event("vx:kill-map"));
             window.dispatchEvent(new Event("vx:return-garage"));
         } else if (["camera", "recover", "reset", "engine-toggle", "lights"].includes(a)) {
             if (opened) close();
@@ -705,9 +715,13 @@ export async function installMotorsportHUD({
                 e.stopImmediatePropagation();
             }
         },
-        true
+        { capture: true, signal: hudAbort.signal }
     );
     return {
+        destroy() {
+            try { root.__vxDetach?.(); } catch {}
+            root.remove();
+        },
         get paused() {
             return opened;
         },

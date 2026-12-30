@@ -92,7 +92,7 @@ function loadWorldRuntime(map) {
     }
     requestedMap = map;
     const loadRuntime = worldRuntimeLoaders[Math.min(worldRuntimeAttempt++, worldRuntimeLoaders.length - 1)];
-    const attempt = loadRuntime().catch((error) => {
+    const attempt = loadRuntime().then((mod) => mod.bootWorld()).catch((error) => {
         console.error("VelocityX world preparation failed", error);
 
         // Do not leave a rejected promise cached: the Garage can retry after
@@ -109,6 +109,12 @@ function loadWorldRuntime(map) {
 }
 window.addEventListener("vx:load-world", (event) => {
     void loadWorldRuntime(event.detail?.map || selectedMapAsset().map);
+});
+window.addEventListener("vx:kill-map", () => {
+    try { window.__vxKillMap?.(); } catch {}
+    worldRuntimePromise = null;
+    requestedMap = null;
+    window.dispatchEvent(new Event("vx:world-disposed"));
 });
 const pending = (() => {
     try { return JSON.parse(sessionStorage.getItem("vx-pending-free-drive") || "null"); }
