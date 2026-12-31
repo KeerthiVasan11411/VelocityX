@@ -677,8 +677,12 @@
                 background: rgba(255,255,255,0.28); overflow: hidden;
             }
             #vx-loading.vx-map-loader .vx-load-track i {
-                display: block; height: 100%; width: 28%; background: #ff2b3d;
-                animation: vxLoadSweep 1.6s ease-in-out infinite;
+                display: block; height: 100%; width: 0%; background: #ff2b3d;
+                animation: none; transform: none;
+            }
+            #vx-loading.vx-map-loader .vx-load-percent {
+                position: absolute; right: 0; top: -18px; color: #fff;
+                font: italic 800 12px/1 "Orbitron Variable", sans-serif; letter-spacing: .14em;
             }
             @keyframes vxLoadSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
         </style>
@@ -701,21 +705,57 @@
             <div data-loading-text>Preparing your vehicle...</div>
         </section>
         <script>
-            addEventListener("vx:asset-progress", (event) => {
-                const bar = document.querySelector("#vx-loading .vx-load-track i");
-                const detail = event.detail || {};
-                if (!bar || !String(detail.url || "").includes("map.glb")) return;
-                const percent = detail.percent;
-                if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
-                    bar.style.removeProperty("width");
-                    bar.style.removeProperty("transform");
-                    bar.style.animation = "vxLoadSweep 1.6s ease-in-out infinite";
-                    return;
-                }
-                bar.style.animation = "none";
-                bar.style.transform = "none";
-                bar.style.width = Math.max(4, Math.min(96, percent)) + "%";
-            });
+            /* VX_PROGRESS_BAR */
+            (() => {
+                let target = 0;
+                let shown = 0;
+                let mapPercent = 0;
+                let timer = 0;
+                const fill = () => document.querySelector("#vx-loading .vx-load-track i");
+                const label = () => {
+                    const track = document.querySelector("#vx-loading .vx-load-track");
+                    if (!track) return null;
+                    let node = track.querySelector(".vx-load-percent");
+                    if (!node) {
+                        node = document.createElement("span");
+                        node.className = "vx-load-percent";
+                        track.append(node);
+                    }
+                    return node;
+                };
+                const paint = () => {
+                    const bar = fill();
+                    if (!bar) return;
+                    bar.style.animation = "none";
+                    bar.style.transform = "none";
+                    bar.style.width = Math.max(0, Math.min(100, shown)).toFixed(1) + "%";
+                    const text = label();
+                    if (text) text.textContent = Math.round(shown) + "%";
+                };
+                const raise = (next) => { target = Math.max(target, Math.min(100, next)); };
+                addEventListener("vx:load-world", () => {
+                    shown = 0;
+                    target = 4 + mapPercent * 0.66;
+                    paint();
+                    clearInterval(timer);
+                    timer = setInterval(() => {
+                        const loading = document.getElementById("vx-loading");
+                        if (!loading || loading.hidden) return;
+                        if (shown + 0.2 < target) shown += Math.max(0.35, (target - shown) * 0.12);
+                        else if (target < 92) target = Math.min(92, target + 0.25);
+                        paint();
+                    }, 100);
+                });
+                addEventListener("vx:asset-progress", (event) => {
+                    const detail = event.detail || {};
+                    if (!String(detail.url || "").includes("map.glb")) return;
+                    if (!Number.isFinite(detail.percent)) return;
+                    mapPercent = Math.max(mapPercent, detail.percent);
+                    raise(4 + mapPercent * 0.66);
+                });
+                addEventListener("vx:world-load-stage", () => raise(94));
+                addEventListener("vx:world-ready", () => raise(100));
+            })();
         </script>
 
         <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
