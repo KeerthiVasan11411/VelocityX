@@ -4,7 +4,7 @@ const REQUEST_TIMEOUT = 90000;
 
 const activeDownloads = new Map();
 
-function reportProgress(loaded, total, started) {
+function reportProgress(loaded, total, started, url) {
     if (!Number.isFinite(total) || total <= 0) return;
 
     const elapsed = Math.max(0.001, (performance.now() - started) / 1000);
@@ -26,7 +26,7 @@ function reportProgress(loaded, total, started) {
 
     window.dispatchEvent(
         new CustomEvent("vx:asset-progress", {
-            detail: { loaded, total, percent, speed, remaining },
+            detail: { loaded, total, percent, speed, remaining, url },
         })
     );
 }
@@ -72,7 +72,7 @@ async function downloadAsset(url) {
 
             output.set(value, loaded);
             loaded += value.byteLength;
-            reportProgress(loaded, total, started);
+            reportProgress(loaded, total, started, url);
         }
 
         if (loaded !== total) {
@@ -88,11 +88,11 @@ export function loadSmartGLB(loader, url) {
     const started = performance.now();
     let lastReport = 0;
     const task = loader.loadAsync(url, (event) => {
-        if (!event.lengthComputable) return;
+        if (!(event.total > 0)) return;
         const now = performance.now();
         if (event.loaded < event.total && now - lastReport < 250) return;
         lastReport = now;
-        reportProgress(event.loaded, event.total, started);
+        reportProgress(event.loaded, event.total, started, url);
     }).finally(() => {
         activeDownloads.delete(url);
     });

@@ -703,11 +703,18 @@
         <script>
             addEventListener("vx:asset-progress", (event) => {
                 const bar = document.querySelector("#vx-loading .vx-load-track i");
-                const percent = event.detail && event.detail.percent;
-                if (!bar || !Number.isFinite(percent)) return;
+                const detail = event.detail || {};
+                if (!bar || !String(detail.url || "").includes("map.glb")) return;
+                const percent = detail.percent;
+                if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
+                    bar.style.removeProperty("width");
+                    bar.style.removeProperty("transform");
+                    bar.style.animation = "vxLoadSweep 1.6s ease-in-out infinite";
+                    return;
+                }
                 bar.style.animation = "none";
                 bar.style.transform = "none";
-                bar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+                bar.style.width = Math.max(4, Math.min(96, percent)) + "%";
             });
         </script>
 
