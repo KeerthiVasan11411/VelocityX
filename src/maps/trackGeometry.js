@@ -1,38 +1,20 @@
 import * as T from "three";
 
-export async function prepareTrack(root, map) {
-    const pacific = map === "pacific-rush";
-    let selectedMapModules;
+export async function prepareTrack(root) {
+    const [
+        chamonixMap,
+        chamonixSpawn,
+    ] = await Promise.all([
+        import("./chamonix/chamonix.js"),
+        import("./chamonix/spawn.js"),
+    ]);
 
-    if (pacific) {
-        const [
-            pacificMap,
-            pacificSpawn,
-        ] = await Promise.all([
-            import("./pacificRush/pacificRush.js"),
-            import("./pacificRush/spawn.js"),
-        ]);
+    const selectedMapModules = {
+        identifySurfaces: chamonixMap.identifyChamonixSurfaces,
+        findSpawn: chamonixSpawn.findChamonixSpawn,
+    };
 
-        selectedMapModules = {
-            identifySurfaces: pacificMap.identifyPacificSurfaces,
-            findSpawn: pacificSpawn.findPacificSafeSpawn,
-        };
-    } else {
-        const [
-            chamonixMap,
-            chamonixSpawn,
-        ] = await Promise.all([
-            import("./chamonix/chamonix.js"),
-            import("./chamonix/spawn.js"),
-        ]);
-
-        selectedMapModules = {
-            identifySurfaces: chamonixMap.identifyChamonixSurfaces,
-            findSpawn: chamonixSpawn.findChamonixSpawn,
-        };
-    }
-
-    root.scale.setScalar(pacific ? 1 : 0.01);
+    root.scale.setScalar(0.01);
     root.updateMatrixWorld(true);
     const roads = [];
     const terrain = [];
@@ -72,7 +54,7 @@ export async function prepareTrack(root, map) {
                     .subVectors(b, a)
                     .cross(edgeScratch.subVectors(c, a))
                     .normalize();
-                if (Math.abs(normalScratch.y) < (pacific ? 0.76 : 0.94)) continue;
+                if (Math.abs(normalScratch.y) < 0.94) continue;
 
                 // Select the longest edge without allocating and sorting three
                 // temporary vectors for every source triangle.
@@ -96,8 +78,7 @@ export async function prepareTrack(root, map) {
                 const tangent = tangentScratch.clone();
                 const normal = new T.Vector3(-tangent.z, 0, tangent.x);
                 let safe = true;
-                if (!pacific)
-                    for (const x of [-1.25, 0, 1.25])
+                for (const x of [-1.25, 0, 1.25])
                         for (const z of [-3, 0, 3]) {
                             queryPoint
                                 .copy(point)
@@ -131,19 +112,10 @@ export async function prepareTrack(root, map) {
                     Math.abs(bounds.max.x),
                     Math.abs(bounds.min.z),
                     Math.abs(bounds.max.z)
-                ) + (pacific ? 8000 : 100),
+                ) + 100,
         };
     }
     const track = buildRacingTrack();
-
-    if (pacific) {
-        track.pacificRoute = {
-            x: -526.4629736328126 + root.position.x,
-            z: -644.6789160156251 + root.position.z,
-            span: 1049.4176464843752,
-            src: "/assets/maps/pacific-rush/pacific-rush-v7-bold.png?v=71",
-        };
-    }
 
     return { track, roads, terrain, bounds };
 }

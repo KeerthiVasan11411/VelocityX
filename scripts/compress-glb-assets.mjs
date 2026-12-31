@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const assets = [
     "public/assets/maps/chamonix/map.glb",
-    "public/assets/maps/pacific-rush/tahiti_maze.glb",
     "public/assets/vehicles/executive-sedan.glb",
     "public/assets/vehicles/sport-sedan.glb",
     "public/assets/vehicles/luxury-limousine.glb",

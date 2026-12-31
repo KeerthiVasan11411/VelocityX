@@ -8,8 +8,8 @@ Explore large environments in Free Drive, choose from the vehicle garage, tune t
 
 - Real-time 3D vehicle rendering and physics-based handling.
 - Nine selectable vehicle models with individual specifications.
-- Two large environments: Chamonix Alps and Pacific Rush.
-- Open-world Free Drive across both environments.
+- One large environment: Chamonix Alps.
+- Open-world Free Drive.
 - Day, night, evening and snow environments.
 - Cockpit and chase camera views.
 - Vehicle lights, engine controls, recovery and reset.
@@ -69,7 +69,7 @@ src/
   game/         Bootstrap and gameplay world
   garage/       Garage interface and 3D vehicle showroom
   graphics/     Rendering quality and frame pacing
-  maps/         Chamonix and Pacific Rush map logic, road visibility sampling
+  maps/         Chamonix map logic and road visibility sampling
   physics/      Rapier vehicle physics and driving
   ui/           Driving HUD, settings and dialogs
   vehicles/     Vehicle models, configuration and effects

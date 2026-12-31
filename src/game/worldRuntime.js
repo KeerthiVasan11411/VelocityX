@@ -1,6 +1,5 @@
 import { loadSmartGLB } from "../assets/smartAssetLoader.js";
 import { prepareTrack } from "../maps/trackGeometry.js";
-import { optimizeStaticMap } from "../maps/staticBatching.js";
 import { createAudioEngine } from "../audio/audioEngine.js";
 import { installMotorsportHUD } from "../ui/motorsportHUD.js";
 
@@ -23,7 +22,6 @@ export async function bootWorld() {
     }
     const abort = new AbortController();
     const signal = abort.signal;
-    const PACIFIC_RUSH = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
     const scene = new T.Scene();
     scene.background = new T.Color(0x91b9d6);
     const camera = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 70000);
@@ -31,7 +29,7 @@ export async function bootWorld() {
     renderer.setSize(innerWidth, innerHeight);
     const GRAPHICS_CONFIG = {
         maximumPixelRatio: 3,
-        maximumRenderPixels: PACIFIC_RUSH ? 3000000 : 4100000,
+        maximumRenderPixels: 4100000,
         qualityScales: {
             Low: 0.6,
             Medium: 0.8,
@@ -86,7 +84,7 @@ export async function bootWorld() {
         const ultra = renderQuality === "Ultra";
 
         const pixelBudget =
-            ultra && !PACIFIC_RUSH ? 4100000 : GRAPHICS_CONFIG.maximumRenderPixels;
+            GRAPHICS_CONFIG.maximumRenderPixels;
 
         const ratio = Math.min(
             (window.devicePixelRatio || 1) * GRAPHICS_CONFIG.qualityScales[renderQuality] * adaptiveRenderScale,
@@ -154,9 +152,7 @@ export async function bootWorld() {
             return null;
         });
 
-    const mapAssetUrl = PACIFIC_RUSH
-        ? "/assets/maps/pacific-rush/tahiti_maze.glb"
-        : "/assets/maps/chamonix/map.glb";
+    const mapAssetUrl = "/assets/maps/chamonix/map.glb";
 
     const preparedMapCache = window.__vxPreparedMapGLBs;
     const preparedMapTask = preparedMapCache?.get(mapAssetUrl);
@@ -223,7 +219,7 @@ export async function bootWorld() {
         }
     });
 
-    const { track, roads, bounds } = await prepareTrack(root, PACIFIC_RUSH ? "pacific-rush" : "chamonix");
+    const { track, roads, bounds } = await prepareTrack(root);
     const environment = createEnvironmentManager({
         scene,
         camera,
@@ -243,8 +239,6 @@ export async function bootWorld() {
     });
 
 
-    if (PACIFIC_RUSH) optimizeStaticMap(root, scene, track);
-
     function overview() {
         driving?.stop();
         controls.enabled = true;
@@ -255,7 +249,7 @@ export async function bootWorld() {
         camera.position.copy(c).add(new T.Vector3(d * 0.6, d * 0.9, d * 0.6));
         controls.update();
     }
-    if (!PACIFIC_RUSH) installRoadSafety(scene);
+    installRoadSafety(scene);
     const { createDrivingSystem } = await drivingModulePromise;
 
     // Rapier preload is intentionally not awaited here.
@@ -308,7 +302,7 @@ export async function bootWorld() {
     // Keep static collision construction out of the initial Garage experience.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await driving.preparePhysics();
-    const activeMap = PACIFIC_RUSH ? "pacific-rush" : "chamonix";
+    const activeMap = "chamonix";
     window.dispatchEvent(new CustomEvent("vx:world-ready", { detail: { map: activeMap } }));
 
     let last = null;

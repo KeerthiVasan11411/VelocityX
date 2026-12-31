@@ -4,13 +4,9 @@ import { installGarage } from "../garage/garage.js";
 installGarage();
 
 function selectedMapAsset() {
-    const map = new URLSearchParams(location.search).get("vxMap") === "pacific-rush"
-        ? "pacific-rush" : "chamonix";
     return {
-        map,
-        url: map === "pacific-rush"
-            ? "/assets/maps/pacific-rush/tahiti_maze.glb"
-            : "/assets/maps/chamonix/map.glb",
+        map: "chamonix",
+        url: "/assets/maps/chamonix/map.glb",
     };
 }
 
@@ -41,12 +37,8 @@ function scheduleSelectedMapTransferPreload() {
 }
 scheduleSelectedMapTransferPreload();
 
-async function prepareSelectedMapGLB(mapOverride = null) {
-    const map = mapOverride === "pacific-rush" ? "pacific-rush" :
-        mapOverride === "chamonix" ? "chamonix" : selectedMapAsset().map;
-    const url = map === "pacific-rush"
-        ? "/assets/maps/pacific-rush/tahiti_maze.glb"
-        : "/assets/maps/chamonix/map.glb";
+async function prepareSelectedMapGLB() {
+    const url = "/assets/maps/chamonix/map.glb";
     const cache = window.__vxPreparedMapGLBs;
     if (cache.has(url)) return cache.get(url);
     const task = Promise.all([
@@ -75,10 +67,8 @@ function scheduleSelectedMapParsePreload() {
     setTimeout(start, 5000);
 }
 scheduleSelectedMapParsePreload();
-window.addEventListener("vx:map-selection-changed", (event) => {
-    const map = event.detail?.map;
-    if (["chamonix", "pacific-rush"].includes(map))
-        void prepareSelectedMapGLB(map).catch(() => {});
+window.addEventListener("vx:map-selection-changed", () => {
+    void prepareSelectedMapGLB().catch(() => {});
 });
 
 function loadWorldRuntime(map) {

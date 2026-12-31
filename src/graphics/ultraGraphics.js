@@ -697,7 +697,7 @@ export function createUltraGraphics(renderer) {
 
 
     // Rendering resolution is owned by the selected graphics preset.
-    // Do not silently lower pixel ratio when Pacific Rush is under load:
+    // Do not silently lower the pixel ratio under load:
     // reallocating the drawing buffer/framebuffer causes GPU churn and makes
     // Ultra visibly soft. Motion blur already adapts its sample count/strength
     // without changing native scene resolution.

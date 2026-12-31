@@ -44,55 +44,6 @@ export async function createPhysicsWorld(scene, onMesh) {
         colliderCount++;
         onMesh?.(mesh);
     }
-    // PACIFIC_RUSH_COLLISION_V2: batch static geometry after full transform.
-    const pacificGroups = [[], []]; // 0 road; 1 obstacles and terrain
-    function emitPacificBatches() {
-        const maxTriangles = 8000;
-        const v = new T.Vector3();
-        for (let groupIndex = 0; groupIndex < pacificGroups.length; groupIndex++) {
-            let vertices = [],
-                indices = [],
-                triangles = 0;
-            function flush() {
-                if (!indices.length) return;
-                const F = RAPIER.TriMeshFlags;
-                const flags =
-                    (F?.FIX_INTERNAL_EDGES ?? 0) |
-                    (F?.MERGE_DUPLICATE_VERTICES ?? 0) |
-                    (F?.DELETE_DEGENERATE_TRIANGLES ?? 0);
-                addMesh(vertices, indices, flags, 1.2, groupIndex === 0);
-                vertices = [];
-                indices = [];
-                triangles = 0;
-            }
-            for (const mesh of pacificGroups[groupIndex]) {
-                const g = mesh.geometry,
-                    position = g.attributes.position,
-                    idx = g.index;
-                if (!position || position.count < 3) continue;
-                const count = idx ? idx.count : position.count;
-                const validFaces = [];
-                for (let i = 0; i + 2 < count; i += 3) {
-                    const a = idx ? idx.getX(i) : i,
-                        b = idx ? idx.getX(i + 1) : i + 1,
-                        c = idx ? idx.getX(i + 2) : i + 2;
-                    if (a !== b && b !== c && a !== c) validFaces.push(a, b, c);
-                }
-                if (!validFaces.length) continue;
-                if (triangles && triangles + validFaces.length / 3 > maxTriangles) flush();
-                const start = vertices.length / 3;
-                for (let i = 0; i < position.count; i++) {
-                    v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-                    vertices.push(v.x, v.y, v.z);
-                }
-                for (const id of validFaces) indices.push(start + id);
-                triangles += validFaces.length / 3;
-                if (triangles >= maxTriangles) flush();
-            }
-            flush();
-        }
-    }
-
     function mask(mat) {
         const tex = mat.map;
         if (!tex || !mat.transparent) return null;
@@ -125,10 +76,6 @@ export async function createPhysicsWorld(scene, onMesh) {
     try {
         scene.traverse((m) => {
             if (!m.isMesh || !m.userData.chamonixCollider) return;
-            if (m.userData.pacificCollisionV2) {
-                pacificGroups[m.userData.pacificRoad ? 0 : 1].push(m);
-                return;
-            }
             const g = m.geometry,
                 p = g.attributes.position,
                 uv = g.attributes.uv,
@@ -185,7 +132,6 @@ export async function createPhysicsWorld(scene, onMesh) {
             if (!indices.length) return;
             if (!vertices.every(Number.isFinite)) throw Error("Invalid collider " + m.name);
             const isRoad =
-                m.userData.pacificRoad === true ||
                 /^(area[123]_road.*(?:asphalt|shortcut|wood)|insb_road_insb_road|insb_road_group3_wood)/i.test(
                     m.name
                 );
@@ -209,9 +155,6 @@ export async function createPhysicsWorld(scene, onMesh) {
 
             addMesh(vertices, indices, flags, 1, isRoad);
         });
-        if (pacificGroups[0].length || pacificGroups[1].length) {
-            emitPacificBatches();
-        }
         if (!colliderCount) throw Error("No map colliders");
 
         return { RAPIER, world, colliderCount, roadColliders };

@@ -39,38 +39,6 @@ The asset is used in VelocityX as the environment for the Chamonix Alps map.
 
 ---
 
-## Pacific Rush Map
-
-**VelocityX asset**
-
-`public/assets/maps/pacific-rush/tahiti_maze.glb`
-
-**Original title**
-
-tahiti maze
-
-**Creator**
-
-amogusstrikesback2
-
-**Original source**
-
-https://sketchfab.com/3d-models/tahiti-maze-fb3b6b84b3b7481081f154b973a31616
-
-**Creator profile**
-
-https://sketchfab.com/amogusstrikesback2
-
-**License**
-
-Creative Commons Attribution 4.0 International (CC BY 4.0)
-
-https://creativecommons.org/licenses/by/4.0/
-
-The asset is used in VelocityX as the environment for the Pacific Rush map.
-
----
-
 ## Vehicle Models
 
 The vehicle models used by VelocityX are provided by **Vinish.Dev**.

@@ -13,11 +13,8 @@ export async function installMotorsportHUD({
         node.remove();
     });
     const $ = (id) => document.getElementById(id);
-    const isPacific = new URLSearchParams(location.search).get("vxMap") === "pacific-rush";
-
-    const mapName = isPacific ? "PACIFIC RUSH" : "CHAMONIX ALPS";
+    const mapName = "CHAMONIX ALPS";
     const localMode = "FREE RIDE";
-    if (isPacific) document.title = "VelocityX - Pacific Rush";
     const root = document.createElement("section");
     root.__vxDetach = () => hudAbort.abort();
     root.id = "vx-motorsport";
@@ -254,189 +251,6 @@ export async function installMotorsportHUD({
 
     let drawMap;
 
-    if (track.pacificRoute) {
-        const route = track.pacificRoute;
-        const MAP_SIZE = 2048;
-
-        const scale = MAP_SIZE / route.span;
-
-        const px = (p) => (p.x - route.x) * scale;
-        const pz = (p) => (p.z - route.z) * scale;
-
-        const map = document.createElement("canvas");
-
-        map.width = MAP_SIZE;
-        map.height = MAP_SIZE;
-
-        const ctx = map.getContext("2d");
-
-
-        const image = new Image();
-
-        image.onload = () => {
-            ctx.clearRect(0, 0, MAP_SIZE, MAP_SIZE);
-            ctx.drawImage(image, 0, 0, MAP_SIZE, MAP_SIZE);
-        };
-
-        image.onerror = () => {
-            
-        };
-
-        image.src = route.src;
-
-        const renderedMarker = {
-            x: MAP_SIZE / 2,
-            y: MAP_SIZE / 2,
-        };
-
-        let renderedHeading = 0;
-        let headingReady = false;
-        let previousTime = 0;
-
-        function updateMarkerState() {
-            const p = driving.position;
-
-            if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) {
-                return false;
-            }
-
-            // Direct world-coordinate projection.
-            // No snapping, landmarks or position corrections.
-
-            renderedMarker.x = px(p);
-            renderedMarker.y = pz(p);
-
-            const now = performance.now();
-
-            const dt = previousTime ? Math.min((now - previousTime) / 1000, 0.1) : 0;
-
-            previousTime = now;
-
-            const r = driving.rotation;
-
-            if (r) {
-                const fx = 2 * (r.x * r.z + r.w * r.y);
-
-                const fz = 1 - 2 * (r.x * r.x + r.y * r.y);
-
-                if (Math.hypot(fx, fz) > 0.001) {
-                    const target = Math.atan2(fx, fz);
-
-                    if (!headingReady) {
-                        renderedHeading = target;
-                        headingReady = true;
-                    } else {
-                        const difference = Math.atan2(
-                            Math.sin(target - renderedHeading),
-                            Math.cos(target - renderedHeading)
-                        );
-
-                        renderedHeading += difference * (1 - Math.exp(-24 * dt));
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        drawMap = function (canvas, full = false) {
-            const c = canvas.getContext("2d");
-
-            const w = canvas.width;
-            const h = canvas.height;
-
-            if (!updateMarkerState()) return;
-
-            c.clearRect(0, 0, w, h);
-
-            if (route) {
-                c.fillStyle = "#000000";
-                c.fillRect(0, 0, w, h);
-            }
-
-            c.imageSmoothingEnabled = true;
-            c.imageSmoothingQuality = "high";
-
-            let x = w / 2;
-            let y = h / 2;
-
-            if (full) {
-                c.drawImage(map, 0, 0, w, h);
-
-                x = (renderedMarker.x / MAP_SIZE) * w;
-                y = (renderedMarker.y / MAP_SIZE) * h;
-            } else {
-                const span = 620 * scale;
-
-                c.save();
-
-                c.translate(x, y);
-
-                c.rotate(Math.PI + renderedHeading);
-
-                const zoom = Math.min(w, h) / span;
-
-                c.scale(zoom, zoom);
-
-                // Only sample the visible rotated square, not the entire 2048²
-                // map every ten HUD updates per second. Preserve exact projection.
-                const half = Math.hypot(w, h) / (2 * zoom) + 2;
-                const sx = Math.max(0, Math.floor(renderedMarker.x - half));
-                const sy = Math.max(0, Math.floor(renderedMarker.y - half));
-                const ex = Math.min(MAP_SIZE, Math.ceil(renderedMarker.x + half));
-                const ey = Math.min(MAP_SIZE, Math.ceil(renderedMarker.y + half));
-                if (ex > sx && ey > sy) c.drawImage(map, sx, sy, ex - sx, ey - sy,
-                    sx - renderedMarker.x, sy - renderedMarker.y, ex - sx, ey - sy);
-
-                c.restore();
-            }
-
-            // Vehicle marker
-
-            c.save();
-            c.translate(x, y);
-
-            if (full) {
-                c.rotate(Math.PI - renderedHeading);
-            }
-
-            const markerSize = 0.85;
-
-            c.scale(markerSize, markerSize);
-
-            c.beginPath();
-            c.moveTo(0, -13);
-            c.lineTo(9, 10);
-            c.lineTo(0, 5);
-            c.lineTo(-9, 10);
-            c.closePath();
-
-            c.fillStyle = "#ff713a";
-            c.fill();
-
-            c.strokeStyle = "#ffffff";
-            c.lineWidth = 2;
-            c.lineJoin = "round";
-            c.stroke();
-
-            c.restore();
-
-            if (!full) {
-                const north = root.querySelector(".vx-minimap span");
-
-                if (north) {
-                    const radius = 42;
-                    const angle = renderedHeading + Math.PI;
-
-                    north.style.left = 50 + radius * Math.sin(angle) + "%";
-
-                    north.style.top = 50 - radius * Math.cos(angle) + "%";
-
-                    north.style.transform = "translate(-50%, -50%)";
-                }
-            }
-        };
-    } else {
         // Chamonix geometry-based minimap
 
         const tris = track.roadTriangles;
@@ -621,8 +435,6 @@ export async function installMotorsportHUD({
                 }
             }
         };
-    }
-
     function close() {
         if (!opened) return;
         opened = false;

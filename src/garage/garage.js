@@ -4,18 +4,16 @@ import { ENVIRONMENTS } from "../environment/environmentConfig.js";
 import { installFullscreenController } from "../ui/fullscreenController.js";
 import { createWeatherDialog } from "../ui/weatherDialog.js";
 
-const MAPS = Object.freeze({ chamonix: "CHAMONIX ALPS", "pacific-rush": "PACIFIC RUSH" });
+const MAPS = Object.freeze({ chamonix: "CHAMONIX ALPS" });
 const WEATHER = Object.freeze(["day", "night", "evening", "snow"]);
 const WEATHER_NAMES = Object.freeze({ day: "DAY", night: "NIGHT", evening: "EVENING", snow: "SNOW" });
 
 function readMap() {
-    const value = new URLSearchParams(location.search).get("vxMap");
-    return Object.hasOwn(MAPS, value) ? value : "chamonix";
+    return "chamonix";
 }
-function mapUrl(map) {
+function mapUrl() {
     const url = new URL(location.href);
-    if (map === "chamonix") url.searchParams.delete("vxMap");
-    else url.searchParams.set("vxMap", map);
+    url.searchParams.delete("vxMap");
     return url;
 }
 
@@ -245,8 +243,7 @@ export function installGarage() {
     panel.innerHTML = '<div id="vx-showroom"></div><div id="vx-current-map" aria-live="polite"></div>' +
         '<header><div class="vx-brand">VELOCITY<span>X</span><small></small></div>' +
         '<div id="vx-map-control"><button id="vx-map-button" type="button" aria-haspopup="true" aria-expanded="false">MAP</button>' +
-        '<div id="vx-map-menu" hidden><button type="button" data-map="chamonix"><span>CHAMONIX ALPS</span></button>' +
-        '<button type="button" data-map="pacific-rush"><span>PACIFIC RUSH</span></button></div></div>' +
+        '<div id="vx-map-menu" hidden><button type="button" data-map="chamonix"><span>CHAMONIX ALPS</span></button></div></div>' +
         '<button id="vx-weather" type="button">WEATHER: DAY</button>' +
         '<button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button>' +
         '<div id="vx-graphics-control"><button id="vx-graphics-button" type="button" aria-haspopup="true" aria-expanded="false" title="Graphics settings" aria-label="Graphics settings">' +
