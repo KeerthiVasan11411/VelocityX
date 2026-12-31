@@ -90,7 +90,7 @@ export function loadSmartGLB(loader, url) {
     const task = loader.loadAsync(url, (event) => {
         if (!(event.total > 0)) return;
         const now = performance.now();
-        if (event.loaded < event.total && now - lastReport < 250) return;
+        if (event.loaded < event.total && now - lastReport < 32) return;
         lastReport = now;
         reportProgress(event.loaded, event.total, started, url);
     }).finally(() => {
