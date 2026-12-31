@@ -242,67 +242,6 @@ export async function bootWorld() {
 
     });
 
-    if (PACIFIC_RUSH) {
-        const convertedMaterials = new Map();
-
-        function makeRoadLightResponsive(material) {
-            if (!material) {
-                return material;
-            }
-
-            if (!material.isMeshBasicMaterial) {
-                return material;
-            }
-
-            if (convertedMaterials.has(material)) {
-                return convertedMaterials.get(material);
-            }
-
-            const replacement = new T.MeshLambertMaterial({
-                name: material.name,
-                color: material.color.clone(),
-                map: material.map,
-                lightMap: material.lightMap,
-                lightMapIntensity: material.lightMapIntensity,
-                aoMap: material.aoMap,
-                aoMapIntensity: material.aoMapIntensity,
-                transparent: material.transparent,
-                opacity: material.opacity,
-                alphaMap: material.alphaMap,
-                alphaTest: material.alphaTest,
-                side: material.side,
-                depthWrite: material.depthWrite,
-                depthTest: material.depthTest,
-                vertexColors: material.vertexColors,
-                toneMapped: material.toneMapped,
-                fog: material.fog,
-                polygonOffset: material.polygonOffset,
-                polygonOffsetFactor: material.polygonOffsetFactor,
-                polygonOffsetUnits: material.polygonOffsetUnits,
-            });
-
-            replacement.userData = {
-                ...material.userData,
-            };
-
-            convertedMaterials.set(material, replacement);
-
-            return replacement;
-        }
-
-        for (const road of roads) {
-            if (!road.isMesh || !road.material) {
-                continue;
-            }
-
-            if (Array.isArray(road.material)) {
-                road.material = road.material.map(makeRoadLightResponsive);
-            } else {
-                road.material = makeRoadLightResponsive(road.material);
-            }
-        }
-
-    }
 
     if (PACIFIC_RUSH) optimizeStaticMap(root, scene, track);
 

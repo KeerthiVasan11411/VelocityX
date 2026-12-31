@@ -131,7 +131,7 @@ export async function prepareTrack(root, map) {
                     Math.abs(bounds.max.x),
                     Math.abs(bounds.min.z),
                     Math.abs(bounds.max.z)
-                ) + 100,
+                ) + (pacific ? 8000 : 100),
         };
     }
     const track = buildRacingTrack();

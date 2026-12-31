@@ -741,7 +741,7 @@ export function createDrivingSystem({
                         .clone(),
                 };
             }
-            const target = recoveryPose || pose;
+            const target = pose;
             recoverMobility(target);
             safePose = null;
         }
@@ -1472,9 +1472,15 @@ export function createDrivingSystem({
         recoveryTimer = 0;
         const frame = track.getFrame(90);
 
-        const position = frame.p.clone().addScaledVector(frame.normal, 0);
+        const position = frame.p.clone();
 
         position.y += 0.55;
+
+        if (track.pacificRoute) {
+            const route = track.pacificRoute;
+            position.x = route.x + 0.4656 * route.span;
+            position.z = route.z + 0.6899 * route.span;
+        }
 
         const heading = Math.atan2(frame.tangent.x, frame.tangent.z);
 
