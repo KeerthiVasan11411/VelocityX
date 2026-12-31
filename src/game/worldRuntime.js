@@ -183,6 +183,9 @@ export async function bootWorld() {
     }
 
     const root = mapGLTF.scene;
+    window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
+        detail: { text: "Opening the map...", percent: 46 },
+    }));
 
     scene.add(root);
     scene.updateMatrixWorld(true);
@@ -219,7 +222,13 @@ export async function bootWorld() {
         }
     });
 
+    window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
+        detail: { text: "Building the road...", percent: 58 },
+    }));
     const { track, roads, bounds } = await prepareTrack(root);
+    window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
+        detail: { text: "Placing the track...", percent: 74 },
+    }));
     const environment = createEnvironmentManager({
         scene,
         camera,
@@ -296,7 +305,7 @@ export async function bootWorld() {
     });
 
     window.dispatchEvent(new CustomEvent("vx:world-load-stage", {
-        detail: { text: "Building track collision data..." },
+        detail: { text: "Building track collision data...", percent: 88 },
     }));
     // The Garage can start driving once the static Rapier world is complete.
     // Keep static collision construction out of the initial Garage experience.

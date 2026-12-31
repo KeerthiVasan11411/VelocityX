@@ -674,7 +674,7 @@
             }
             #vx-loading.vx-map-loader .vx-load-track {
                 position: absolute; left: 3vw; right: 3vw; bottom: 12vh; width: auto; height: 8px;
-                background: rgba(255,255,255,0.28); overflow: hidden;
+                background: rgba(255,255,255,0.28); overflow: visible;
             }
             #vx-loading.vx-map-loader .vx-load-track i {
                 display: block; height: 100%; width: 0%; background: #ff2b3d;
@@ -707,8 +707,10 @@
         <script>
             /* VX_PROGRESS_BAR */
             (() => {
-                let target = 0;
                 let shown = 0;
+                let target = 0;
+                let cap = 40;
+                let mapDownload = 0;
                 const fill = () => document.querySelector("#vx-loading .vx-load-track i");
                 const label = () => {
                     const track = document.querySelector("#vx-loading .vx-load-track");
@@ -730,27 +732,48 @@
                     const text = label();
                     if (text) text.textContent = Math.round(shown) + "%";
                 };
-                const frame = () => {
-                    const loading = document.getElementById("vx-loading");
-                    if (loading && !loading.hidden && shown !== target) {
-                        const gap = target - shown;
-                        shown += Math.abs(gap) < 0.08 ? gap : gap * 0.22;
-                        paint();
-                    }
-                    requestAnimationFrame(frame);
+                const raise = (next, nextCap) => {
+                    target = Math.max(target, next);
+                    if (Number.isFinite(nextCap)) cap = Math.max(cap, nextCap);
+                    cap = Math.max(cap, target);
                 };
+                addEventListener("vx:load-world", () => {
+                    shown = 0;
+                    const downloaded = mapDownload >= 100;
+                    target = downloaded ? 40 : Math.max(6, mapDownload * 0.4);
+                    cap = downloaded ? 58 : 40;
+                    paint();
+                });
                 addEventListener("vx:asset-progress", (event) => {
                     const detail = event.detail || {};
                     if (!String(detail.url || "").includes("map.glb")) return;
                     if (!Number.isFinite(detail.percent)) return;
-                    const next = Math.max(0, Math.min(100, detail.percent));
-                    target = Math.max(target, next);
+                    mapDownload = Math.max(mapDownload, detail.percent);
                     const loading = document.getElementById("vx-loading");
-                    if (loading && loading.hidden) {
-                        shown = target;
-                        paint();
-                    }
+                    if (!loading || loading.hidden) return;
+                    raise(Math.min(40, mapDownload * 0.4), mapDownload >= 100 ? 58 : 40);
                 });
+                addEventListener("vx:world-load-stage", (event) => {
+                    const percent = Number(event.detail && event.detail.percent);
+                    if (!Number.isFinite(percent)) return;
+                    raise(Math.min(96, percent), Math.min(96, percent + 14));
+                });
+                addEventListener("vx:world-ready", () => {
+                    cap = 100;
+                    target = 100;
+                });
+                const frame = () => {
+                    const loading = document.getElementById("vx-loading");
+                    if (loading && !loading.hidden) {
+                        if (target < cap) target = Math.min(cap, target + 0.045);
+                        if (shown !== target) {
+                            const gap = target - shown;
+                            shown += Math.abs(gap) < 0.05 ? gap : gap * 0.16;
+                            paint();
+                        }
+                    }
+                    requestAnimationFrame(frame);
+                };
                 requestAnimationFrame(frame);
             })();
         </script>
