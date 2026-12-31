@@ -30,12 +30,6 @@ function preloadSelectedMapTransfer() {
     link.href = url;
     document.head.appendChild(link);
 }
-function scheduleSelectedMapTransferPreload() {
-    const start = () => { try { preloadSelectedMapTransfer(); } catch {} };
-    if ("requestIdleCallback" in window) window.requestIdleCallback(start, { timeout: 1500 });
-    else setTimeout(start, 700);
-}
-scheduleSelectedMapTransferPreload();
 
 async function prepareSelectedMapGLB() {
     const url = "/assets/maps/chamonix/map.glb";
@@ -60,8 +54,7 @@ function scheduleSelectedMapParsePreload() {
                 document.getElementById("vx-garage")?.hidden) return;
             void prepareSelectedMapGLB().catch(() => {});
         };
-        if ("requestIdleCallback" in window) window.requestIdleCallback(prepare, { timeout: 1800 });
-        else setTimeout(prepare, 120);
+        prepare();
     };
     window.addEventListener("vx:showroom-priority-ready", start, { once: true });
     setTimeout(start, 5000);

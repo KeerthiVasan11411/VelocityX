@@ -700,6 +700,16 @@
 
             <div data-loading-text>Preparing your vehicle...</div>
         </section>
+        <script>
+            addEventListener("vx:asset-progress", (event) => {
+                const bar = document.querySelector("#vx-loading .vx-load-track i");
+                const percent = event.detail && event.detail.percent;
+                if (!bar || !Number.isFinite(percent)) return;
+                bar.style.animation = "none";
+                bar.style.transform = "none";
+                bar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+            });
+        </script>
 
         <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
             <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
