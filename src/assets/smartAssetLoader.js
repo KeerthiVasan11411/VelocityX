@@ -82,38 +82,20 @@ async function downloadAsset(url) {
     return output.buffer;
 }
 
-export async function loadSmartGLB(loader, url) {
-    // Enable lossless Meshopt-compressed GLBs for both direct and buffered loads.
+export function loadSmartGLB(loader, url) {
     loader.setMeshoptDecoder(MeshoptDecoder);
-
-    if (
-        import.meta.env.DEV ||
-        ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
-    ) {
-        return loader.loadAsync(url);
-    }
-
-    if (!activeDownloads.has(url)) {
-        const task = downloadAsset(url).finally(() => {
-            activeDownloads.delete(url);
-        });
-
-        activeDownloads.set(url, task);
-    }
-
-    const buffer = await activeDownloads.get(url);
-    const header = new DataView(buffer);
-
-    if (
-        buffer.byteLength < 12 ||
-        header.getUint32(0, true) !== 0x46546c67 ||
-        header.getUint32(4, true) !== 2 ||
-        header.getUint32(8, true) !== buffer.byteLength
-    ) {
-        throw new Error("Invalid GLB asset");
-    }
-
-    const base = new URL(".", new URL(url, location.href)).href;
-
-    return loader.parseAsync(buffer, base);
+    if (activeDownloads.has(url)) return activeDownloads.get(url);
+    const started = performance.now();
+    let lastReport = 0;
+    const task = loader.loadAsync(url, (event) => {
+        if (!event.lengthComputable) return;
+        const now = performance.now();
+        if (event.loaded < event.total && now - lastReport < 250) return;
+        lastReport = now;
+        reportProgress(event.loaded, event.total, started);
+    }).finally(() => {
+        activeDownloads.delete(url);
+    });
+    activeDownloads.set(url, task);
+    return task;
 }

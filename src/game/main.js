@@ -60,6 +60,7 @@ function scheduleSelectedMapParsePreload() {
     setTimeout(start, 5000);
 }
 scheduleSelectedMapParsePreload();
+void prepareSelectedMapGLB().catch(() => {}); // VX_MAP_EARLY
 window.addEventListener("vx:map-selection-changed", () => {
     void prepareSelectedMapGLB().catch(() => {});
 });
