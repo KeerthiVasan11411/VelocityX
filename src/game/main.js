@@ -26,7 +26,6 @@ function preloadSelectedMapTransfer() {
     const link = document.createElement("link");
     link.rel = "preload";
     link.as = "fetch";
-    link.fetchPriority = "low";
     link.crossOrigin = "anonymous";
     link.href = url;
     document.head.appendChild(link);

@@ -37,14 +37,9 @@ function reportProgress(loaded, total, started) {
 // in-flight de-duplication and download progress.
 async function downloadAsset(url) {
     const started = performance.now();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
-
-    try {
-        const response = await fetch(url, {
-            signal: controller.signal,
-            cache: "default",
-        });
+    const response = await fetch(url, {
+        cache: "default",
+    });
 
         if (!response.ok) {
             throw new Error(`Asset unavailable: ${url} (HTTP ${response.status})`);
@@ -84,10 +79,7 @@ async function downloadAsset(url) {
             throw new Error(`Incomplete asset download: ${loaded}/${total}`);
         }
 
-        return output.buffer;
-    } finally {
-        clearTimeout(timer);
-    }
+    return output.buffer;
 }
 
 export async function loadSmartGLB(loader, url) {
