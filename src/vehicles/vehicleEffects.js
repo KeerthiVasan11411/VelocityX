@@ -759,19 +759,51 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
         if (!entries.length) return Promise.resolve();
 
-        headlightWarmupPromise = (async () => {
-            try {
-                // Compile the exact first-use state, including local SpotLights.
-                // The previous implementation warmed only beam meshes, leaving
-                // the expensive light-count shader variant for the first L press.
-                for (const entry of entries) entry.object.visible = true;
+        const mute = (object) => {
+            if (object.isSpotLight) {
+                const intensity = object.intensity;
+                object.intensity = 0;
+                return () => {
+                    object.intensity = intensity;
+                };
+            }
+            const materials = [].concat(object.material || []);
+            const saved = materials.map((material) => ({
+                material,
+                opacity: material.opacity,
+                transparent: material.transparent,
+                uOpacity: material.uniforms?.uOpacity?.value,
+            }));
+            for (const entry of saved) {
+                entry.material.transparent = true;
+                entry.material.opacity = 0;
+                if (entry.material.uniforms?.uOpacity) entry.material.uniforms.uOpacity.value = 0;
+            }
+            return () => {
+                for (const entry of saved) {
+                    entry.material.opacity = entry.opacity;
+                    entry.material.transparent = entry.transparent;
+                    if (entry.material.uniforms?.uOpacity) {
+                        entry.material.uniforms.uOpacity.value = entry.uOpacity;
+                    }
+                }
+            };
+        };
 
+        headlightWarmupPromise = (async () => {
+            const restores = [];
+            try {
+                for (const entry of entries) {
+                    restores.push(mute(entry.object));
+                    entry.object.visible = true;
+                }
                 if (typeof renderer.compileAsync === "function") {
                     await renderer.compileAsync(renderScene, camera);
                 } else if (typeof renderer.compile === "function") {
                     renderer.compile(renderScene, camera);
                 }
             } finally {
+                for (const restore of restores) restore();
                 for (const entry of entries) entry.object.visible = entry.visible;
             }
         })();
