@@ -681,8 +681,8 @@
                 animation: none; transform: none;
             }
             #vx-loading.vx-map-loader .vx-load-percent {
-                position: absolute; right: 0; top: -18px; color: #fff;
-                font: italic 800 12px/1 "Orbitron Variable", sans-serif; letter-spacing: .14em;
+                position: absolute; right: 3vw; left: auto; top: auto; bottom: calc(12vh + 18px);
+                color: #fff; font: italic 800 15px/1 "Orbitron Variable", sans-serif; letter-spacing: .08em; z-index: 4;
             }
             @keyframes vxLoadSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
         </style>
@@ -713,14 +713,15 @@
                 let mapDownload = 0;
                 const fill = () => document.querySelector("#vx-loading .vx-load-track i");
                 const label = () => {
-                    const track = document.querySelector("#vx-loading .vx-load-track");
-                    if (!track) return null;
-                    let node = track.querySelector(".vx-load-percent");
+                    const host = document.querySelector("#vx-loading .vx-load-copy");
+                    if (!host) return null;
+                    let node = host.querySelector(".vx-load-percent");
                     if (!node) {
                         node = document.createElement("span");
                         node.className = "vx-load-percent";
-                        track.append(node);
+                        host.append(node);
                     }
+                    node.style.cssText = "position:absolute;right:3vw;left:auto;bottom:calc(12vh + 18px);top:auto;margin:0;color:#fff;font:italic 800 15px/1 'Orbitron Variable',sans-serif;letter-spacing:.08em;z-index:4;text-align:right;";
                     return node;
                 };
                 const paint = () => {
