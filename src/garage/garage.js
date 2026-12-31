@@ -39,10 +39,8 @@ export function installGarage() {
 }
 #vx-showroom [data-name]:after { background: #ff2b3d !important; }
 #vx-garage[data-screen] header > button,
-#vx-garage[data-screen] #vx-map-button,
 #vx-garage[data-screen] #vx-graphics-button { color: #f4f7fb !important; }
 #vx-garage[data-screen] header > button:hover,
-#vx-garage[data-screen] #vx-map-button:hover,
 #vx-garage[data-screen] #vx-graphics-button:hover { border-color: #ff2b3d !important; background: #7a1020 !important; }
 #vx-garage[data-screen] #vx-free {
   right: 28px !important; bottom: 26px !important;
@@ -64,7 +62,6 @@ export function installGarage() {
 #vx-current-map { left: 32px !important; bottom: 26px !important; }
 #vx-garage[data-screen] #vx-showroom [data-name] { left: 50% !important; right: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
 #vx-garage[data-screen] header { display: flex !important; align-items: center !important; }
-#vx-garage[data-screen] #vx-map-button,
 #vx-garage[data-screen] #vx-weather { height: 40px !important; margin: 0 0 0 8px !important; align-self: center !important; }
 /* VX_NFS_HUD */
 #vx-garage[data-screen] { border-top-color: transparent !important; }
@@ -90,7 +87,7 @@ export function installGarage() {
   background: rgba(0,0,0,.78) !important; color: #fff !important; padding: 10px 16px !important; border: 2px solid #fff !important;
   transform: skewX(-14deg) !important; font: italic 800 12px/1.3 "Arial Narrow", "Segoe UI", sans-serif !important;
 }
-#vx-garage[data-screen] #vx-map-button, #vx-garage[data-screen] #vx-weather, #vx-garage[data-screen] #vx-free {
+#vx-garage[data-screen] #vx-weather, #vx-garage[data-screen] #vx-free {
   background: rgba(0,0,0,.82) !important; color: #fff !important; border: 0 !important; border-radius: 0 !important;
   border-left: 4px solid #ff2a2a !important; transform: skewX(-12deg) !important;
   font-style: italic !important; font-weight: 800 !important;
@@ -134,7 +131,6 @@ export function installGarage() {
 #vx-garage[data-screen] #vx-showroom [data-stat] :is(b, strong, em) {
   margin-left: auto !important; color: #ff4458 !important; font-weight: 800 !important; transform: none !important;
 }
-#vx-garage[data-screen] #vx-map-button,
 #vx-garage[data-screen] #vx-free {
   background: #ff1a2a !important; color: #fff !important; border: 0 !important; border-radius: 4px !important;
   transform: none !important; box-shadow: 0 0 16px rgba(255,26,42,.4) !important;
@@ -242,8 +238,6 @@ export function installGarage() {
     panel.dataset.screen = "garage";
     panel.innerHTML = '<div id="vx-showroom"></div><div id="vx-current-map" aria-live="polite"></div>' +
         '<header><div class="vx-brand">VELOCITY<span>X</span><small></small></div>' +
-        '<div id="vx-map-control"><button id="vx-map-button" type="button" aria-haspopup="true" aria-expanded="false">MAP</button>' +
-        '<div id="vx-map-menu" hidden><button type="button" data-map="chamonix"><span>CHAMONIX ALPS</span></button></div></div>' +
         '<button id="vx-weather" type="button">WEATHER: DAY</button>' +
         '<button id="vx-fullscreen" type="button" title="Enter fullscreen" aria-label="Enter fullscreen"><span class="vx-fullscreen-icon" aria-hidden="true"></span></button>' +
         '<div id="vx-graphics-control"><button id="vx-graphics-button" type="button" aria-haspopup="true" aria-expanded="false" title="Graphics settings" aria-label="Graphics settings">' +
@@ -275,8 +269,7 @@ export function installGarage() {
         '#vx-garage .vx-brand span{color:#ff5275}#vx-garage .vx-brand small{display:block;color:#d8c6d0;font-size:9px;letter-spacing:.16em}',
         '#vx-garage header button{min-height:38px;color:#fff;background:#202630!important;border:1px solid #ffffff30;border-radius:3px;padding:8px 12px;font:700 10px Orbitron Variable,sans-serif;cursor:pointer}',
         '#vx-garage #vx-free{position:absolute;right:4%;top:auto;bottom:4%;z-index:35;width:auto;min-width:160px;min-height:52px;background:linear-gradient(110deg,#ed3044,#a70c20)!important;font-size:clamp(13px,1.6vw,24px)!important;font-style:italic}',
-        '#vx-garage #vx-map-menu,#vx-garage #vx-graphics-menu{position:absolute;z-index:50;top:calc(100% + 8px);right:0;min-width:190px;padding:10px;background:#11161df2;border:1px solid #ffffff30;box-shadow:0 12px 36px #0009}',
-        '#vx-garage #vx-map-menu button{display:block;width:100%;text-align:left;margin:3px 0}',
+        '#vx-garage #vx-graphics-menu{position:absolute;z-index:50;top:calc(100% + 8px);right:0;min-width:190px;padding:10px;background:#11161df2;border:1px solid #ffffff30;box-shadow:0 12px 36px #0009}',
         '#vx-garage #vx-graphics-menu label{display:grid;gap:5px;margin:8px 0;color:#fff;font:10px Orbitron Variable,sans-serif}',
         '#vx-garage #vx-graphics-menu select{min-height:30px;color:#fff;background:#202630;border:1px solid #ffffff30}',
         '#vx-garage #vx-showroom{position:absolute;inset:0;pointer-events:none}',
@@ -312,10 +305,6 @@ export function installGarage() {
         $("vx-garage-motion-blur").value = saved.motionBlurQuality;
         $("vx-garage-fps-limit").value = String(saved.fpsLimit);
     }
-    function closeMapMenu() {
-        $("vx-map-menu").hidden = true;
-        $("vx-map-button").setAttribute("aria-expanded", "false");
-    }
     function closeGraphicsMenu() {
         $("vx-graphics-menu").hidden = true;
         $("vx-graphics-button").setAttribute("aria-expanded", "false");
@@ -324,11 +313,6 @@ export function installGarage() {
         panel.querySelector(".vx-brand small").textContent = MAPS[selectedMap];
         $("vx-current-map").textContent = MAPS[selectedMap];
         $("vx-weather").textContent = "WEATHER: " + WEATHER_NAMES[selectedWeather];
-        for (const button of $("vx-map-menu").querySelectorAll("[data-map]")) {
-            button.classList.toggle("active", button.dataset.map === selectedMap);
-            button.disabled = worldLoading;
-        }
-        $("vx-map-button").disabled = worldLoading;
         for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
             const active = button.dataset.weather === selectedWeather;
             button.classList.toggle("active", active);
@@ -338,30 +322,6 @@ export function installGarage() {
         showroom.setState({ selected: selectedCar, locked: false, visible: !panel.hidden });
     }
 
-    $("vx-map-button").onclick = (event) => {
-        event.stopPropagation();
-        closeGraphicsMenu();
-        const opening = $("vx-map-menu").hidden;
-        $("vx-map-menu").hidden = !opening;
-        $("vx-map-button").setAttribute("aria-expanded", String(opening));
-    };
-    $("vx-map-menu").onclick = (event) => {
-        const option = event.target.closest("[data-map]");
-        if (!option || !Object.hasOwn(MAPS, option.dataset.map)) return;
-        if (worldLoading) return;
-        const nextMap = option.dataset.map;
-        closeMapMenu();
-        if (nextMap === selectedMap) return;
-        selectedMap = nextMap;
-        sessionStorage.setItem("vx-selected-map", selectedMap);
-        if (worldLoaded) {
-            location.replace(mapUrl(selectedMap));
-            return;
-        }
-        history.replaceState(history.state, "", mapUrl(selectedMap));
-        window.dispatchEvent(new CustomEvent("vx:map-selection-changed", { detail: { map: selectedMap } }));
-        render();
-    };
     $("vx-weather").onclick = () => { if (!panel.hidden) weatherDialog.showModal(); };
     weatherDialog.querySelector("[data-weather-close]").onclick = () => weatherDialog.close();
     for (const button of weatherDialog.querySelectorAll("[data-weather]")) {
@@ -376,7 +336,6 @@ export function installGarage() {
     }
     $("vx-graphics-button").onclick = (event) => {
         event.stopPropagation();
-        closeMapMenu();
         if ($("vx-graphics-menu").hidden) {
             syncGraphicsMenu();
             $("vx-graphics-menu").hidden = false;
@@ -390,10 +349,8 @@ export function installGarage() {
         window.dispatchEvent(new CustomEvent("vx:fps-limit-changed", { detail: { fpsLimit: Number($("vx-garage-fps-limit").value) } }));
     };
     document.addEventListener("click", (event) => {
-        if (!event.target.closest("#vx-map-control")) closeMapMenu();
         if (!event.target.closest("#vx-graphics-control")) closeGraphicsMenu();
     });
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeMapMenu(); });
 
     function showLoading(car) {
         if (!loading) return;
@@ -446,7 +403,6 @@ export function installGarage() {
             map: selectedMap, car: selectedCar, weather: selectedWeather
         }));
         worldLoading = !worldLoaded;
-        closeMapMenu();
         render();
         showLoading(selectedCar);
         if (readMap() !== selectedMap) {
