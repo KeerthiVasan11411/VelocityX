@@ -340,11 +340,10 @@ export function createDrivingSystem({
         const rearRoadHeight = roadHeight(chasePosition.x, chasePosition.z, chasePosition.y);
 
         if (rearRoadHeight !== null) {
-            chasePosition.y = Math.max(
-                chasePosition.y,
-
-                rearRoadHeight + CHASE_CONFIG.minimumRoadClearance
-            );
+            const lifted = rearRoadHeight + CHASE_CONFIG.minimumRoadClearance;
+            if (lifted <= chasePosition.y + 0.35) {
+                chasePosition.y = lifted;
+            }
         }
 
         // Initial road-relative viewing target.
@@ -415,12 +414,13 @@ export function createDrivingSystem({
                 // Retract immediately when blocked.
                 // Return smoothly when the obstacle clears.
 
-                if (reset || allowed < chase.clearance) {
+                const clearanceRate = allowed < chase.clearance ? 14 : CHASE_CONFIG.obstacleRecovery;
+                if (reset) {
                     chase.clearance = allowed;
                 } else {
                     chase.clearance +=
                         (allowed - chase.clearance) *
-                        (1 - Math.exp(-CHASE_CONFIG.obstacleRecovery * frameTime));
+                        (1 - Math.exp(-clearanceRate * frameTime));
                 }
 
                 chasePosition.copy(chaseAnchor).addScaledVector(
