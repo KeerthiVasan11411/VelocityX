@@ -1,7 +1,9 @@
+import { installLobbyMusic } from "../audio/lobbyMusic.js";
 import "@fontsource-variable/orbitron";
 import { installGarage } from "../garage/garage.js";
 
 installGarage();
+installLobbyMusic();
 
 function selectedMapAsset() {
     return {

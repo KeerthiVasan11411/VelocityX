@@ -22,6 +22,17 @@ export function createDrivingSystem({
     track,
     controls,
 }) {
+    const listeners = new AbortController();
+    const observers = [];
+    function listen(target, type, handler, options) {
+        const base = typeof options === "boolean" ? { capture: options } : options;
+        target.addEventListener(type, handler, { ...base, signal: listeners.signal });
+    }
+    function createObserver(callback) {
+        const observer = new MutationObserver(callback);
+        observers.push(observer);
+        return observer;
+    }
     let physics = null;
     let physicsPromise = null;
     function preparePhysics() {
@@ -1076,7 +1087,7 @@ export function createDrivingSystem({
         "KeyL",
     ]);
 
-    window.addEventListener("keydown", (event) => {
+    listen(window, "keydown", (event) => {
         if (!active) return;
         if (document.body.classList.contains("vx-menu-open")) return;
         if (!document.getElementById("vx-loading")?.hidden) return;
@@ -1099,7 +1110,7 @@ export function createDrivingSystem({
         if (event.code === "KeyT") recoverTrack();
     });
 
-    window.addEventListener("keyup", (event) => {
+    listen(window, "keyup", (event) => {
         keyboardHeld.delete(event.code);
         syncInput(event.code);
     });
@@ -1274,7 +1285,7 @@ export function createDrivingSystem({
         return null;
     }
 
-    window.addEventListener(
+    listen(window, 
         "touchstart",
         (event) => {
             if (!canUseTouch()) return;
@@ -1296,7 +1307,7 @@ export function createDrivingSystem({
         { capture: true, passive: false }
     );
 
-    window.addEventListener(
+    listen(window, 
         "touchmove",
         (event) => {
             if (!vxFingers.size) return;
@@ -1311,7 +1322,7 @@ export function createDrivingSystem({
         { capture: true, passive: false }
     );
 
-    window.addEventListener(
+    listen(window, 
         "touchend",
         (event) => {
             let consumed = false;
@@ -1326,7 +1337,7 @@ export function createDrivingSystem({
         { capture: true, passive: false }
     );
 
-    window.addEventListener(
+    listen(window, 
         "touchcancel",
         (event) => {
             for (const finger of event.changedTouches) {
@@ -1355,7 +1366,7 @@ export function createDrivingSystem({
             if (!physical.has(id) && !vxCancelGrace.has(id)) vxStopFinger(id);
         }
     }
-    window.addEventListener("touchmove", vxSyncFromPhysicalTouches, {
+    listen(window, "touchmove", vxSyncFromPhysicalTouches, {
         capture: true,
         passive: true,
     });
@@ -1370,7 +1381,7 @@ export function createDrivingSystem({
         "touch-action:none!important;-webkit-user-select:none!important;user-select:none!important;}";
     document.head.appendChild(vxGestureStyle);
 
-    window.addEventListener(
+    listen(window, 
         "pointerup",
         (event) => {
             releasePointer(event.pointerId);
@@ -1378,7 +1389,7 @@ export function createDrivingSystem({
         true
     );
 
-    window.addEventListener(
+    listen(window, 
         "pointercancel",
         (event) => {
             releasePointer(event.pointerId);
@@ -1386,7 +1397,7 @@ export function createDrivingSystem({
         true
     );
 
-    window.addEventListener(
+    listen(window, 
         "pointermove",
         (event) => {
             if (event.pointerType === "mouse" && event.buttons === 0) {
@@ -1396,30 +1407,30 @@ export function createDrivingSystem({
         true
     );
 
-    window.addEventListener("blur", () => {
+    listen(window, "blur", () => {
         keyboardHeld.clear();
         for (const code of drivingKeys) syncInput(code);
         if (document.hidden) resetAllInputs();
     });
 
-    window.addEventListener("pagehide", () => {
+    listen(window, "pagehide", () => {
         vxReleaseAllFingers("pagehide");
         resetAllInputs();
     });
 
-    document.addEventListener("visibilitychange", () => {
+    listen(document, "visibilitychange", () => {
         if (document.hidden) resetAllInputs();
     });
 
     // Fullscreen transitions and orientation changes do not prove fingers lifted.
     // Keep current held inputs unless the document actually becomes hidden.
-    document.addEventListener("fullscreenchange", () => {
+    listen(document, "fullscreenchange", () => {
         if (document.hidden) resetAllInputs();
     });
-    document.addEventListener("webkitfullscreenchange", () => {
+    listen(document, "webkitfullscreenchange", () => {
         if (document.hidden) resetAllInputs();
     });
-    window.addEventListener("orientationchange", () => {
+    listen(window, "orientationchange", () => {
         if (document.hidden) resetAllInputs();
     });
 
@@ -1427,14 +1438,14 @@ export function createDrivingSystem({
         event.preventDefault();
     });
 
-    new MutationObserver(() => {
+    createObserver(() => {
         if (!canUseTouch()) releaseTouch();
     }).observe(document.body, {
         attributes: true,
         attributeFilter: ["class"],
     });
 
-    new MutationObserver(() => {
+    createObserver(() => {
         if (touch.hidden) releaseTouch();
     }).observe(touch, {
         attributes: true,
@@ -1871,7 +1882,21 @@ export function createDrivingSystem({
         updateCamera(dt);
     }
 
+    function destroy() {
+        stop();
+        removeCurrentVehicle();
+        listeners.abort();
+        for (const observer of observers) observer.disconnect();
+        touch.remove();
+        vxGestureStyle.remove();
+        audioQueue?.free();
+        audioQueue = null;
+        physics?.world.free();
+        physics = null;
+    }
+
     return {
+        destroy,
         preparePhysics,
         start,
         stop,

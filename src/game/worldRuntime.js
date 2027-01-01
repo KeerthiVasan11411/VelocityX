@@ -417,7 +417,9 @@ export async function bootWorld() {
         try { driving.stop(); } catch {}
         try { motorsportHUD.destroy?.(); } catch {}
         try { audio.stop?.(); } catch {}
-        try { driving.physicsWorld?.()?.world?.free?.(); } catch {}
+        try { driving.destroy(); } catch (error) { console.error(error); }
+        try { ultraGraphics.dispose(); } catch {}
+        try { environment.dispose(); } catch {}
         try {
             scene.traverse((obj) => {
                 obj.geometry?.dispose?.();

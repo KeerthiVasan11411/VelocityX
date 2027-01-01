@@ -533,6 +533,7 @@ export async function installMotorsportHUD({
         destroy() {
             try { root.__vxDetach?.(); } catch {}
             root.remove();
+            style.remove();
         },
         get paused() {
             return opened;

@@ -271,9 +271,12 @@ export function createAudioEngine() {
         }
     }
 
-    window.addEventListener("pointerdown", unlock, { passive: true });
+    const listeners = new AbortController();
+    const { signal } = listeners;
 
-    window.addEventListener("keydown", unlock);
+    window.addEventListener("pointerdown", unlock, { passive: true, signal });
+
+    window.addEventListener("keydown", unlock, { signal });
 
     init();
 
@@ -281,7 +284,7 @@ export function createAudioEngine() {
         if (!ctx || failed) return;
 
         smooth(master.gain, document.hidden ? 0 : volumes.master);
-    });
+    }, { signal });
 
     function makeLoop(key, destination) {
         const buffer = buffers.get(key);
@@ -677,5 +680,9 @@ export function createAudioEngine() {
         update,
         volumes,
         setVolume,
+        stop() {
+            listeners.abort();
+            ctx?.close().catch(() => {});
+        },
     };
 }
