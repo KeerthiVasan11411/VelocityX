@@ -35,17 +35,17 @@ export const ENVIRONMENTS = Object.freeze({
         fog: [0xc99485, 700, 5500],
     },
 
-    // Night snowfall: retain the existing GPU snow particles, but use
-    // the darker lighting and fog palette of the night environment.
+    // Bright moonlit snowfall: clearly night-time, but keep the road,
+    // vehicles and mountain scenery visible instead of crushing the scene.
     snow: {
-        sky: 0x071020,
-        ambient: 0x8298c8,
-        ground: 0x171e30,
-        ambientIntensity: 0.38,
-        sun: 0x9bb7e8,
-        sunIntensity: 0.32,
-        sunPosition: [-3000, 1800, 2000],
-        reflection: 0.16,
-        fog: [0x101a30, 45, 620],
+        sky: 0x26384f,
+        ambient: 0xc0d2f0,
+        ground: 0x566477,
+        ambientIntensity: 0.78,
+        sun: 0xc4d8ff,
+        sunIntensity: 0.62,
+        sunPosition: [-3000, 2600, 2000],
+        reflection: 0.32,
+        fog: [0x34465f, 75, 1050],
     },
 });
