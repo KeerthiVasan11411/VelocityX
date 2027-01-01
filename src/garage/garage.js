@@ -229,11 +229,26 @@ export function installGarage() {
 #vx-garage[data-screen] #vx-free { right: 16px !important; bottom: 16px !important; top: auto !important; height: 48px !important; min-width: 148px !important; padding: 0 22px !important; box-sizing: border-box !important; transform: none !important; border: 0 !important; border-radius: 4px !important; background: var(--vx-accent) !important; box-shadow: none !important; font: 800 13px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .1em !important; text-transform: uppercase !important; }
 }
 
+/* Desktop: arrows mirrored on both edges, same height, clear of the car */
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: 20% !important; right: auto !important; top: 46% !important; bottom: auto !important; transform: translateY(-50%) !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { right: 20% !important; left: auto !important; top: 46% !important; bottom: auto !important; transform: translateY(-50%) !important; }
 /* Neon red arrows (desktop and mobile): no frame, solid red with glow */
 #vx-garage[data-screen] #vx-showroom [data-prev]::before, #vx-garage[data-screen] #vx-showroom [data-prev]::after, #vx-garage[data-screen] #vx-showroom [data-next]::before, #vx-garage[data-screen] #vx-showroom [data-next]::after { content: none !important; display: none !important; }
 #vx-garage[data-screen] #vx-showroom [data-prev], #vx-garage[data-screen] #vx-showroom [data-next] { background: none !important; border: 0 !important; box-shadow: none !important; outline: none !important; }
 #vx-garage[data-screen] #vx-showroom [data-prev] span, #vx-garage[data-screen] #vx-showroom [data-next] span { background: #ff1a2a !important; background-image: none !important; box-shadow: 0 0 12px #ff1a2a, 0 0 26px rgba(255,26,42,.75) !important; filter: drop-shadow(0 0 4px #ff1a2a) drop-shadow(0 0 10px #ff1a2a) drop-shadow(0 0 18px rgba(255,26,42,.9)) !important; }
 #vx-garage[data-screen] #vx-showroom [data-prev] svg, #vx-garage[data-screen] #vx-showroom [data-next] svg { fill: #ff1a2a !important; stroke: #ff1a2a !important; filter: drop-shadow(0 0 8px #ff1a2a) !important; }
+
+/* Desktop only: arrows symmetric at the screen edges, level with the middle, clear of the car */
+@media (min-width: 901px) and (pointer: fine) {
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: 3% !important; right: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { right: 3% !important; left: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; }
+}
+
+/* Desktop: arrows equal distance from car centre, clear of the car body */
+@media (min-width: 901px) and (pointer: fine) {
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: calc(50% - 582px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { left: calc(50% + 518px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
+}
 `;
         document.head.append(m);
 
