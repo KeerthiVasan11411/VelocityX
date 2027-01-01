@@ -1,4 +1,4 @@
-# VelocityX â€” Third-Party Asset Credits and Licenses
+# VelocityX | Third-Party Asset Credits and Licenses
 
 VelocityX uses third-party 3D assets provided by their respective creators.
 
