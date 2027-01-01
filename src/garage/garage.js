@@ -50,7 +50,7 @@ export function installGarage() {
 #vx-garage[data-screen] #vx-showroom :is([data-prev],[data-next]) {
   top: 46% !important; transform: translateY(-50%) !important;
 }
-#vx-garage[data-screen] #vx-showroom [data-prev] { left: 17% !important; right: auto !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: 27% !important; right: auto !important; }
 #vx-garage[data-screen] #vx-showroom [data-next] { left: auto !important; right: 18% !important; }
 #vx-showroom :is([data-prev],[data-next])::before { background: #ff2b3d !important; }
 #vx-showroom :is([data-prev],[data-next])::after { background: linear-gradient(120deg,#d4142c,#4a0812 73%) !important; }
@@ -196,6 +196,43 @@ export function installGarage() {
 }
 `;
         document.head.append(s);
+        const m = document.createElement("style");
+        m.id = "vx-garage-mobile";
+        m.textContent = `
+@media (max-width: 900px), (any-pointer: coarse) {
+:root { --vx-accent: #ff2b3d; --vx-surface: rgba(8,8,12,.94); --vx-line: rgba(255,255,255,.12); --vx-muted: #8f9aa8; --vx-radius: 12px; }
+#vx-garage[data-screen] #vx-showroom::before { display: none !important; content: none !important; }
+
+/* Car stats: solid black box on the left, only the corners rounded */
+#vx-garage[data-screen] #vx-showroom [data-info] { display: block !important; left: 16px !important; right: auto !important; top: 70px !important; bottom: auto !important; transform: none !important; width: 168px !important; box-sizing: border-box !important; margin: 0 !important; padding: 8px 10px !important; background: var(--vx-surface) !important; border: 1px solid var(--vx-line) !important; border-radius: 4px !important; box-shadow: 0 12px 32px rgba(0,0,0,.45) !important; text-align: left !important; }
+#vx-garage[data-screen] #vx-showroom [data-spec] { display: block !important; white-space: normal !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] { display: block !important; width: 100% !important; margin: 0 0 7px !important; padding: 0 !important; background: none !important; border: 0 !important; transform: none !important; box-shadow: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat]::before { content: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] span { display: flex !important; justify-content: space-between !important; align-items: baseline !important; gap: 10px !important; font: 600 8px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .08em !important; text-transform: uppercase !important; color: var(--vx-muted) !important; background: none !important; transform: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] strong { display: inline !important; margin: 0 !important; font: 700 11px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: 0 !important; color: #fff !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] i { display: block !important; height: 3px !important; margin: 6px 0 0 !important; background: rgba(255,255,255,.10) !important; border-radius: 3px !important; overflow: hidden !important; }
+#vx-garage[data-screen] #vx-showroom [data-stat] i b { display: block !important; height: 100% !important; background: var(--vx-accent) !important; border-radius: 3px !important; }
+
+/* Car name with the arrows on either side: << CAR NAME >> */
+#vx-garage[data-screen] #vx-showroom [data-name] { display: block !important; left: 50% !important; right: auto !important; top: auto !important; bottom: 30px !important; transform: translateX(-50%) !important; width: auto !important; max-width: 240px !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; color: #fff !important; font: 800 16px/1.1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .03em !important; text-transform: uppercase !important; text-align: center !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+#vx-garage[data-screen] #vx-showroom [data-name]::before, #vx-garage[data-screen] #vx-showroom [data-name]::after { content: none !important; display: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev], #vx-garage[data-screen] #vx-showroom [data-next] { background: none !important; border: 0 !important; box-shadow: none !important; outline: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev]::before, #vx-garage[data-screen] #vx-showroom [data-prev]::after, #vx-garage[data-screen] #vx-showroom [data-next]::before, #vx-garage[data-screen] #vx-showroom [data-next]::after { content: none !important; display: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev] span, #vx-garage[data-screen] #vx-showroom [data-next] span { background: #ff1a2a !important; background-image: none !important; box-shadow: 0 0 12px #ff1a2a, 0 0 26px rgba(255,26,42,.75) !important; filter: drop-shadow(0 0 4px #ff1a2a) drop-shadow(0 0 10px #ff1a2a) drop-shadow(0 0 18px rgba(255,26,42,.9)) !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev] svg, #vx-garage[data-screen] #vx-showroom [data-next] svg { fill: #ff1a2a !important; stroke: #ff1a2a !important; filter: drop-shadow(0 0 8px #ff1a2a) !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: calc(50% - 150px) !important; right: auto !important; top: auto !important; bottom: 22px !important; transform: none !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { left: calc(50% + 118px) !important; right: auto !important; top: auto !important; bottom: 22px !important; transform: none !important; }
+
+/* Bottom bar: map and FREE DRIVE */
+#vx-current-map { left: 16px !important; bottom: 16px !important; right: auto !important; top: auto !important; height: 48px !important; box-sizing: border-box !important; padding: 0 14px !important; display: flex !important; flex-direction: column !important; justify-content: center !important; border: 1px solid var(--vx-line) !important; border-radius: 4px !important; background: var(--vx-surface) !important; box-shadow: none !important; transform: none !important; font: 700 13px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .04em !important; }
+#vx-current-map:before { margin: 0 0 4px !important; font: 700 8px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .18em !important; color: var(--vx-accent) !important; }
+#vx-garage[data-screen] #vx-free { right: 16px !important; bottom: 16px !important; top: auto !important; height: 48px !important; min-width: 148px !important; padding: 0 22px !important; box-sizing: border-box !important; transform: none !important; border: 0 !important; border-radius: 4px !important; background: var(--vx-accent) !important; box-shadow: none !important; font: 800 13px/1 "Segoe UI", Arial, sans-serif !important; letter-spacing: .1em !important; text-transform: uppercase !important; }
+}
+`;
+        document.head.append(m);
+
+
+
     (function vxFitCard() {
       const start = () => {
         const root = document.querySelector("#vx-showroom");
