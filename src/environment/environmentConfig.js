@@ -35,15 +35,17 @@ export const ENVIRONMENTS = Object.freeze({
         fog: [0xc99485, 700, 5500],
     },
 
+    // Night snowfall: retain the existing GPU snow particles, but use
+    // the darker lighting and fog palette of the night environment.
     snow: {
-        sky: 0xb1c1d0,
-        ambient: 0xe1edff,
-        ground: 0x8c9aa8,
-        ambientIntensity: 1.65,
-        sun: 0xd9e7ff,
-        sunIntensity: 0.65,
-        sunPosition: [3000, 6000, 2000],
-        reflection: 0.45,
-        fog: [0xb1c1d0, 65, 700],
+        sky: 0x071020,
+        ambient: 0x8298c8,
+        ground: 0x171e30,
+        ambientIntensity: 0.38,
+        sun: 0x9bb7e8,
+        sunIntensity: 0.32,
+        sunPosition: [-3000, 1800, 2000],
+        reflection: 0.16,
+        fog: [0x101a30, 45, 620],
     },
 });
