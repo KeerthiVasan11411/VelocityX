@@ -275,8 +275,8 @@ export function installGarage() {
     }
     
     let selectedMap = readMap();
-    let selectedWeather = sessionStorage.getItem("vx-selected-weather") || "day";
-    if (!WEATHER.includes(selectedWeather)) selectedWeather = "day";
+    let selectedWeather = sessionStorage.getItem("vx-selected-weather-v2") || "snow";
+    if (!WEATHER.includes(selectedWeather)) selectedWeather = "snow";
     let selectedCar = sessionStorage.getItem("vx-selected-car") || null;
     let worldLoaded = false;
     let worldLoading = false;
@@ -378,7 +378,7 @@ export function installGarage() {
             const next = button.dataset.weather;
             if (!WEATHER.includes(next) || !Object.hasOwn(ENVIRONMENTS, next)) return;
             selectedWeather = next;
-            sessionStorage.setItem("vx-selected-weather", next);
+            sessionStorage.setItem("vx-selected-weather-v2", next);
             weatherDialog.close();
             render();
         };
@@ -419,7 +419,7 @@ export function installGarage() {
         if (!pending || pending.map !== readMap() || !pending.car) return;
         startPending = true;
         selectedCar = pending.car;
-        selectedWeather = WEATHER.includes(pending.weather) ? pending.weather : "day";
+        selectedWeather = WEATHER.includes(pending.weather) ? pending.weather : "snow";
         window.dispatchEvent(new CustomEvent("vx:free-drive", {
             detail: {
                 car: selectedCar,
