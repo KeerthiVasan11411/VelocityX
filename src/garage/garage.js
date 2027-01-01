@@ -238,16 +238,10 @@ export function installGarage() {
 #vx-garage[data-screen] #vx-showroom [data-prev] span, #vx-garage[data-screen] #vx-showroom [data-next] span { background: #ff1a2a !important; background-image: none !important; box-shadow: 0 0 12px #ff1a2a, 0 0 26px rgba(255,26,42,.75) !important; filter: drop-shadow(0 0 4px #ff1a2a) drop-shadow(0 0 10px #ff1a2a) drop-shadow(0 0 18px rgba(255,26,42,.9)) !important; }
 #vx-garage[data-screen] #vx-showroom [data-prev] svg, #vx-garage[data-screen] #vx-showroom [data-next] svg { fill: #ff1a2a !important; stroke: #ff1a2a !important; filter: drop-shadow(0 0 8px #ff1a2a) !important; }
 
-/* Desktop only: arrows symmetric at the screen edges, level with the middle, clear of the car */
-@media (min-width: 901px) and (pointer: fine) {
-#vx-garage[data-screen] #vx-showroom [data-prev] { left: 3% !important; right: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; }
-#vx-garage[data-screen] #vx-showroom [data-next] { right: 3% !important; left: auto !important; top: 50% !important; bottom: auto !important; transform: translateY(-50%) !important; }
-}
-
 /* Desktop: arrows equal distance from car centre, clear of the car body */
 @media (min-width: 901px) and (pointer: fine) {
-#vx-garage[data-screen] #vx-showroom [data-prev] { left: calc(50% - 582px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
-#vx-garage[data-screen] #vx-showroom [data-next] { left: calc(50% + 518px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
+#vx-garage[data-screen] #vx-showroom [data-prev] { left: calc(50% - 522px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
+#vx-garage[data-screen] #vx-showroom [data-next] { left: calc(50% + 458px) !important; right: auto !important; top: 49% !important; width: 64px !important; transform: translateY(-50%) !important; }
 }
 `;
         document.head.append(m);
