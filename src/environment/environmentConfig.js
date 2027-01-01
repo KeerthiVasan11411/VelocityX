@@ -35,17 +35,17 @@ export const ENVIRONMENTS = Object.freeze({
         fog: [0xc99485, 700, 5500],
     },
 
-    // Bright moonlit snowfall: clearly night-time, but keep the road,
-    // vehicles and mountain scenery visible instead of crushing the scene.
+    // Soft moonlit snowfall: keep a visible night-blue sky while lifting
+    // ambient light and fog so roads, cars and mountain details stay clear.
     snow: {
-        sky: 0x26384f,
-        ambient: 0xc0d2f0,
-        ground: 0x566477,
-        ambientIntensity: 0.78,
-        sun: 0xc4d8ff,
-        sunIntensity: 0.62,
-        sunPosition: [-3000, 2600, 2000],
-        reflection: 0.32,
-        fog: [0x34465f, 75, 1050],
+        sky: 0x354b66,
+        ambient: 0xd5e2ff,
+        ground: 0x78879a,
+        ambientIntensity: 1.02,
+        sun: 0xd9e6ff,
+        sunIntensity: 0.82,
+        sunPosition: [-3000, 2800, 2000],
+        reflection: 0.42,
+        fog: [0x526781, 95, 1450],
     },
 });
