@@ -282,7 +282,7 @@ export async function bootWorld() {
 
             driving.selectCar(car);
 
-            environment.setMode(weather ?? "day");
+            environment.setMode(weather ?? "snow");
 
             await driving.start();
 
