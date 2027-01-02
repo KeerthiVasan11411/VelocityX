@@ -390,6 +390,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
     const lampB = new THREE.Vector3();
     const lampC = new THREE.Vector3();
     const lampPositions = [new THREE.Box3(), new THREE.Box3()];
+    const lampPoints = [[], []];
 
     const point = new THREE.Vector3();
     const transform = new THREE.Matrix4();
@@ -465,6 +466,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
                 if (point.z > vehicle.size.z * 0.2) {
                     lampPositions[point.x < 0 ? 0 : 1].expandByPoint(point);
+                    if (Math.abs(point.x) > vehicle.size.x * 0.12) lampPoints[point.x < 0 ? 0 : 1].push(point.clone());
 
                     frontFound = true;
                 } else {
@@ -605,6 +607,37 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
     beams.add(frontLampGlow);
 
+    // Cockpit-only wide low beam. Its light and beam are on only while the cockpit camera is active.
+    const cockpitLights = [];
+    const cockpitBeams = [];
+    let cockpitShapeTexture = null;
+    function cockpitShape() {
+        if (cockpitShapeTexture) return cockpitShapeTexture;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.filter = "blur(10px)";
+        const g = ctx.createRadialGradient(128, 190, 10, 128, 190, 120);
+        g.addColorStop(0, "#fff");
+        g.addColorStop(0.55, "#bbb");
+        g.addColorStop(1, "#000");
+        ctx.save();
+        ctx.translate(128, 190);
+        ctx.scale(1.8, 0.8);
+        ctx.translate(-128, -190);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.restore();
+        ctx.filter = "none";
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 256, 118);
+        cockpitShapeTexture = new THREE.CanvasTexture(canvas);
+        return cockpitShapeTexture;
+    }
+
     for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1;
 
@@ -662,6 +695,55 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         visibleBeam.receiveShadow = false;
 
         beams.add(visibleBeam);
+
+        // Cockpit-only: lens centre of this car, wider fan, stronger pool and beam.
+        // Chase view keeps the original lamps above.
+        const lensPts = lampPoints[i];
+        let lens = position.clone();
+        if (lensPts.length) {
+            const maxOut = Math.max(...lensPts.map((q) => Math.abs(q.x)));
+            const maxZ = Math.max(...lensPts.map((q) => q.z));
+            const zRange = maxZ - Math.min(...lensPts.map((q) => q.z));
+            const outer = lensPts.filter((q) => Math.abs(q.x) >= maxOut * 0.85 && q.z >= maxZ - zRange * 0.35);
+            if (outer.length) {
+                lens = new THREE.Vector3();
+                for (const q of outer) lens.add(q);
+                lens.divideScalar(outer.length);
+                lens.z += 0.12;
+            }
+        }
+        const cockpitPitch = THREE.MathUtils.degToRad(8);
+        const cockpitSpread = THREE.MathUtils.degToRad(9);
+        const cockpitTarget = new THREE.Vector3(
+            lens.x + side * (0.7 + Math.tan(cockpitSpread) * beamDistance),
+            lens.y - Math.tan(cockpitPitch) * beamDistance,
+            lens.z + beamDistance
+        );
+
+        if (worldHeadlights) {
+            const cockpitLight = new THREE.SpotLight(0xfff8ed, 0, 110, Math.PI / 5, 0.6, 1.6);
+            cockpitLight.map = cockpitShape();
+            cockpitLight.position.copy(lens);
+            cockpitLight.castShadow = false;
+            cockpitLight.target.position.copy(cockpitTarget);
+            beams.add(cockpitLight, cockpitLight.target);
+            cockpitLights.push(cockpitLight);
+        }
+
+        const cockpitMaterial = beamMaterial.clone();
+        cockpitMaterial.uniforms.uOpacity.value = 0.45;
+        const cockpitBeam = new THREE.Mesh(beamGeometry, cockpitMaterial);
+        cockpitBeam.name = "VelocityX Cockpit Headlight " + i;
+        cockpitBeam.position.copy(lens);
+        cockpitBeam.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 0, 1),
+            cockpitTarget.clone().sub(lens).normalize()
+        );
+        cockpitBeam.castShadow = false;
+        cockpitBeam.receiveShadow = false;
+        cockpitBeam.visible = false;
+        beams.add(cockpitBeam);
+        cockpitBeams.push(cockpitBeam);
     }
 
     beams.visible = true;
@@ -839,6 +921,9 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
     function update(dt, state) {
         group.visible = true;
+        const cockpitOn = !!state?.cockpit && headlightsEnabled;
+        for (const light of cockpitLights) light.intensity = cockpitOn ? 4200 : 0;
+        for (const beam of cockpitBeams) beam.visible = cockpitOn;
 
         const { controller, velocity, speed, brake, handbrake, accelerate, signedSpeed } = state;
 

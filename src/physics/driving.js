@@ -1871,6 +1871,7 @@ export function createDrivingSystem({
 
         effects?.update(dt, {
             controller,
+            cockpit: cameraMode === "cockpit",
             velocity: v,
             speed,
             signedSpeed,
