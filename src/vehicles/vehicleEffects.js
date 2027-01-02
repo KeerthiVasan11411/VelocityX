@@ -437,8 +437,17 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
                         .applyMatrix4(transform);
 
                     const frontZ = vehicle.size.z * 0.2;
+                    // Ignore LED geometry on the centre line (number plate, badge) so only real headlights count.
+                    const centreGap = vehicle.size.x * 0.12;
 
-                    if (lampA.z > frontZ && lampB.z > frontZ && lampC.z > frontZ) {
+                    if (
+                        lampA.z > frontZ &&
+                        lampB.z > frontZ &&
+                        lampC.z > frontZ &&
+                        Math.abs(lampA.x) > centreGap &&
+                        Math.abs(lampB.x) > centreGap &&
+                        Math.abs(lampC.x) > centreGap
+                    ) {
                         frontLampVertices.push(
                             lampA.x,
                             lampA.y,
@@ -464,7 +473,9 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
                     .applyMatrix4(transform);
 
                 if (point.z > vehicle.size.z * 0.2) {
-                    lampPositions[point.x < 0 ? 0 : 1].expandByPoint(point);
+                    if (Math.abs(point.x) > vehicle.size.x * 0.12) {
+                        lampPositions[point.x < 0 ? 0 : 1].expandByPoint(point);
+                    }
 
                     frontFound = true;
                 } else {
@@ -499,7 +510,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
                 value: beamLength,
             },
             uOpacity: {
-                value: 0.18,
+                value: 0.45,
             },
         },
 
@@ -542,7 +553,7 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
                 float distanceFade = pow(
                     1.0 - distanceAlong,
-                    2.2
+                    1.6
                 );
 
                 float startFade = smoothstep(
@@ -605,6 +616,37 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
 
     beams.add(frontLampGlow);
 
+    // Real low-beam pattern: a wide pool that is brightest near the car and cut off
+    // sharply above the road, so no light lands on barriers or scenery.
+    let headlightShapeTexture = null;
+    function headlightShape() {
+        if (headlightShapeTexture) return headlightShapeTexture;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.filter = "blur(10px)";
+        const g = ctx.createRadialGradient(128, 190, 10, 128, 190, 120);
+        g.addColorStop(0, "#fff");
+        g.addColorStop(0.55, "#bbb");
+        g.addColorStop(1, "#000");
+        ctx.save();
+        ctx.translate(128, 190);
+        ctx.scale(1.8, 0.8);
+        ctx.translate(-128, -190);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.restore();
+        ctx.filter = "none";
+        // Hard cut above the horizon line of the beam.
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 256, 118);
+        headlightShapeTexture = new THREE.CanvasTexture(canvas);
+        return headlightShapeTexture;
+    }
+
     for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1;
 
@@ -624,9 +666,11 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         // Remote cars retain the same visible LED and volumetric beam but
         // skip SpotLights, avoiding dynamic scene-light shader variants.
         const beamDistance = 35;
-        const beamPitch = THREE.MathUtils.degToRad(5);
+        const beamPitch = THREE.MathUtils.degToRad(8);
+        // Each beam fans outward from its corner of the bonnet (about 9 degrees), so the two pools overlap in the middle.
+        const beamSpread = THREE.MathUtils.degToRad(9);
         const targetPosition = new THREE.Vector3(
-            position.x + side * 0.7,
+            position.x + side * (0.7 + Math.tan(beamSpread) * beamDistance),
             position.y - Math.tan(beamPitch) * beamDistance,
             position.z + beamDistance
         );
@@ -634,12 +678,13 @@ export function createVehicleEffects(scene, vehicle, { worldHeadlights = true } 
         if (worldHeadlights) {
             const light = new THREE.SpotLight(
                 0xfff8ed,
-                2400,
-                150,
-                Math.PI / 8,
-                0.55,
-                1.5
+                4200,
+                110,
+                Math.PI / 5,
+                0.6,
+                1.6
             );
+            light.map = headlightShape();
 
             light.position.copy(position);
             light.castShadow = false;
