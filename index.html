@@ -803,6 +803,10 @@
                     } finally {
                         pending = false;
                         updateOrientation();
+                        // Fallback: some phones never report the landscape change. Start the intro anyway.
+                        setTimeout(() => {
+                            if (gate.open) window.dispatchEvent(new Event("vx:gate-passed"));
+                        }, 2500);
                     }
                 }
 
@@ -1254,6 +1258,14 @@
             </div>
         </section>
         <script>
+            // The garage and preview can finish loading while the poster is still shown,
+            // before the intro starts listening. Remember those events so the intro still sees them.
+            const vxReadyEvents = new Set();
+            const vxNativeDispatch = window.dispatchEvent.bind(window);
+            window.dispatchEvent = (event) => {
+                if (event.type === "vx:garage-ready" || event.type === "vx:preview-ready") vxReadyEvents.add(event.type);
+                return vxNativeDispatch(event);
+            };
             const vassRunIntro = () => {
                 const root = document.getElementById("vass-startup"),
                     status = document.getElementById("vass-status"),
@@ -1633,8 +1645,8 @@
                     });
                 }
 
-                let garage = false,
-                    preview = false,
+                let garage = vxReadyEvents.has("vx:garage-ready"),
+                    preview = vxReadyEvents.has("vx:preview-ready"),
                     entrance = false,
                     finished = false;
                 const update = () => {
@@ -1690,7 +1702,17 @@
             // Phone in portrait: the "Turn to landscape" poster comes first, so the intro
             // waits until the player taps it. Landscape or desktop: start right away.
             const vassWaitForGate = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(orientation: landscape)").matches;
-            if (vassWaitForGate) window.addEventListener("vx:gate-passed", vassRunIntro, { once: true });
+            if (vassWaitForGate) {
+                window.addEventListener("vx:gate-passed", vassRunIntro, { once: true });
+                window.addEventListener("vx:gate-passed", () => {
+                    setTimeout(() => {
+                        if (window.vxEntranceReady) return;
+                        document.getElementById("vass-startup")?.remove();
+                        window.vxEntranceReady = true;
+                        window.dispatchEvent(new Event("vx:entrance-ready"));
+                    }, 20000);
+                }, { once: true });
+            }
             else vassRunIntro();
         </script>
         <script id="vx-map-transition-controller">
