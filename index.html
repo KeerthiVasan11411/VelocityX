@@ -245,59 +245,36 @@
             }
             #vx-mobile-gate {
                 box-sizing: border-box;
-                width: min(390px, 88vw);
-                max-height: 88dvh;
-                border: 1px solid #94405d;
-                border-top: 3px solid #ff5275;
+                position: fixed;
+                inset: 0;
+                width: 100vw !important;
+                height: 100dvh !important;
+                max-width: 100vw !important;
+                max-height: 100dvh !important;
+                margin: 0 !important;
+                padding: 0;
+                border: 0;
                 border-radius: 0;
-                background: linear-gradient(145deg, #301727, #110e1a 70%);
-                color: #fff5f6;
-                padding: clamp(16px, 5vh, 30px);
-                text-align: center;
-                font:
-                    15px Orbitron Variable,
-                    sans-serif;
-                box-shadow: 0 20px 80px #0009;
+                background: #07080c url("/assets/ui/tap-to-landscape.jpg") center / cover no-repeat;
+                box-shadow: none;
+                overflow: hidden;
             }
             #vx-mobile-gate::backdrop {
-                background: radial-gradient(ellipse at 50% 38%, #432137, #0d0a13 75%);
+                background: #07080c;
             }
-            #vx-mobile-gate .vx-gate-brand {
-                color: #ff91ab;
-                font:
-                    800 11px Orbitron Variable,
-                    sans-serif;
-                letter-spacing: 0.24em;
-            }
-            #vx-mobile-gate h2 {
-                margin: 12px 0 6px;
-                font:
-                    900 clamp(25px, 7vw, 38px) / 1 Orbitron Variable,
-                    sans-serif;
-                letter-spacing: -0.04em;
-                text-transform: uppercase;
-            }
-            #vx-mobile-gate p {
-                margin: 0;
-                color: #e1cdda;
-            }
+            /* Poster already shows the text, so keep it only for screen readers */
+            #vx-mobile-gate .vx-gate-brand,
+            #vx-mobile-gate h2,
+            #vx-mobile-gate p,
             .vx-phone {
-                display: block;
-                width: 30px;
-                height: 49px;
-                border: 2px solid #ff91ab;
-                border-radius: 6px;
-                margin: 22px auto;
-                box-shadow: 0 0 18px #ff527577;
-                transform: rotate(-32deg);
-            }
-            .vx-phone::after {
-                content: "";
-                display: block;
-                width: 9px;
-                height: 2px;
-                margin: 4px auto;
-                background: #ff91ab;
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                clip-path: inset(50%);
+                color: transparent;
+                white-space: nowrap;
             }
             @media (orientation: landscape) {
                 .vx-phone {
@@ -780,7 +757,6 @@
         </script>
 
         <dialog id="vx-mobile-gate" aria-labelledby="vx-mobile-title">
-            <div class="vx-gate-brand">VELOCITYX / STREET RACING</div>
 
             <span class="vx-phone" aria-hidden="true"></span>
 
