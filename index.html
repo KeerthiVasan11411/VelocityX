@@ -774,15 +774,14 @@
                 let pending = false;
 
                 function updateOrientation() {
-                    // Let the VASS intro play first; the gate appears after it has finished.
-                    if (document.getElementById("vass-startup")) {
-                        if (gate.open) gate.close();
-                        return;
-                    }
                     if (mobile.matches && !landscape.matches) {
                         if (!gate.open) gate.showModal();
                     } else {
-                        if (gate.open) gate.close();
+                        if (gate.open) {
+                            gate.close();
+                            // The player has tapped through the poster: start the VASS intro now.
+                            window.dispatchEvent(new Event("vx:gate-passed"));
+                        }
                     }
                 }
 
@@ -1255,7 +1254,7 @@
             </div>
         </section>
         <script>
-            (() => {
+            const vassRunIntro = () => {
                 const root = document.getElementById("vass-startup"),
                     status = document.getElementById("vass-status"),
                     fill = root.querySelector(".vass-fill"),
@@ -1687,7 +1686,12 @@
                     window.vxEntranceReady = true;
                     window.dispatchEvent(new Event("vx:entrance-ready"));
                 });
-            })();
+            };
+            // Phone in portrait: the "Turn to landscape" poster comes first, so the intro
+            // waits until the player taps it. Landscape or desktop: start right away.
+            const vassWaitForGate = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(orientation: landscape)").matches;
+            if (vassWaitForGate) window.addEventListener("vx:gate-passed", vassRunIntro, { once: true });
+            else vassRunIntro();
         </script>
         <script id="vx-map-transition-controller">
             (() => {
