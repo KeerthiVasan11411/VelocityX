@@ -59,15 +59,13 @@ export function installShowroom(host, onSelect) {
         $("prev").disabled = $("next").disabled = locked || pending;
     }
     function frameCar() {
-        if (frameCar.locked) return;
-        frameCar.locked = true;
         const bounds = new T.Box3().setFromObject(car.root);
         const mid = bounds.getCenter(new T.Vector3());
         const focus = new T.Vector3(mid.x, bounds.min.y + 0.45, mid.z);
         const { size } = car;
         // Phones are wider than the PC screen (about 2.2 vs 1.8), so the car looks narrower.
         // Scale the framing by the aspect ratio on short screens only, to match the PC lobby.
-        const phoneScale = innerHeight <= 500 ? Math.min(1, 1.78 / camera.aspect) : 1;
+        const phoneScale = matchMedia("(pointer: coarse)").matches ? Math.min(1, 1.78 / camera.aspect) : 1;
         const distance = Math.max(size.x, size.y, size.z) * Math.max(1, 1.12 / camera.aspect) * 0.62 * phoneScale;
         controls.target.copy(focus);
         camera.position.set(focus.x, focus.y - 0.5 + distance * 0.04, focus.z + distance * 1.46);

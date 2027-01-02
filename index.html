@@ -774,6 +774,11 @@
                 let pending = false;
 
                 function updateOrientation() {
+                    // Let the VASS intro play first; the gate appears after it has finished.
+                    if (document.getElementById("vass-startup")) {
+                        if (gate.open) gate.close();
+                        return;
+                    }
                     if (mobile.matches && !landscape.matches) {
                         if (!gate.open) gate.showModal();
                     } else {
@@ -810,8 +815,14 @@
                 mobile.addEventListener("change", updateOrientation);
 
                 document.addEventListener("fullscreenchange", updateOrientation);
+                window.addEventListener("vx:entrance-ready", updateOrientation);
+                new MutationObserver(() => {
+                    if (!document.getElementById("vass-startup")) updateOrientation();
+                }).observe(document.body, { childList: true });
 
-                updateOrientation();
+                // The VASS section is parsed after this script, so check once the page is loaded.
+                if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", updateOrientation);
+                else updateOrientation();
             })();
         </script>
         <style>
